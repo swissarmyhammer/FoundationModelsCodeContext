@@ -60,6 +60,12 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// The workspace's index store, opened once in `init`.
     private let store: Store
 
+    /// The change log of the index: the feed of the `changes` subscription of the `codeContext`
+    /// GraphQL endpoint. See `Store.indexChanges`.
+    nonisolated var indexChanges: ChangeLog<ChangedIDs> {
+        store.indexChanges
+    }
+
     /// The workspace's lazily-loaded, generation-invalidated search corpus, backing
     /// `searchCode(...)` and `findDuplicates(...)`.
     private let corpus: SearchCorpus

@@ -56,6 +56,22 @@ let treeSitterElixirPackage = "tree-sitter-elixir"
 // `tree_sitter_<language>_external_scanner_*` symbols. A local target needs
 // no step on the host. When a released tag lists the scanner in its
 // manifest, the package can replace the target.
+// The GitHub URL base of the GraphQL engine and the schema builder.
+let graphQLSwiftOrg = "https://github.com/GraphQLSwift/"
+
+// The GraphQL engine: the parser, the validator and the executor. The `codeContext` endpoint runs on
+// it through the GraphQL toolkit of `FoundationModelsExtras`. Extras does not re-export it, and a
+// target can link only a product of a package that its own manifest declares, thus this manifest
+// declares it. The URL and the version floor are the ones of Extras, so the package identity stays
+// one and `Package.resolved` holds one copy.
+let graphQLPackage = "GraphQL"
+let graphQLVersionFloor: Version = "4.3.0"
+
+// The schema builder of the `codeContext` endpoint. It makes the GraphQL schema from Swift types.
+// Extras declares it from the same URL and with the same version floor.
+let graphitiPackage = "Graphiti"
+let graphitiVersionFloor: Version = "3.1.0"
+
 let treeSitterJavaScriptTargetName = "TreeSitterJavaScript"
 let treeSitterPythonTargetName = "TreeSitterPython"
 
@@ -240,6 +256,9 @@ let package = Package(
         .package(url: "https://github.com/apple/\(metricsPackage).git", from: "2.11.0"),
         // See `libgit2Package`.
         .package(url: "https://github.com/danielctull-forks/\(libgit2Package).git", exact: "1.9.7"),
+        // See `graphQLPackage` and `graphitiPackage`.
+        .package(url: "\(graphQLSwiftOrg)\(graphQLPackage).git", from: graphQLVersionFloor),
+        .package(url: "\(graphQLSwiftOrg)\(graphitiPackage).git", from: graphitiVersionFloor),
     ],
     targets: [
         .target(
@@ -259,6 +278,9 @@ let package = Package(
                 .product(name: "Metrics", package: metricsPackage),
                 // `GitStatus` reads the working tree and the commit range with the libgit2 C API.
                 libgit2Product,
+                // The `codeContext` GraphQL endpoint (`CodeContextGraph`).
+                .product(name: graphQLPackage, package: graphQLPackage),
+                .product(name: graphitiPackage, package: graphitiPackage),
             ] + grammarProducts,
             path: "Sources/\(packageName)"
         ),
@@ -308,6 +330,8 @@ let package = Package(
                 // `GitFixture` makes the repository of a test with the libgit2 C API, not with the
                 // `git` program.
                 libgit2Product,
+                // `CodeContextGraphTests` builds the SDL schema of the endpoint with `buildSchema`.
+                .product(name: graphQLPackage, package: graphQLPackage),
             ],
             path: "Tests/\(packageName)Tests",
             // `scripted-lsp-server.swift` is a standalone script launched via

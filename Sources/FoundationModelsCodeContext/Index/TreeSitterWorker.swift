@@ -125,6 +125,9 @@ public enum TreeSitterWorker {
     /// The measured embedder keeps the vector length that it learned, thus a
     /// pass after the first embeds no probe text.
     ///
+    /// After the parse of the dirty files, the pass records each file that
+    /// stays in the index as one change of `Store.indexChanges`.
+    ///
     /// - Parameters:
     ///   - store: The workspace's index store to drain and write into.
     ///   - rootDirectory: The workspace root dirty file paths are relative
@@ -149,10 +152,14 @@ public enum TreeSitterWorker {
         try await reconcileEmbeddingTextVersion(store: store)
         let dirtyPaths = try await store.drainTsDirty()
 
+        var indexedPaths: [String] = []
         for relativePath in dirtyPaths {
             try Task.checkCancellation()
-            try await indexFile(relativePath: relativePath, rootDirectory: rootDirectory, store: store)
+            if try await indexFile(relativePath: relativePath, rootDirectory: rootDirectory, store: store) {
+                indexedPaths.append(relativePath)
+            }
         }
+        await store.recordIndexedFiles(indexedPaths)
 
         if let measuredEmbedder {
             try await embedDirtyChunks(
@@ -217,15 +224,21 @@ public enum TreeSitterWorker {
     ///   - relativePath: The workspace-relative path of the dirty file.
     ///   - rootDirectory: The workspace root that `relativePath` is relative to.
     ///   - store: The workspace's index store to write into.
+    /// - Returns: `true` when the file stays in the index, `false` when the
+    ///   file is gone and the delete removed it. `Store.deleteFile(filePath:)`
+    ///   records a removed file itself.
     /// - Throws: Rethrows `Store`'s storage errors.
-    private static func indexFile(relativePath: String, rootDirectory: URL, store: Store) async throws {
+    private static func indexFile(relativePath: String, rootDirectory: URL, store: Store) async throws -> Bool {
         switch readAndChunk(relativePath: relativePath, rootDirectory: rootDirectory) {
         case .parsed(let parsed):
             try await writeChunks(file: parsed.file, module: parsed.module, chunks: parsed.chunks, store: store)
+            return true
         case .missing:
             try await store.deleteFile(filePath: relativePath)
+            return false
         case .skipped:
             try await store.markIndexed(filePath: relativePath, layer: .treeSitter)
+            return true
         }
     }
 

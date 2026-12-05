@@ -29,6 +29,19 @@ internal enum ToolCoordinates {
         max(line, 1) - 1
     }
 
+    /// Converts a 0-based line of the engine to the 1-based line of the
+    /// model.
+    ///
+    /// A tool result does not use this function: `OneBasedEncoder` converts
+    /// it by its keys. The `codeContext` GraphQL endpoint has no such encoder,
+    /// thus each line that it gives goes through this function.
+    ///
+    /// - Parameter line: The 0-based line of the engine.
+    /// - Returns: The 1-based line.
+    static func oneBased(line: Int) -> Int {
+        line + 1
+    }
+
     /// Converts a 1-based column of the model to the 0-based column of the
     /// engine.
     ///
@@ -42,6 +55,18 @@ internal enum ToolCoordinates {
             return nil
         }
         return character - 1
+    }
+
+    /// Converts a 1-based column that the caller has checked to the 0-based
+    /// column of the engine.
+    ///
+    /// The `codeContext` GraphQL endpoint refuses a column less than 1, thus
+    /// it needs no forgiving conversion as `zeroBased(character:)` gives.
+    ///
+    /// - Parameter column: The 1-based UTF-16 column, 1 or more.
+    /// - Returns: The 0-based column.
+    static func zeroBased(column: Int) -> Int {
+        column - 1
     }
 
     /// Converts a `<file>:<line>:<column>` locator with 1-based numbers to the

@@ -1,0 +1,243 @@
+import Foundation
+import FoundationModelsExtras
+import Graphiti
+import GraphQL
+
+/// The `codeContext` GraphQL endpoint: the read-only code intelligence of the
+/// files of one session folder, for the clients of a host, under the
+/// endpoint conventions of EXTRAS-9 (D115).
+///
+/// The endpoint has the session folder scope: one `CodeContext` serves one
+/// folder. A host keeps one endpoint for each folder, and checks the folder
+/// of each call itself. The endpoint has no `Mutation` type.
+///
+/// - `Query.hover(path:line:column:)` gives the hover text at a position, or
+///   `null` when no layer has data.
+/// - `Query.definition(path:line:column:)` gives the path and the line of
+///   each definition at a position.
+/// - `Query.symbols(path:)` gives the symbols of a file: the name, the kind,
+///   and the first and the last line, in source order.
+/// - `Query.cursor` and `Subscription.changes(after:)` give the changes of the
+///   index (rule 9). Each id is the path of a file, relative to the folder.
+///   An index pass or an LSP batch gives the files that it indexed in
+///   `changed`, and a file that leaves the index is in `removed`. The index
+///   does not tell a new file from a changed file, thus `added` is empty.
+///
+/// Each line and each column starts at 1, as at the tool boundary (see
+/// ARCHITECTURE.md). A path is relative to the folder, or absolute in it. The
+/// errors are the codes of `CodeContextGraphError`: `INVALID_PATH` and
+/// `INVALID_POSITION`.
+public struct CodeContextGraph: GraphQLEndpoint {
+    /// The name of the endpoint.
+    public static let endpointName = "codeContext"
+
+    /// The other names that a call can write for the names of the schema.
+    static let rules = GraphQLNameRules(
+        aliases: GraphQLAliasTable(
+            byType: [
+                "Query": [
+                    "hover": ["getHover"],
+                    "definition": ["getDefinition", "goToDefinition"],
+                    "symbols": ["listSymbols", "documentSymbols"],
+                ],
+                "Subscription": [
+                    "changes": ["codeContextChanges"]
+                ],
+            ],
+            byField: [
+                "Query.hover": ["path": ["file", "filePath"], "column": ["character"]],
+                "Query.definition": ["path": ["file", "filePath"], "column": ["character"]],
+                "Query.symbols": ["path": ["file", "filePath"]],
+            ])
+    )
+
+    /// The name of the endpoint.
+    public let name = endpointName
+
+    /// The version of the schema.
+    public let version = "1"
+
+    /// The scope of the endpoint: the folder of a session.
+    public let scope = GraphQLEndpointScope.sessionFolder
+
+    /// The Graphiti engine of the endpoint.
+    private let api: CodeContextGraphAPI
+
+    /// Makes the endpoint over a `CodeContext`.
+    ///
+    /// The endpoint reads the change log of the index of the context, thus
+    /// each endpoint over one context gives the same changes.
+    ///
+    /// - Parameter context: The code context of the session folder.
+    /// - Throws: An error of the schema builder.
+    public init<Connection: LanguageServerConnection>(context: CodeContext<Connection>) throws {
+        try self.init(operating: context, rootDirectory: context.rootDirectory, changeLog: context.indexChanges)
+    }
+
+    /// Makes the endpoint over the operations of a code context.
+    ///
+    /// - Parameters:
+    ///   - operating: The operations that each query calls.
+    ///   - rootDirectory: The session folder: the workspace root of
+    ///     `operating`.
+    ///   - changeLog: The change log of the index of `operating`.
+    /// - Throws: An error of the schema builder.
+    init(operating: any CodeContextOperating, rootDirectory: URL, changeLog: ChangeLog<ChangedIDs>) throws {
+        api = try CodeContextGraphAPI(
+            resolver: CodeContextGraphResolver(
+                operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
+    }
+
+    /// The schema of the endpoint in SDL.
+    public var schema: String {
+        api.sdl
+    }
+
+    /// Runs one GraphQL document.
+    ///
+    /// - Parameters:
+    ///   - query: The GraphQL document.
+    ///   - variables: The values of the variables of the document.
+    ///   - operationName: The operation of the document to run, or `nil`.
+    ///   - viewer: The client that makes the call, or `nil` for the agent.
+    ///     Each client sees the same data: the host checks the folder of the
+    ///     call before it reaches the endpoint of that folder.
+    /// - Returns: The GraphQL response as JSON text.
+    /// - Throws: A fault that is not a GraphQL error.
+    public func execute(
+        query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
+    ) async throws -> String {
+        try await api.respond(
+            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            formattedWith: .sortedKeys, context: CodeContextGraphContext())
+    }
+
+    /// Starts one GraphQL subscription.
+    ///
+    /// `changes(after:)` gives one response for each change after the
+    /// cursor. A cursor that the change log cannot resume after gives one
+    /// final response with `RESYNC_REQUIRED`, and the stream then ends.
+    ///
+    /// - Parameters:
+    ///   - query: The subscription document.
+    ///   - variables: The values of the variables of the document.
+    ///   - operationName: The operation of the document to run, or `nil`.
+    ///   - viewer: The client that makes the call, or `nil` for the agent.
+    /// - Returns: The GraphQL response of each event as JSON text.
+    /// - Throws: A fault that is not a GraphQL error.
+    public func subscribe(
+        query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
+    ) async throws -> AsyncThrowingStream<String, Error> {
+        try await api.subscribe(
+            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            formattedWith: .sortedKeys, context: CodeContextGraphContext())
+    }
+}
+
+/// The Graphiti engine of the `codeContext` endpoint.
+struct CodeContextGraphAPI: API {
+    /// The root resolver.
+    let resolver: CodeContextGraphResolver
+
+    /// The schema.
+    let schema: Graphiti.Schema<CodeContextGraphResolver, CodeContextGraphContext>
+
+    /// The description of the `path` argument of each query.
+    private static let pathDescription =
+        "The path of the file, relative to the session folder, or absolute in the session folder."
+
+    /// Builds the schema over a resolver.
+    ///
+    /// - Parameter resolver: The root resolver.
+    /// - Throws: An error of the schema builder.
+    init(resolver: CodeContextGraphResolver) throws {
+        self.resolver = resolver
+        schema = try SchemaBuilder(CodeContextGraphResolver.self, CodeContextGraphContext.self)
+            .addToolkitScalars()
+            .addToolkitIDScalar()
+            .add {
+                Enum(CodeContextGraphSymbolKind.self, as: "SymbolKind") {
+                    Value(.function).description("A free function.")
+                    Value(.method).description("A function of a type.")
+                    Value(.type).description("A type declaration: a class, a struct, an enum, a protocol or a trait.")
+                    Value(.other).description("Each other kind, for example a module or a constant.")
+                }
+                .description("The kind of a symbol.")
+                Type(CodeContextGraphHover.self, as: "Hover") {
+                    Field("text", at: \.text)
+                        .description("The hover text: Markdown, a signature, or the source of the symbol.")
+                }
+                .description("The hover text at a position.")
+                Type(CodeContextGraphLocation.self, as: "Location") {
+                    Field("path", at: \.path)
+                        .description(
+                            "The path of the file, relative to the session folder, or absolute when the file is "
+                                + "not in the folder.")
+                    Field("line", at: \.line).description("The line of the start of the definition. The first line is 1.")
+                }
+                .description("The file and the line of a definition.")
+                Type(CodeContextGraphSymbol.self, as: "Symbol") {
+                    Field("name", at: \.name).description("The short name of the symbol.")
+                    Field("kind", at: \.kind).description("The kind of the symbol.")
+                    Field("startLine", at: \.startLine).description("The first line of the symbol. The first line is 1.")
+                    Field("endLine", at: \.endLine).description("The last line of the symbol. The first line is 1.")
+                }
+                .description("One symbol of a file.")
+                Type(IDChange.self, as: "CodeContextChange") {
+                    Field("cursor", at: \.cursor).description("The cursor that resumes after this change.")
+                    Field("at", at: \.at).description("The time of the change of the index.")
+                    Field("added", at: \.added)
+                        .description(
+                            "Always empty: the index does not tell a new file from a changed file. A new file is "
+                                + "in changed.")
+                    Field("changed", at: \.changed)
+                        .description("The paths of the files that the index indexed again, relative to the folder.")
+                    Field("removed", at: \.removed)
+                        .description("The paths of the files that left the index, relative to the folder.")
+                }
+                .description("One change of the index of the session folder.")
+            }
+            .addQuery {
+                Field("cursor", at: CodeContextGraphResolver.cursor)
+                    .description("The cursor of the newest change of the index, for changes(after:).")
+                Field("hover", at: CodeContextGraphResolver.hover) {
+                    Argument("path", at: \.path).description(Self.pathDescription)
+                    Argument("line", at: \.line).description("The line. The first line is 1.")
+                    Argument("column", at: \.column).description("The UTF-16 column. The first column is 1.")
+                }
+                .description(
+                    "The hover text at a position, or null when no layer has data. "
+                        + "Gives INVALID_PATH or INVALID_POSITION.")
+                Field("definition", at: CodeContextGraphResolver.definition) {
+                    Argument("path", at: \.path).description(Self.pathDescription)
+                    Argument("line", at: \.line).description("The line. The first line is 1.")
+                    Argument("column", at: \.column).description("The UTF-16 column. The first column is 1.")
+                }
+                .description(
+                    "The location of each definition of the symbol at a position, empty when no layer has data. "
+                        + "Gives INVALID_PATH or INVALID_POSITION.")
+                Field("symbols", at: CodeContextGraphResolver.symbols) {
+                    Argument("path", at: \.path).description(Self.pathDescription)
+                }
+                .description("Each symbol of a file, in source order. Gives INVALID_PATH.")
+            }
+            .addSubscription {
+                SubscriptionField(
+                    "changes",
+                    at: { (entry: ChangeLogEntry<ChangedIDs>) in
+                        { (_: CodeContextGraphContext, _: CodeContextGraphChangesArguments) async throws -> IDChange in
+                            IDChange(entry)
+                        }
+                    },
+                    atSub: CodeContextGraphResolver.changes
+                ) {
+                    Argument("after", at: \.after)
+                        .description("The cursor to resume after, from cursor or a change. Omit it for the new changes only.")
+                }
+                .description(
+                    "One change for each index pass or LSP batch that indexes files, and for each file that leaves "
+                        + "the index. A cursor that cannot resume gives RESYNC_REQUIRED.")
+            }
+            .build()
+    }
+}

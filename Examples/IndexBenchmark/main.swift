@@ -50,7 +50,7 @@ let unusedSelection: SelectionFactory = { _ in throw SelectionNotUsedError() }
 let warmUpText = "load the model"
 
 /// The number of attoseconds in one second, to turn the fraction of a `Duration` into seconds.
-let attosecondsPerSecond = 1e18
+let attosecondsInOneSecond = 1e18
 
 /// The factor that turns a fraction into a percentage.
 let percentFactor = 100.0
@@ -240,7 +240,7 @@ func timed<Value>(_ work: () async throws -> Value) async throws -> (value: Valu
 extension Duration {
     /// The duration in seconds, with the fraction.
     var inSeconds: Double {
-        Double(components.seconds) + Double(components.attoseconds) / attosecondsPerSecond
+        Double(components.seconds) + Double(components.attoseconds) / attosecondsInOneSecond
     }
 
     /// The duration as text in seconds, with two decimals, for example `12.34 s`.

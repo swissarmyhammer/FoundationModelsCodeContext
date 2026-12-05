@@ -1,0 +1,345 @@
+import Foundation
+import FoundationModelsExtras
+import GraphQL
+import Testing
+
+@testable import FoundationModelsCodeContext
+
+/// Tests for the `codeContext` GraphQL endpoint: the read-only code
+/// intelligence of the files of one session folder, under the endpoint
+/// conventions of EXTRAS-9 (D115).
+///
+/// Each test indexes a small Swift fixture with no project marker, thus no
+/// LSP daemon starts and the index layers answer each query. Each line and
+/// each column of the endpoint starts at 1.
+struct CodeContextGraphTests {
+    // MARK: - Constants
+
+    /// The file of the fixture, relative to the workspace root.
+    private static let fixtureFile = "Greeter.swift"
+
+    /// The dimension of the fake embedding vectors.
+    private static let embeddingDimension = 8
+
+    /// A fixture with three symbols: `Greeter.greet()` calls the free
+    /// function `helper()`.
+    private static let fixtureSource = """
+        struct Greeter {
+            func greet() -> String {
+                return helper()
+            }
+        }
+
+        func helper() -> String {
+            "hello"
+        }
+        """
+
+    /// The line of the declaration of the free function `helper`.
+    private static let helperLine = 7
+
+    /// The last line of the free function `helper`.
+    private static let helperEndLine = 9
+
+    /// A column inside the name `helper` on ``helperLine``.
+    private static let helperColumn = 6
+
+    /// The line of the call `helper()` in `greet()`.
+    private static let callLine = 3
+
+    /// A column inside the name `helper` of the call on ``callLine``.
+    private static let callColumn = 20
+
+    /// The name of the subscription of the changes.
+    private static let changesField = "changes"
+
+    /// The alias of ``changesField`` that the endpoint rewrites.
+    private static let changesAlias = "codeContextChanges"
+
+    /// The name of the query of the symbols of a file.
+    private static let symbolsField = "symbols"
+
+    /// The alias of ``symbolsField`` that the endpoint rewrites.
+    private static let symbolsAlias = "listSymbols"
+
+    /// The golden file of the schema.
+    private static let goldenFile = PackagePaths.testGoldens.appending(path: "codeContext.graphql")
+
+    // MARK: - Conventions
+
+    /// The endpoint obeys each rule of EXTRAS-9 with no exception, also rule
+    /// 9: the `changes` subscription and the root `cursor`.
+    @Test
+    func theEndpointConforms() async throws {
+        try await Self.withGraph { graph, context in
+            let queryProbe = GraphQLAliasProbe(
+                query: "{ \(Self.symbolsAlias)(path: \"\(Self.fixtureFile)\") { name } }",
+                from: Self.symbolsAlias, to: Self.symbolsField)
+            let subscriptionProbe = try await Self.changesProbe(of: graph, context: context)
+
+            let problems = await GraphQLEndpointConformance.problems(
+                of: graph, scope: .sessionFolder, probes: [queryProbe, subscriptionProbe],
+                codes: CodeContextGraphError.codes, exceptions: [])
+
+            #expect(problems.isEmpty)
+        }
+    }
+
+    @Test
+    func theEndpointHasItsNameVersionAndScope() async throws {
+        try await Self.withGraph { graph, _ in
+            #expect(graph.endpointDescription.name == "codeContext")
+            #expect(graph.endpointDescription.version == "1")
+            #expect(graph.endpointDescription.scope == .sessionFolder)
+        }
+    }
+
+    @Test
+    func eachPartOfTheSchemaHasADescription() async throws {
+        try await Self.withGraph { graph, _ in
+            let schema = try buildSchema(source: graph.schema)
+            let undescribed = try GraphQLSchemaDescriptions.undescribed(in: schema)
+
+            #expect(undescribed.isEmpty)
+        }
+    }
+
+    @Test
+    func theSchemaMatchesTheGoldenFile() async throws {
+        try await Self.withGraph { graph, _ in
+            #expect(GraphQLSchemaGolden.problems(of: graph.schema, against: Self.goldenFile).isEmpty)
+        }
+    }
+
+    /// The endpoint is read-only: the schema has no `Mutation` type.
+    @Test
+    func theSchemaHasNoMutation() async throws {
+        try await Self.withGraph { graph, _ in
+            let schema = try buildSchema(source: graph.schema)
+
+            #expect(schema.mutationType == nil)
+        }
+    }
+
+    // MARK: - Symbols
+
+    @Test
+    func symbolsGivesTheSymbolsOfTheFileWithTheirKindAndLines() async throws {
+        try await Self.withGraph { graph, _ in
+            let data = try await Self.data(
+                of: "{ symbols(path: \"\(Self.fixtureFile)\") { name kind startLine endLine } }", on: graph)
+
+            let symbols = try #require(data["symbols"] as? [[String: Any]])
+            let helper = try #require(symbols.first { $0["name"] as? String == "helper" })
+            #expect(helper["kind"] as? String == "FUNCTION")
+            #expect(helper["startLine"] as? Int == Self.helperLine)
+            #expect(helper["endLine"] as? Int == Self.helperEndLine)
+        }
+    }
+
+    @Test
+    func symbolsGivesTheSymbolsInSourceOrder() async throws {
+        try await Self.withGraph { graph, _ in
+            let data = try await Self.data(of: "{ symbols(path: \"\(Self.fixtureFile)\") { name } }", on: graph)
+
+            let names = try #require(data["symbols"] as? [[String: Any]]).compactMap { $0["name"] as? String }
+            #expect(names == ["Greeter", "greet", "helper"])
+        }
+    }
+
+    @Test
+    func anAbsolutePathInTheFolderGivesTheSymbolsOfTheFile() async throws {
+        try await Self.withGraph { graph, context in
+            let path = context.rootDirectory.appending(path: Self.fixtureFile).path
+
+            let data = try await Self.data(of: "{ symbols(path: \"\(path)\") { name } }", on: graph)
+
+            #expect(try #require(data["symbols"] as? [[String: Any]]).count == 3)
+        }
+    }
+
+    // MARK: - Hover
+
+    @Test
+    func hoverGivesTheTextOfTheSymbolAtThePosition() async throws {
+        try await Self.withGraph { graph, _ in
+            let data = try await Self.data(
+                of: "{ hover(path: \"\(Self.fixtureFile)\", line: \(Self.helperLine), column: \(Self.helperColumn)) { text } }",
+                on: graph)
+
+            let hover = try #require(data["hover"] as? [String: Any])
+            #expect((hover["text"] as? String)?.contains("helper") == true)
+        }
+    }
+
+    @Test
+    func hoverGivesNullWhenNoLayerHasData() async throws {
+        try await Self.withGraph { graph, _ in
+            let data = try await Self.data(
+                of: "{ hover(path: \"Missing.swift\", line: 1, column: 1) { text } }", on: graph)
+
+            #expect(data["hover"] is NSNull)
+        }
+    }
+
+    // MARK: - Definition
+
+    @Test
+    func definitionGivesThePathAndLineOfTheDefinitionOfTheCall() async throws {
+        try await Self.withGraph { graph, _ in
+            let data = try await Self.data(
+                of: "{ definition(path: \"\(Self.fixtureFile)\", line: \(Self.callLine), column: \(Self.callColumn)) { path line } }",
+                on: graph)
+
+            let locations = try #require(data["definition"] as? [[String: Any]])
+            #expect(locations.map { "\($0["path"] ?? "") \($0["line"] ?? "")" } == ["\(Self.fixtureFile) \(Self.helperLine)"])
+        }
+    }
+
+    // MARK: - Refusals
+
+    @Test
+    func aPathOutsideTheFolderGivesInvalidPath() async throws {
+        try await Self.withGraph { graph, _ in
+            let response = try await Self.run("{ symbols(path: \"../\(Self.fixtureFile)\") { name } }", on: graph)
+
+            #expect(try Self.codes(of: response) == ["INVALID_PATH"])
+        }
+    }
+
+    @Test
+    func anAbsolutePathOutsideTheFolderGivesInvalidPath() async throws {
+        try await Self.withGraph { graph, _ in
+            let response = try await Self.run("{ symbols(path: \"/etc/hosts\") { name } }", on: graph)
+
+            #expect(try Self.codes(of: response) == ["INVALID_PATH"])
+        }
+    }
+
+    @Test
+    func aLineOfZeroGivesInvalidPosition() async throws {
+        try await Self.withGraph { graph, _ in
+            let response = try await Self.run(
+                "{ hover(path: \"\(Self.fixtureFile)\", line: 0, column: 1) { text } }", on: graph)
+
+            #expect(try Self.codes(of: response) == ["INVALID_POSITION"])
+        }
+    }
+
+    @Test
+    func aColumnOfZeroGivesInvalidPosition() async throws {
+        try await Self.withGraph { graph, _ in
+            let response = try await Self.run(
+                "{ definition(path: \"\(Self.fixtureFile)\", line: 1, column: 0) { path } }", on: graph)
+
+            #expect(try Self.codes(of: response) == ["INVALID_POSITION"])
+        }
+    }
+
+    // MARK: - Changes
+
+    @Test
+    func aRebuildOfTheIndexGivesOneChangeWithTheFileInChanged() async throws {
+        try await Self.withGraph { graph, context in
+            let start = try #require(try await Self.data(of: "{ cursor }", on: graph)["cursor"] as? String)
+            try await context.rebuildIndex(layer: .treeSitter)
+            // A live stream does not end, thus the read waits only for a change that is in the buffer.
+            #expect(try await Self.data(of: "{ cursor }", on: graph)["cursor"] as? String != start)
+
+            let stream = try await graph.subscribe(
+                query: "subscription($after: String) { changes(after: $after) { added changed removed } }",
+                variables: ["after": .string(start)], operationName: nil, viewer: nil)
+            var iterator = stream.makeAsyncIterator()
+            let response = try #require(try await iterator.next())
+
+            let change = try #require(try Self.object(response)["data"] as? [String: Any])["changes"] as? [String: Any]
+            #expect(change?["changed"] as? [String] == [Self.fixtureFile])
+        }
+    }
+
+    // MARK: - Helpers
+
+    /// Indexes the fixture, makes the endpoint over the started context, and
+    /// gives both to `body`.
+    ///
+    /// - Parameter body: The test body.
+    /// - Throws: The error of the setup or of `body`.
+    private static func withGraph(
+        _ body: (CodeContextGraph, CodeContext<FakeLanguageServerConnection>) async throws -> Void
+    ) async throws {
+        try await ToolTest.withStartedContext(
+            source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension
+        ) { context in
+            try await body(try CodeContextGraph(context: context), context)
+        }
+    }
+
+    /// Makes the probe of the alias ``changesAlias`` of the `changes`
+    /// subscription for the conformance check.
+    ///
+    /// The probe resumes after the cursor of now. A rebuild of the tree-sitter
+    /// layer then records one change, and the rebuild returns after its pass,
+    /// thus the change is in the buffer of the change log and the first
+    /// response of the subscription comes at once.
+    ///
+    /// - Parameters:
+    ///   - graph: The endpoint.
+    ///   - context: The context of the endpoint.
+    /// - Returns: The probe, which expects the rewrite from the alias to
+    ///   `changes`.
+    /// - Throws: An error of the endpoint or of the rebuild.
+    private static func changesProbe(
+        of graph: CodeContextGraph, context: CodeContext<FakeLanguageServerConnection>
+    ) async throws -> GraphQLAliasProbe {
+        let start = try #require(try await data(of: "{ cursor }", on: graph)["cursor"] as? String)
+        try await context.rebuildIndex(layer: .treeSitter)
+        return GraphQLAliasProbe(
+            query: "subscription($after: String) { \(changesAlias)(after: $after) { cursor } }",
+            variables: ["after": .string(start)],
+            from: changesAlias,
+            to: changesField,
+            kind: .subscription)
+    }
+
+    /// Runs one document with no viewer.
+    ///
+    /// - Parameters:
+    ///   - query: The document.
+    ///   - graph: The endpoint.
+    /// - Returns: The JSON text of the response.
+    /// - Throws: A fault of the endpoint.
+    private static func run(_ query: String, on graph: CodeContextGraph) async throws -> String {
+        try await graph.execute(query: query, variables: [:], operationName: nil, viewer: nil)
+    }
+
+    /// Runs one document and reads the `data` object of its response.
+    ///
+    /// - Parameters:
+    ///   - query: The document.
+    ///   - graph: The endpoint.
+    /// - Returns: The `data` object.
+    /// - Throws: A fault of the endpoint, or a failure of `#require` when the
+    ///   response has no `data` object.
+    private static func data(of query: String, on graph: CodeContextGraph) async throws -> [String: Any] {
+        try #require(try object(await run(query, on: graph))["data"] as? [String: Any])
+    }
+
+    /// Reads the JSON text of one response as a JSON object.
+    ///
+    /// - Parameter response: The JSON text.
+    /// - Returns: The object.
+    /// - Throws: A failure of `#require` when the text is not an object.
+    private static func object(_ response: String) throws -> [String: Any] {
+        try #require(try JSONSerialization.jsonObject(with: Data(response.utf8)) as? [String: Any])
+    }
+
+    /// Gives the `extensions.code` of each error of one response.
+    ///
+    /// - Parameter response: The JSON text.
+    /// - Returns: The codes, in order.
+    /// - Throws: A failure of `#require` when the text is not an object.
+    private static func codes(of response: String) throws -> [String] {
+        let errors = try object(response)["errors"] as? [[String: Any]] ?? []
+        return errors.compactMap { error in (error["extensions"] as? [String: Any])?["code"] as? String }
+    }
+}

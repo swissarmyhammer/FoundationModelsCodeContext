@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 import GRDB
 
 /// The per-file, per-layer indexing state tracked in `indexed_files`.
@@ -95,6 +96,15 @@ public final class Store: Sendable {
     private let dbPool: DatabasePool
 
     private let generationCounter = GenerationCounter()
+
+    /// The change log of the index: the feed of the `changes` subscription of the `codeContext`
+    /// GraphQL endpoint.
+    ///
+    /// Each id is the path of a file, relative to the workspace root. A worker that indexes files
+    /// records their paths in `changed` with `recordIndexedFiles(_:)`, one change for each pass
+    /// or batch. `deleteFile(filePath:)` records the path in `removed` when a row was deleted.
+    /// The index does not tell a new file from a changed file, thus `added` stays empty.
+    let indexChanges = ChangeLog<ChangedIDs>()
 
     /// Opens (creating if necessary) the store for `rootDirectory`.
     ///
@@ -269,7 +279,9 @@ public final class Store: Sendable {
     }
 
     /// Deletes `filePath`'s `indexed_files` row, cascading to its chunks,
-    /// symbols, and call edges via the table's foreign keys.
+    /// symbols, and call edges via the table's foreign keys, and records the
+    /// path in `removed` of one change of `indexChanges` when a row was
+    /// deleted.
     ///
     /// This is the delete-time counterpart to
     /// `markDirty(filePath:contentHash:fileSize:lastSeenAt:)`: `Watcher`
@@ -280,12 +292,28 @@ public final class Store: Sendable {
     /// - Parameter filePath: The file's workspace-relative path to remove.
     /// - Throws: `CodeContextError.storage` if the delete fails.
     public func deleteFile(filePath: String) async throws {
-        try await write { db in
+        let deletedRows = try await write { db in
             try db.execute(
                 sql: "DELETE FROM \(Schema.IndexedFiles.table) WHERE \(Schema.IndexedFiles.filePath) = ?",
                 arguments: [filePath]
             )
+            return db.changesCount
         }
+        if deletedRows > 0 {
+            await indexChanges.append(ChangedIDs(removed: [filePath]))
+        }
+    }
+
+    /// Records the files that a worker indexed in one pass or one batch as one change of
+    /// `indexChanges`, with each path in `changed`.
+    ///
+    /// - Parameter filePaths: The workspace-relative paths of the indexed files. An empty list
+    ///   records no change.
+    func recordIndexedFiles(_ filePaths: [String]) async {
+        guard !filePaths.isEmpty else {
+            return
+        }
+        await indexChanges.append(ChangedIDs(changed: filePaths))
     }
 
     /// File paths still awaiting tree-sitter indexing (`ts_indexed = 0`),

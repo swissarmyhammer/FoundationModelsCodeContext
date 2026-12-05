@@ -26,6 +26,18 @@ Rules:
 - A byte offset or a count is not a position. Do not give it a key in `positionKeys`.
 - When you add a key for a line or a column, add it to `positionKeys` and to `OneBasedToolSurfaceTests`.
 
+The `codeContext` GraphQL endpoint (`GraphQL/`) is a second boundary with the same rule: each line and each column of the endpoint starts at 1. It has no encoder, thus its resolver converts each value with `ToolCoordinates.zeroBased` and `ToolCoordinates.oneBased`. It refuses a line or a column less than 1 with `INVALID_POSITION`, and does not forgive it as a tool does.
+
+## The change log of the index
+
+`Store.indexChanges` is a `ChangeLog` of FoundationModelsExtras. It is the feed of the `changes` subscription of the `codeContext` endpoint. Each id is the path of a file, relative to the workspace root.
+
+- A tree-sitter pass and an LSP batch record the files that they indexed as one change, in `changed` (`Store.recordIndexedFiles(_:)`).
+- `Store.deleteFile(filePath:)` records the path in `removed` when it deleted a row.
+- `added` stays empty: the index does not tell a new file from a changed file.
+
+The package does not mount the endpoint. A host makes `CodeContextGraph(context:)` and serves it.
+
 ## Retrieval and selection
 
 `searchCode` retrieves candidates, and then a language model selects from them. The host supplies both models. This package ships no model.

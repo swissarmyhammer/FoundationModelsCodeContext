@@ -283,7 +283,7 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
 
     /// Indexes each file of one batch in order, then adds the count of the
     /// files that are now `lsp_indexed = 1` to `metrics`, under the `lsp`
-    /// layer.
+    /// layer, and records their paths as one change of `Store.indexChanges`.
     ///
     /// The shared body of `run(...)` and `drainBatch(...)`. It stops before
     /// the next file when the calling task is cancelled, and it records the
@@ -317,6 +317,7 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
             }
         }
         metrics.addFilesIndexed(outcome.indexedPaths.count, layer: .lsp)
+        await store.recordIndexedFiles(outcome.indexedPaths)
         return outcome
     }
 

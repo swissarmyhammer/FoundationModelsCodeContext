@@ -1,0 +1,133 @@
+"""
+A point in time: RFC 3339 text in UTC with milliseconds, like 2026-10-06T14:49:10.690Z.
+"""
+scalar DateTime
+
+"""Any JSON value. The keys of each object are in sorted order."""
+scalar JSON
+
+"""The kind of a symbol."""
+enum SymbolKind {
+  """A free function."""
+  FUNCTION
+
+  """A function of a type."""
+  METHOD
+
+  """A type declaration: a class, a struct, an enum, a protocol or a trait."""
+  TYPE
+
+  """Each other kind, for example a module or a constant."""
+  OTHER
+}
+
+"""The hover text at a position."""
+type Hover {
+  """The hover text: Markdown, a signature, or the source of the symbol."""
+  text: String!
+}
+
+"""The file and the line of a definition."""
+type Location {
+  """
+  The path of the file, relative to the session folder, or absolute when the file is not in the folder.
+  """
+  path: String!
+
+  """The line of the start of the definition. The first line is 1."""
+  line: Int!
+}
+
+"""One symbol of a file."""
+type Symbol {
+  """The short name of the symbol."""
+  name: String!
+
+  """The kind of the symbol."""
+  kind: SymbolKind!
+
+  """The first line of the symbol. The first line is 1."""
+  startLine: Int!
+
+  """The last line of the symbol. The first line is 1."""
+  endLine: Int!
+}
+
+"""One change of the index of the session folder."""
+type CodeContextChange {
+  """The cursor that resumes after this change."""
+  cursor: String!
+
+  """The time of the change of the index."""
+  at: DateTime!
+
+  """
+  Always empty: the index does not tell a new file from a changed file. A new file is in changed.
+  """
+  added: [ID!]!
+
+  """
+  The paths of the files that the index indexed again, relative to the folder.
+  """
+  changed: [ID!]!
+
+  """The paths of the files that left the index, relative to the folder."""
+  removed: [ID!]!
+}
+
+type Query {
+  """The cursor of the newest change of the index, for changes(after:)."""
+  cursor: String!
+
+  """
+  The hover text at a position, or null when no layer has data. Gives INVALID_PATH or INVALID_POSITION.
+  """
+  hover(
+    """
+    The path of the file, relative to the session folder, or absolute in the session folder.
+    """
+    path: String!
+
+    """The line. The first line is 1."""
+    line: Int!
+
+    """The UTF-16 column. The first column is 1."""
+    column: Int!
+  ): Hover
+
+  """
+  The location of each definition of the symbol at a position, empty when no layer has data. Gives INVALID_PATH or INVALID_POSITION.
+  """
+  definition(
+    """
+    The path of the file, relative to the session folder, or absolute in the session folder.
+    """
+    path: String!
+
+    """The line. The first line is 1."""
+    line: Int!
+
+    """The UTF-16 column. The first column is 1."""
+    column: Int!
+  ): [Location!]!
+
+  """Each symbol of a file, in source order. Gives INVALID_PATH."""
+  symbols(
+    """
+    The path of the file, relative to the session folder, or absolute in the session folder.
+    """
+    path: String!
+  ): [Symbol!]!
+}
+
+type Subscription {
+  """
+  One change for each index pass or LSP batch that indexes files, and for each file that leaves the index. A cursor that cannot resume gives RESYNC_REQUIRED.
+  """
+  changes(
+    """
+    The cursor to resume after, from cursor or a change. Omit it for the new changes only.
+    """
+    after: String
+  ): CodeContextChange!
+}
