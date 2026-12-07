@@ -304,6 +304,32 @@ public final class Store: Sendable {
         }
     }
 
+    /// Deletes the `indexed_files` row of `path` and each row below `path`, as
+    /// for a folder, cascading to their chunks, symbols and call edges, and
+    /// records the deleted paths in `removed` of one change of `indexChanges`.
+    ///
+    /// The watcher calls this for a path that is not on disk at its flush: the
+    /// path was a file or a folder, and the event does not tell which.
+    /// - Parameter path: The workspace-relative path of a file or a folder.
+    /// - Throws: `CodeContextError.storage` if the delete fails.
+    func deleteFiles(atOrBelow path: String) async throws {
+        let below = Schema.IndexedFiles.rows(below: path)
+        let deletedPaths = try await write { db in
+            try String.fetchAll(
+                db,
+                sql: """
+                    DELETE FROM \(Schema.IndexedFiles.table)
+                    WHERE \(Schema.IndexedFiles.filePath) = ? OR (\(below.sql))
+                    RETURNING \(Schema.IndexedFiles.filePath)
+                    """,
+                arguments: StatementArguments([path]) + below.arguments
+            )
+        }
+        if !deletedPaths.isEmpty {
+            await indexChanges.append(ChangedIDs(removed: deletedPaths))
+        }
+    }
+
     /// Records the files that a worker indexed in one pass or one batch as one change of
     /// `indexChanges`, with each path in `changed`.
     ///
@@ -505,5 +531,19 @@ public final class Store: Sendable {
                 arguments: [key, String(value)]
             )
         }
+    }
+}
+
+extension Schema.IndexedFiles {
+    /// The SQL condition of the rows below a folder: each `file_path` that
+    /// starts with the folder path and `/`.
+    ///
+    /// The condition is a range of `file_path`, not a `LIKE`: a folder name
+    /// can hold `%` or `_`. Each path below `folder` sorts from `folder/` up to
+    /// `folder0`, because `0` is the byte after `/`.
+    /// - Parameter folderPath: The workspace-relative path of the folder.
+    /// - Returns: The condition, and its two arguments.
+    static func rows(below folderPath: String) -> (sql: String, arguments: StatementArguments) {
+        ("\(filePath) >= ? AND \(filePath) < ?", [folderPath + "/", folderPath + "0"])
     }
 }

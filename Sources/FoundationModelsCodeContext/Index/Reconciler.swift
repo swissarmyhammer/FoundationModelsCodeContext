@@ -82,10 +82,46 @@ public enum Reconciler {
         readEntryType: @escaping Walker.EntryTypeReader
     ) async throws -> CleanupStats {
         let walk = try await Walker.walk(rootDirectory: rootDirectory, readEntryType: readEntryType)
+        return try await apply(walk, to: try await loadExistingHashes(store: store, below: nil), store: store)
+    }
+
+    /// Walks one folder below the workspace root and reconciles the files below it against
+    /// `store`'s `indexed_files` table. The rows of the other files stay as they are.
+    ///
+    /// The watcher calls this function for a folder event: a folder that was moved into the tree
+    /// gives no event for each file in it. The walk of the folder reads only the rule files in the
+    /// folder, thus `filter` (the filter of the workspace, with the rules of each ancestor) decides
+    /// each file that the walk finds.
+    /// - Parameters:
+    ///   - store: The workspace's index store to reconcile against.
+    ///   - rootDirectory: The workspace root.
+    ///   - folderPath: The path of the folder, relative to the root. It is not empty.
+    ///   - filter: The path filter of the workspace.
+    /// - Returns: Counts of the files below the folder that the walk found, added, changed and
+    ///   removed, and of the entries that the walk skipped.
+    /// - Throws: The errors of `reconcile(store:rootDirectory:)`. The walk throws when it cannot
+    ///   list the folder.
+    static func reconcile(store: Store, rootDirectory: URL, folderPath: String, filter: PathFilter) async throws -> CleanupStats {
+        let folderWalk = try await Walker.walk(rootDirectory: rootDirectory.appendingPathComponent(folderPath))
+        let prefix = folderPath + "/"
+        let files = folderWalk.files
+            .map { HashedFile(relativePath: prefix + $0.relativePath, contentHash: $0.contentHash, fileSize: $0.fileSize) }
+            .filter { file in !filter.isIgnored(relativeComponents: file.relativePath.split(separator: "/").map(String.init), isDirectory: false) }
+        let walk = HashedWalk(files: files, unexaminedPaths: folderWalk.unexaminedPaths.map { prefix + $0 })
+        return try await apply(walk, to: try await loadExistingHashes(store: store, below: folderPath), store: store)
+    }
+
+    /// Applies each difference between a walk and the stored hashes of the same paths: it deletes
+    /// the rows that are not on disk and marks dirty the files that are new or changed.
+    /// - Parameters:
+    ///   - walk: The hashed files of the walk, and the paths that it could not examine.
+    ///   - existingHashes: The stored hash of each row that the walk covers.
+    ///   - store: The workspace's index store.
+    /// - Returns: The counts of the reconcile.
+    /// - Throws: `CodeContextError.storage` from `store`'s database operations.
+    private static func apply(_ walk: HashedWalk, to existingHashes: [String: Data], store: Store) async throws -> CleanupStats {
         let diskFiles = walk.files
         let diskByPath = Dictionary(uniqueKeysWithValues: diskFiles.map { ($0.relativePath, $0) })
-
-        let existingHashes = try await loadExistingHashes(store: store)
 
         let removedPaths = Array(existingHashes.keys.filter { diskByPath[$0] == nil && !walk.isUnexamined($0) })
         try await deleteRows(filePaths: removedPaths, store: store)
@@ -118,14 +154,23 @@ public enum Reconciler {
         )
     }
 
-    /// Loads every `indexed_files.file_path` → `content_hash` pair
-    /// currently stored, for comparison against the disk walk.
-    private static func loadExistingHashes(store: Store) async throws -> [String: Data] {
-        try await store.read { db in
-            let rows = try Row.fetchAll(
-                db,
-                sql: "SELECT \(Schema.IndexedFiles.filePath), \(Schema.IndexedFiles.contentHash) FROM \(Schema.IndexedFiles.table)"
-            )
+    /// Loads the `indexed_files.file_path` → `content_hash` pairs currently
+    /// stored, for comparison against the disk walk.
+    /// - Parameters:
+    ///   - store: The workspace's index store.
+    ///   - folderPath: The relative path of a folder, to load only the rows
+    ///     below it, or `nil` to load each row.
+    /// - Returns: The stored hash of each loaded row.
+    private static func loadExistingHashes(store: Store, below folderPath: String?) async throws -> [String: Data] {
+        let selection = "SELECT \(Schema.IndexedFiles.filePath), \(Schema.IndexedFiles.contentHash) FROM \(Schema.IndexedFiles.table)"
+        let range = folderPath.map(Schema.IndexedFiles.rows(below:))
+        return try await store.read { db in
+            let rows: [Row]
+            if let range {
+                rows = try Row.fetchAll(db, sql: selection + " WHERE " + range.sql, arguments: range.arguments)
+            } else {
+                rows = try Row.fetchAll(db, sql: selection)
+            }
             var hashes: [String: Data] = [:]
             for row in rows {
                 let path: String = row[Schema.IndexedFiles.filePath]

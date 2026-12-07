@@ -1,7 +1,7 @@
 import Foundation
 import FoundationModelsExtras
-import Graphiti
 import GraphQL
+import Graphiti
 
 /// The `codeContext` GraphQL endpoint: the read-only code intelligence of the
 /// files of one session folder, for the clients of a host, under the

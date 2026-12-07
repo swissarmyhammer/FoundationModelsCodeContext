@@ -59,6 +59,11 @@ let treeSitterElixirPackage = "tree-sitter-elixir"
 // The GitHub URL base of the GraphQL engine and the schema builder.
 let graphQLSwiftOrg = "https://github.com/GraphQLSwift/"
 
+// The package of the shared FSEvents watcher, and its product with the fakes of the FSEvents
+// service and of the clock.
+let folderWatchPackage = "FolderWatch"
+let folderWatchTestSupportName = "FolderWatchTestSupport"
+
 // The GraphQL engine: the parser, the validator and the executor. The `codeContext` endpoint runs on
 // it through the GraphQL toolkit of `FoundationModelsExtras`. Extras does not re-export it, and a
 // target can link only a product of a package that its own manifest declares, thus this manifest
@@ -207,6 +212,11 @@ let package = Package(
         // 6.2 too. For local co-development of the sibling checkout, use
         // `swift package edit foundationmodelsextras --path ../FoundationModelsExtras`.
         .package(url: "git@github.com:swissarmyhammer/FoundationModelsExtras.git", branch: "main"),
+        // The one FSEvents watcher of the package family. `FSEventsFileEventSource` watches the
+        // workspace root through a `FolderWatcher`, which gives the folder paths and the compare
+        // reasons (lost events, a stream not yet proven). Referenced by URL for the same CI
+        // reason as the Ranker entry above.
+        .package(url: "git@github.com:swissarmyhammer/\(folderWatchPackage).git", branch: "main"),
         // Pinned exact rather than `from:`: SwiftTreeSitter is still pre-1.0,
         // where ChimeHQ has made breaking API changes across minor versions,
         // so an open `from:` range could silently pull in a breaking update.
@@ -281,6 +291,8 @@ let package = Package(
                 // The `codeContext` GraphQL endpoint (`CodeContextGraph`).
                 .product(name: graphQLPackage, package: graphQLPackage),
                 .product(name: graphitiPackage, package: graphitiPackage),
+                // `FSEventsFileEventSource` watches the workspace root through a `FolderWatcher`.
+                .product(name: folderWatchPackage, package: folderWatchPackage),
             ] + grammarProducts,
             path: "Sources/\(packageName)"
         ),
@@ -332,6 +344,9 @@ let package = Package(
                 libgit2Product,
                 // `CodeContextGraphTests` builds the SDL schema of the endpoint with `buildSchema`.
                 .product(name: graphQLPackage, package: graphQLPackage),
+                // The tests of `FSEventsFileEventSource` give the events of a fake FSEvents
+                // service to a `FolderWatcher`, and end the marker pauses with a fake clock.
+                .product(name: folderWatchTestSupportName, package: folderWatchPackage),
             ],
             path: "Tests/\(packageName)Tests",
             // `scripted-lsp-server.swift` is a standalone script launched via

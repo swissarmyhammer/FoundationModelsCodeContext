@@ -1353,7 +1353,9 @@ extension CodeContext where Connection == ProcessLanguageServerConnection {
     ///     `.notFound` server's binary via its `ServerSpec.installer`. Defaults to
     ///     `LspAutoInstall()` (enabled, 300-second timeout).
     ///   - eventSource: The raw filesystem-change event source of the watcher. Defaults to
-    ///     `FSEventsFileEventSource()`. Give another `FileEventSource` to drive the watcher from
+    ///     `FSEventsFileEventSource()`, which shares `FSEventsFileEventSource.sharedWatcher`. A host
+    ///     that has its own `FolderWatcher` gives `FSEventsFileEventSource(watcher:)`, so the
+    ///     process keeps one FSEvents stream. Give another `FileEventSource` to drive the watcher from
     ///     your own events. Give `nil` to turn the watcher off: then no FSEvents stream starts, and
     ///     a filesystem change gets into the index only at a later `rebuildIndex(layer:)` or a
     ///     later `start()`.

@@ -6,7 +6,8 @@ import Testing
 @testable import FoundationModelsCodeContext
 
 /// Tests for `Watcher`: debounce coalescing of a burst of events into one
-/// flush, the created/modified→dirty and deleted→delete-cascade flows, and
+/// flush, the file→dirty, folder→compare, missing→delete-cascade and
+/// lost-events→reconcile flows, and
 /// gitignore/`.code-context/`/extension filtering — driven entirely against
 /// `FakeFileEventSource` and a `ManualClock` so no test waits on real
 /// wall-clock time or the real FSEvents API. The test against the real
@@ -125,7 +126,7 @@ struct WatcherTests {
 
             let fileURL = root.appendingPathComponent("a.rs")
             for _ in 0..<5 {
-                await eventSource.emit(RawFileEvent(url: fileURL, kind: .modified))
+                await eventSource.emit(RawFileEvent(url: fileURL, kind: .changed))
             }
 
             await clock.waitForWaiter()
@@ -139,7 +140,7 @@ struct WatcherTests {
     }
 
     @Test
-    func createdEventMarksNewFileDirtyAcrossAllLayers() async throws {
+    func changedEventMarksNewFileDirtyAcrossAllLayers() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             try write("fn a() {}", to: "a.rs", in: root)
@@ -147,7 +148,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
             await watcher.waitForQuiescence()
@@ -159,7 +160,7 @@ struct WatcherTests {
     }
 
     @Test
-    func modifiedEventRedirtiesAPreviouslyFullyIndexedFile() async throws {
+    func changedEventRedirtiesAPreviouslyFullyIndexedFile() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             try write("fn a() {}", to: "a.rs", in: root)
@@ -174,7 +175,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .modified))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
             await watcher.waitForQuiescence()
@@ -186,7 +187,7 @@ struct WatcherTests {
     }
 
     @Test
-    func deletedEventRemovesIndexedFileRowAndCascades() async throws {
+    func aChangedEventForADeletedFileRemovesItsRowAndCascades() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             try write("fn a() {}", to: "a.rs", in: root)
@@ -204,7 +205,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .removed))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
             await watcher.waitForQuiescence()
@@ -222,14 +223,14 @@ struct WatcherTests {
     }
 
     @Test
-    func deletedEventForAFileNeverIndexedIsANoOp() async throws {
+    func aChangedEventForAFileNeverIndexedAndNotOnDiskIsANoOp() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
 
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("ghost.rs"), kind: .removed))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("ghost.rs"), kind: .changed))
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
             await watcher.waitForQuiescence()
@@ -241,52 +242,21 @@ struct WatcherTests {
         }
     }
 
-    @Test
-    func lastRecordedRemovedKindInABurstDeletesEvenWhenFileStillExistsOnDisk() async throws {
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aChangedPathWhoseFileIsOnDiskAtTheFlushIsMarkedDirty() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             try write("fn a() {}", to: "a.rs", in: root)
             try await store.markDirty(filePath: "a.rs", contentHash: Data([1]), fileSize: 1)
+            try await store.markIndexed(filePath: "a.rs", layer: .treeSitter)
 
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            // The file is never actually deleted from disk, but the last
-            // event recorded for it within the debounce window is
-            // `.removed` — that must still drive the outcome (matching the
-            // Rust FanoutWatcher reference), not a disk-existence check.
-            let fileURL = root.appendingPathComponent("a.rs")
-            await eventSource.emit(RawFileEvent(url: fileURL, kind: .modified))
-            await eventSource.emit(RawFileEvent(url: fileURL, kind: .removed))
-
-            await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
-            await watcher.waitForQuiescence()
-
-            let remainingFiles = try await store.read { db in
-                try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM indexed_files") ?? 0
-            }
-            #expect(remainingFiles == 0)
-            #expect(FileManager.default.fileExists(atPath: fileURL.path))
-        }
-    }
-
-    @Test
-    func lastRecordedModifiedKindInABurstMarksDirtyEvenAfterAnEarlierRemovedEvent() async throws {
-        try await withTemporaryWorkspace { root in
-            let store = try Store(rootDirectory: root)
-            try write("fn a() {}", to: "a.rs", in: root)
-
-            let clock = ManualClock()
-            let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
-
-            let fileURL = root.appendingPathComponent("a.rs")
-            await eventSource.emit(RawFileEvent(url: fileURL, kind: .removed))
-            await eventSource.emit(RawFileEvent(url: fileURL, kind: .modified))
-
-            await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
-            await watcher.waitForQuiescence()
+            // The flush reads the disk: the file is there, thus the event of
+            // the source does not decide a delete.
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
+            await Self.flushOneWindow(watcher: watcher, clock: clock)
 
             #expect(try await store.drainTsDirty() == ["a.rs"])
         }
@@ -303,8 +273,8 @@ struct WatcherTests {
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("ignored.rs"), kind: .created))
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("kept.rs"), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("ignored.rs"), kind: .changed))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("kept.rs"), kind: .changed))
 
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
@@ -323,7 +293,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (_, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(".code-context/leaked.rs"), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(".code-context/leaked.rs"), kind: .changed))
 
             // The event was filtered synchronously inside `handleRawEvent`
             // (never entered the pending batch), so no debounce timer was
@@ -341,7 +311,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (_, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("notes.txt"), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("notes.txt"), kind: .changed))
 
             #expect(try await store.drainTsDirty().isEmpty)
         }
@@ -356,7 +326,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("Sample.RS"), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("Sample.RS"), kind: .changed))
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
             await watcher.waitForQuiescence()
@@ -381,8 +351,8 @@ struct WatcherTests {
                 nudgeWorkers: { await nudges.increment() }
             )
 
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .created))
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("b.swift"), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("b.swift"), kind: .changed))
 
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
@@ -396,7 +366,7 @@ struct WatcherTests {
 
     // MARK: - Path filter
 
-    /// Starts a watcher on `rootDirectory`, gives one `.created` event for
+    /// Starts a watcher on `rootDirectory`, gives one `.changed` event for
     /// each URL of `urls` in order, flushes one debounce window, and gives the
     /// paths that the flush marked dirty.
     ///
@@ -408,11 +378,11 @@ struct WatcherTests {
     ///   - store: The index store of the watcher.
     ///   - rootDirectory: The root of the watcher.
     /// - Returns: The paths that the flush marked dirty for the tree-sitter layer.
-    private static func dirtyPaths(afterCreatedEventsFor urls: [URL], store: Store, rootDirectory: URL) async throws -> Set<String> {
+    private static func dirtyPaths(afterChangedEventsFor urls: [URL], store: Store, rootDirectory: URL) async throws -> Set<String> {
         let clock = ManualClock()
         let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: rootDirectory, clock: clock)
         for url in urls {
-            await eventSource.emit(RawFileEvent(url: url, kind: .created))
+            await eventSource.emit(RawFileEvent(url: url, kind: .changed))
         }
         await Self.flushOneWindow(watcher: watcher, clock: clock)
         await watcher.stop()
@@ -438,7 +408,7 @@ struct WatcherTests {
             try write("node_modules/\n", to: ".gitignore", in: root)
             let urls = try Self.writeSourceFiles(["node_modules/x/a.ts", "kept.rs"], in: root)
 
-            let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: urls, store: store, rootDirectory: root)
+            let dirty = try await Self.dirtyPaths(afterChangedEventsFor: urls, store: store, rootDirectory: root)
 
             #expect(dirty == ["kept.rs"])
         }
@@ -451,7 +421,7 @@ struct WatcherTests {
             try write("build-out/\n", to: ".gitignore", in: root)
             let urls = try Self.writeSourceFiles(["build-out/a/b.swift", "kept.rs"], in: root)
 
-            let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: urls, store: store, rootDirectory: root)
+            let dirty = try await Self.dirtyPaths(afterChangedEventsFor: urls, store: store, rootDirectory: root)
 
             #expect(dirty == ["kept.rs"])
         }
@@ -463,7 +433,7 @@ struct WatcherTests {
             let store = try Store(rootDirectory: root)
             let urls = try Self.writeSourceFiles(["target/debug/a.rs", "kept.rs"], in: root)
 
-            let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: urls, store: store, rootDirectory: root)
+            let dirty = try await Self.dirtyPaths(afterChangedEventsFor: urls, store: store, rootDirectory: root)
 
             #expect(dirty == ["kept.rs"])
         }
@@ -476,7 +446,7 @@ struct WatcherTests {
             try write("fn a() {}", to: "a.rs", in: target)
             let realFileURL = try realPath(of: target.appendingPathComponent("a.rs"))
 
-            let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: [realFileURL], store: store, rootDirectory: link)
+            let dirty = try await Self.dirtyPaths(afterChangedEventsFor: [realFileURL], store: store, rootDirectory: link)
 
             #expect(dirty == ["a.rs"])
         }
@@ -494,7 +464,7 @@ struct WatcherTests {
                     link.appendingPathComponent("kept.rs"),
                 ]
 
-                let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: urls, store: store, rootDirectory: link)
+                let dirty = try await Self.dirtyPaths(afterChangedEventsFor: urls, store: store, rootDirectory: link)
 
                 #expect(dirty == ["kept.rs"])
             }
@@ -512,7 +482,7 @@ struct WatcherTests {
             try write("fn a_modified() {}", to: "a.rs", in: target)
             let realFileURL = try realPath(of: target.appendingPathComponent("a.rs"))
 
-            let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: [realFileURL], store: store, rootDirectory: link)
+            let dirty = try await Self.dirtyPaths(afterChangedEventsFor: [realFileURL], store: store, rootDirectory: link)
 
             #expect(dirty == ["a.rs"])
             let rowKeys = try await store.read { db in
@@ -531,9 +501,9 @@ struct WatcherTests {
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
             try write("late.rs\n", to: ".gitignore", in: root)
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(".gitignore"), kind: .modified))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(".gitignore"), kind: .changed))
             for url in urls {
-                await eventSource.emit(RawFileEvent(url: url, kind: .created))
+                await eventSource.emit(RawFileEvent(url: url, kind: .changed))
             }
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
@@ -550,9 +520,9 @@ struct WatcherTests {
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
 
             try write("late.rs\n", to: ".git/info/exclude", in: root)
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(".git/info/exclude"), kind: .modified))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(".git/info/exclude"), kind: .changed))
             for url in urls {
-                await eventSource.emit(RawFileEvent(url: url, kind: .created))
+                await eventSource.emit(RawFileEvent(url: url, kind: .changed))
             }
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
@@ -573,7 +543,7 @@ struct WatcherTests {
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: ruleFileURL.path) }
             let urls = try Self.writeSourceFiles(["target/debug/a.rs", "node_modules/x/b.ts", "\(directory)/kept.rs"], in: root)
 
-            let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: urls, store: store, rootDirectory: root)
+            let dirty = try await Self.dirtyPaths(afterChangedEventsFor: urls, store: store, rootDirectory: root)
 
             #expect(dirty == ["\(directory)/kept.rs"])
             let warnings = Self.watcherWarnings(under: directory).map(\.message.description)
@@ -589,7 +559,7 @@ struct WatcherTests {
             let walked = Set(try await Walker.walk(rootDirectory: root).files.map(\.relativePath))
             let urls = IgnoreRulesTree.sourceFiles.map { root.appendingPathComponent($0) }
 
-            let dirty = try await Self.dirtyPaths(afterCreatedEventsFor: urls, store: store, rootDirectory: root)
+            let dirty = try await Self.dirtyPaths(afterChangedEventsFor: urls, store: store, rootDirectory: root)
 
             #expect(walked == IgnoreRulesTree.keptFiles)
             #expect(dirty == walked)
@@ -658,7 +628,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
             for path in paths {
-                await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .created))
+                await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .changed))
             }
             await clock.waitForWaiter()
             clock.advance(by: .seconds(1))
@@ -666,7 +636,7 @@ struct WatcherTests {
             // Wait until the flush of the burst writes, then give a new event
             // while that flush runs.
             try await waitUntil { try await !store.drainTsDirty().isEmpty }
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(latePath), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(latePath), kind: .changed))
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
             #expect(Set(try await store.drainTsDirty()) == Set(paths + [latePath]))
@@ -686,7 +656,7 @@ struct WatcherTests {
 
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .modified))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .changed))
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
             let warnings = Self.watcherWarnings(under: directory)
@@ -715,7 +685,7 @@ struct WatcherTests {
 
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .removed))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .changed))
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
             let warnings = Self.watcherWarnings(under: directory)
@@ -744,7 +714,7 @@ struct WatcherTests {
 
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .modified))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .changed))
             for _ in 0..<Watcher.maximumWriteAttempts {
                 await Self.flushOneWindow(watcher: watcher, clock: clock)
             }
@@ -772,7 +742,7 @@ struct WatcherTests {
     }
 
     @Test
-    func aCreatedEventForAPathWithNoFileRemovesTheRowAndLogsNoWarning() async throws {
+    func aChangedEventForAPathWithNoFileRemovesTheRowAndLogsNoWarning() async throws {
         _ = CapturedLogRecords.handler
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
@@ -782,7 +752,7 @@ struct WatcherTests {
 
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .changed))
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
             #expect(try await Self.indexedFileRowCount(ofFilePath: path, store: store) == 0)
@@ -806,7 +776,7 @@ struct WatcherTests {
             let clock = ManualClock()
             let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
             try await withPermissions(noAccessPermissions, at: root.appendingPathComponent(path), restoringTo: restoredFilePermissions) {
-                await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .modified))
+                await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .changed))
                 await Self.flushOneWindow(watcher: watcher, clock: clock)
             }
 
@@ -814,6 +784,102 @@ struct WatcherTests {
             let warnings = Self.watcherWarnings(under: directory)
             #expect(warnings.map(\.message.description) == ["the watcher cannot read a changed file and skips it in this flush"])
             #expect(warnings.allSatisfy { $0.metadata[CodeContextTracing.MetadataKey.errorType] != nil })
+        }
+    }
+
+    // MARK: - Folders, lost events and the read of the disk at the flush
+
+    /// The paths of all the `indexed_files` rows.
+    /// - Parameter store: The index store to read.
+    /// - Returns: The path of each row.
+    private static func indexedFilePaths(in store: Store) async throws -> Set<String> {
+        try await store.read { db in
+            Set(try String.fetchAll(db, sql: "SELECT \(Schema.IndexedFiles.filePath) FROM \(Schema.IndexedFiles.table)"))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aChangedPathBelowAFolderWithNoPermissionKeepsItsRow() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try write("fn a() {}", to: "locked/a.rs", in: root)
+            try await store.markDirty(filePath: "locked/a.rs", contentHash: Data([1]), fileSize: 1)
+
+            let clock = ManualClock()
+            let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
+            let folderURL = root.appendingPathComponent("locked")
+            try await withPermissions(noAccessPermissions, at: folderURL, restoringTo: restoredDirectoryPermissions) {
+                await eventSource.emit(RawFileEvent(url: folderURL.appendingPathComponent("a.rs"), kind: .changed))
+                await Self.flushOneWindow(watcher: watcher, clock: clock)
+            }
+
+            #expect(try await Self.indexedFilePaths(in: store) == ["locked/a.rs"])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aFolderMovedIntoTheRootGetsARowForEachFileBelowIt() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try write("fn a() {}", to: "moved/a.rs", in: root)
+            try write("x = 1\n", to: "moved/inner/b.py", in: root)
+
+            let clock = ManualClock()
+            let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("moved"), kind: .changed))
+            await Self.flushOneWindow(watcher: watcher, clock: clock)
+
+            #expect(Set(try await store.drainTsDirty()) == ["moved/a.rs", "moved/inner/b.py"])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aFolderMovedOutOfTheRootRemovesTheRowOfEachFileBelowItOnly() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            for path in ["moved/a.rs", "moved/inner/b.py", "moved.rs", "moved-other/c.rs"] {
+                try await store.markDirty(filePath: path, contentHash: Data([1]), fileSize: 1)
+            }
+
+            let clock = ManualClock()
+            let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("moved"), kind: .changed))
+            await Self.flushOneWindow(watcher: watcher, clock: clock)
+
+            #expect(try await Self.indexedFilePaths(in: store) == ["moved.rs", "moved-other/c.rs"])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aFolderEventLeavesAnUnchangedFileBelowItIndexed() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try write("fn a() {}", to: "kept/a.rs", in: root)
+            _ = try await Reconciler.reconcile(store: store, rootDirectory: root)
+            try await store.markIndexed(filePath: "kept/a.rs", layer: .treeSitter)
+
+            let clock = ManualClock()
+            let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("kept"), kind: .changed))
+            await Self.flushOneWindow(watcher: watcher, clock: clock)
+
+            #expect(try await store.drainTsDirty().isEmpty)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func anEventsLostEventComparesEachFileOfTheWorkspaceWithTheIndex() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try write("fn b() {}", to: "src/b.rs", in: root)
+            try await store.markDirty(filePath: "gone.rs", contentHash: Data([1]), fileSize: 1)
+
+            let clock = ManualClock()
+            let (watcher, eventSource) = await Self.makeStartedWatcher(store: store, rootDirectory: root, clock: clock)
+            await eventSource.emit(RawFileEvent(url: root, kind: .eventsLost))
+            await Self.flushOneWindow(watcher: watcher, clock: clock)
+
+            #expect(try await Self.indexedFilePaths(in: store) == ["src/b.rs"])
         }
     }
 }

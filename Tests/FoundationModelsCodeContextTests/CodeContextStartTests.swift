@@ -202,7 +202,7 @@ struct CodeContextStartTests {
             await log.waitForFirstCall()
 
             try write("func greetLate() -> String {\n    \"hello\"\n}\n", to: Self.lateFileName, in: root)
-            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(Self.lateFileName), kind: .created))
+            await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(Self.lateFileName), kind: .changed))
             await clock.waitForWaiter(withDeadline: clock.now.advanced(by: Self.watcherDebounceInterval))
             clock.advance(by: Self.watcherDebounceInterval)
             try await Self.waitForIndexStatus(of: context) { $0.filesWalked == Self.fixtureFileCount + 1 }

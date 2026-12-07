@@ -300,7 +300,7 @@ internal struct TelemetryContentSafetyTests {
             nudgeWorkers: {}
         )
         await watcher.start()
-        await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(markedFilePath), kind: .modified))
+        await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(markedFilePath), kind: .changed))
         await clock.waitForWaiter()
         clock.advance(by: debounceInterval)
         await watcher.waitForQuiescence()

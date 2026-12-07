@@ -187,7 +187,7 @@ internal struct TracingSpanTests {
             await watcher.start()
 
             for fileName in Self.watcherBatchFiles {
-                await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(fileName), kind: .modified))
+                await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(fileName), kind: .changed))
             }
             await clock.waitForWaiter()
             clock.advance(by: Self.debounceInterval)

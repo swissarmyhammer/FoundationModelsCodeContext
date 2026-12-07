@@ -1,20 +1,27 @@
-import CoreServices
+import FolderWatch
 import Foundation
 import Logging
 import Tracing
 
 // MARK: - Raw event model
 
-/// The kind of change a `FileEventSource` observed for one path.
+/// The kind of change a `FileEventSource` observed.
+///
+/// The kind does not say if a file was made, written or removed. A source
+/// cannot know it at the time of the event: the item can change again before
+/// the watcher flushes, and a path whose parent folder has no permission looks
+/// missing. Thus the watcher reads the disk at its flush.
 public enum FileChangeKind: Sendable, Hashable {
-    /// A new file appeared.
-    case created
+    /// Something at the URL changed: a file or a folder was made, written,
+    /// moved in or out, or removed. At its flush the watcher marks a file
+    /// dirty, compares each file below a folder with the index, and deletes
+    /// the rows at and below a path that is not on disk.
+    case changed
 
-    /// An existing file's content changed.
-    case modified
-
-    /// A file was removed.
-    case removed
+    /// The source lost events, or it cannot prove that it got each event (for
+    /// example before its stream is proven). The watcher compares each file
+    /// of the workspace with the index, as the reconcile at the start does.
+    case eventsLost
 }
 
 /// One raw filesystem change reported by a `FileEventSource`, before
@@ -75,10 +82,10 @@ public protocol FileEventSource: Sendable {
 /// plus the debounced-watch loop in `swissarmyhammer-tools`'s
 /// `file_watcher.rs`/`code_context/watcher.rs`, replacing
 /// `notify`/`async-watcher` with FSEvents (see `FSEventsFileEventSource`
-/// below): every raw event that survives filtering (known `Languages.all`
-/// extension, and accepted by `PathFilter`, the same filter as the walk) is
-/// accumulated into a per-path pending batch. Each new event restarts a
-/// `debounceInterval`
+/// below): every raw event that survives filtering (a file with a known
+/// `Languages.all` extension, or a path that can be a folder, and accepted by
+/// `PathFilter`, the same filter as the walk) is accumulated into a pending
+/// batch of paths. Each new event restarts a `debounceInterval`
 /// quiet-window timer — reset-on-each-event, standard debounce semantics.
 /// This is a deliberate, spelled-out design choice rather than an inherited
 /// one: the Rust reference's `async-watcher` dependency batches events
@@ -86,21 +93,26 @@ public protocol FileEventSource: Sendable {
 /// no exact behavior to port here.
 ///
 /// When the timer finally elapses with no new events, the whole batch is
-/// flushed in one pass, one path at a time, using each path's
-/// last-recorded event kind in the batch (matching the Rust reference's
-/// `FanoutWatcher::notify`, which maps `FileEvent` directly to an action
-/// with no separate disk check): `.created`/`.modified` marks the path
-/// dirty across all three index layers (`Store.markDirty`), reading its
-/// current content from disk to compute the hash `markDirty` records. When
-/// no file is at the path (the file was removed again before this debounced
-/// flush ran), the watcher deletes the path like a `.removed` change and logs
-/// it at the debug level. When the read fails for another reason, the path is
-/// skipped with a warning, so it keeps its row for a later event or a future
-/// reconcile. `.removed` deletes the path (`Store.deleteFile`, cascading
-/// to its chunks/symbols/edges) unconditionally — including when nothing
-/// is indexed for it yet, which is a harmless no-op `DELETE`. The flush
-/// ends with exactly one call to `nudgeWorkers`, regardless of how many
-/// distinct paths were in the batch.
+/// flushed in one pass, one path at a time. The flush reads the disk at each
+/// path, because the event cannot tell what is there now:
+/// - A file is marked dirty across all three index layers (`Store.markDirty`),
+///   with the hash of its current content.
+/// - A folder gets a compare of each file below it with the index
+///   (`Reconciler.reconcile(store:rootDirectory:folderPath:filter:)`). A folder
+///   that is moved into or out of the tree can give one event for the folder
+///   only, and no event for each file in it.
+/// - A path that is not on disk loses its row and each row below it
+///   (`Store.deleteFiles(atOrBelow:)`): it was a file or a folder. The debug
+///   log records it.
+/// - A path that the watcher cannot read for another reason (for example a
+///   parent folder with no permission) keeps its rows, with a warning. No
+///   permission is not the same as missing.
+///
+/// An `eventsLost` event replaces the batch with one compare of the whole
+/// workspace (`Reconciler.reconcile(store:rootDirectory:)`), because the
+/// source cannot tell which changes it lost. The flush ends with exactly one
+/// call to `nudgeWorkers`, regardless of how many distinct paths were in the
+/// batch.
 ///
 /// Each flush runs in its own task, not in the debounce timer task. A new
 /// event cancels the timer task, and GRDB stops each write of a cancelled
@@ -111,7 +123,8 @@ public protocol FileEventSource: Sendable {
 /// change back in the pending batch for the next flush, if no newer event
 /// for that path is pending. After `maximumWriteAttempts` failed writes the
 /// watcher drops the change. The next reconcile finds that change, because
-/// the index still holds the old content hash of the file.
+/// the index still holds the old content hash of the file. A failed compare
+/// of the whole workspace goes back in the same way.
 ///
 /// The watcher loads the ignore rules one time, in `start()`, off this actor
 /// (see `SharedPathFilter`). It does not read the rule files for each event.
@@ -144,10 +157,11 @@ public actor Watcher {
 
     /// The serial queue that calls `FileEventSource.start(rootDirectory:handler:)`.
     ///
-    /// The call can block. `FSEventsFileEventSource` calls `FSEventStreamStart`, which is a
-    /// synchronous request to fseventsd, and fseventsd registers the streams of the whole machine
-    /// one at a time. On this queue a slow start blocks a dispatch thread, not a thread of the
-    /// Swift cooperative pool.
+    /// The call is synchronous, and a source that a host gives can block in it (a source that
+    /// starts an FSEvents stream itself waits for fseventsd, which registers the streams of the
+    /// whole machine one at a time). `FSEventsFileEventSource` returns at once: its
+    /// `FolderWatcher` starts the stream off the cooperative pool. On this queue a slow start
+    /// blocks a dispatch thread, not a thread of the Swift cooperative pool.
     private let eventSourceStartQueue = DispatchQueue(label: Watcher.eventSourceStartQueueLabel)
 
     /// The state of the subscription to `eventSource`.
@@ -183,12 +197,65 @@ public actor Watcher {
     /// failed writes, the watcher drops the change.
     static let maximumWriteAttempts = 3
 
-    private var pendingEvents: [String: FileChangeKind] = [:]
+    /// The work that waits for the next flush.
+    private enum PendingWork {
+        /// The changed paths, relative to the root: files, folders, or paths
+        /// that are not on disk any more.
+        case paths(Set<String>)
+
+        /// One compare of each file of the workspace. It covers each changed
+        /// path too.
+        case wholeTree
+
+        /// No work.
+        static let none = PendingWork.paths([])
+
+        /// The number of paths, or 1 for the compare of the whole workspace.
+        var count: Int {
+            switch self {
+            case .paths(let paths):
+                paths.count
+            case .wholeTree:
+                1
+            }
+        }
+
+        /// Whether the next flush has work that covers `relativePath`.
+        /// - Parameter relativePath: A path relative to the root.
+        /// - Returns: `true` when the path is pending, or a compare of the
+        ///   whole workspace is pending.
+        func covers(_ relativePath: String) -> Bool {
+            switch self {
+            case .paths(let paths):
+                paths.contains(relativePath)
+            case .wholeTree:
+                true
+            }
+        }
+
+        /// Adds a changed path. A pending compare of the whole workspace
+        /// already covers it.
+        /// - Parameter relativePath: A path relative to the root.
+        mutating func insert(_ relativePath: String) {
+            guard case .paths(var paths) = self else {
+                return
+            }
+            paths.insert(relativePath)
+            self = .paths(paths)
+        }
+    }
+
+    /// The work for the next flush.
+    private var pendingWork = PendingWork.none
 
     /// The number of failed writes of each pending change that a failed
-    /// write put back in `pendingEvents`. A new event for a path removes its
+    /// write put back in `pendingWork`. A new event for a path removes its
     /// count.
     private var failedWriteCounts: [String: Int] = [:]
+
+    /// The number of failed compares of the whole workspace that a failure put
+    /// back in `pendingWork`. A new `eventsLost` event sets it to zero.
+    private var failedTreeCompareCount = 0
 
     private var debounceTask: Task<Void, Never>?
 
@@ -201,7 +268,8 @@ public actor Watcher {
     ///   - store: The workspace's index store to mark dirty or delete into.
     ///   - rootDirectory: The workspace root to watch, recursively.
     ///   - eventSource: The raw event source to watch with. Defaults to
-    ///     `FSEventsFileEventSource()`; tests inject a fake.
+    ///     `FSEventsFileEventSource()`, which watches through
+    ///     `FSEventsFileEventSource.sharedWatcher`; tests inject a fake.
     ///   - clock: The clock used to schedule the debounce window. Defaults
     ///     to `ContinuousClock()`; tests inject a `ManualClock`.
     ///   - debounceInterval: How long a path must go quiet before its batch
@@ -331,8 +399,9 @@ public actor Watcher {
         subscriptionState = .idle
         debounceTask?.cancel()
         debounceTask = nil
-        pendingEvents.removeAll()
+        pendingWork = .none
         failedWriteCounts.removeAll()
+        failedTreeCompareCount = 0
     }
 
     deinit {
@@ -342,7 +411,7 @@ public actor Watcher {
 
     // MARK: - Event handling
 
-    /// Adds one raw event to the pending batch when the filter accepts it.
+    /// Adds one raw event to the pending work when the filter accepts it.
     ///
     /// The method first examines the raw path for a rule file change, and
     /// loads the rules again for that change. Then it filters the event with
@@ -354,11 +423,17 @@ public actor Watcher {
             await pathFilter.reload()
             filter = await pathFilter.filter
         }
-        guard let relativePath = acceptedRelativePath(for: event.url, filter: filter) else {
-            return
+        switch event.kind {
+        case .eventsLost:
+            pendingWork = .wholeTree
+            failedTreeCompareCount = 0
+        case .changed:
+            guard let relativePath = acceptedRelativePath(for: event.url, filter: filter) else {
+                return
+            }
+            pendingWork.insert(relativePath)
+            failedWriteCounts[relativePath] = nil
         }
-        pendingEvents[relativePath] = event.kind
-        failedWriteCounts[relativePath] = nil
         restartDebounceTimer()
     }
 
@@ -392,57 +467,71 @@ public actor Watcher {
         let previousFlush = flushTask
         flushTask = Task { [weak self] in
             await previousFlush?.value
-            await self?.flushPendingEvents()
+            await self?.flushPendingWork()
         }
     }
 
-    /// Applies every path in the current pending batch, then nudges the
-    /// indexing workers exactly once.
+    /// Applies the current pending work, then nudges the indexing workers
+    /// exactly once.
     ///
     /// The flush runs in one `CodeContextTracing.SpanName.watcherBatch`
-    /// span, which holds the count of paths in the batch. It never holds a
-    /// path. The flush is short, thus it writes no "enter" log record.
+    /// span, which holds the count of paths in the batch (1 for a compare of
+    /// the whole workspace). It never holds a path. The flush is short, thus
+    /// it writes no "enter" log record.
     ///
-    /// A change whose write fails goes back in the pending batch (see
-    /// `retryLater(relativePath:kind:)`), and the flush then starts the
-    /// debounce timer one time.
-    private func flushPendingEvents() async {
-        guard !pendingEvents.isEmpty else {
+    /// Work whose write fails goes back in the pending work (see
+    /// `retryLater(relativePath:)` and `retryTreeCompareLater()`), and the
+    /// flush then starts the debounce timer one time.
+    private func flushPendingWork() async {
+        let work = pendingWork
+        guard work.count > 0 else {
             return
         }
-        let batch = pendingEvents
-        pendingEvents.removeAll()
+        pendingWork = .none
 
         await CodeContextTracing.tracer(explicit: tracer).withSpan(CodeContextTracing.SpanName.watcherBatch) { span in
-            span.attributes[CodeContextTracing.AttributeKey.watcherBatchSize] = batch.count
-            var putBackCount = 0
-            for (relativePath, kind) in batch {
-                if await applyChange(relativePath: relativePath, kind: kind) {
-                    failedWriteCounts[relativePath] = nil
-                } else if retryLater(relativePath: relativePath, kind: kind) {
-                    putBackCount += 1
-                }
+            span.attributes[CodeContextTracing.AttributeKey.watcherBatchSize] = work.count
+            let isAnyPutBack: Bool
+            switch work {
+            case .paths(let paths):
+                isAnyPutBack = await applyChanges(relativePaths: paths)
+            case .wholeTree:
+                isAnyPutBack = await compareWholeTree() ? false : retryTreeCompareLater()
             }
-            if putBackCount > 0 {
+            if isAnyPutBack {
                 restartDebounceTimer()
             }
             await nudgeWorkers()
         }
     }
 
-    /// Puts a change whose write failed back in the pending batch, for the
+    /// Applies the change of each path of a batch.
+    /// - Parameter relativePaths: The changed paths, relative to the root.
+    /// - Returns: `true` when a failed write put a path back in the pending
+    ///   work.
+    private func applyChanges(relativePaths: Set<String>) async -> Bool {
+        var isAnyPutBack = false
+        for relativePath in relativePaths {
+            if await applyChange(relativePath: relativePath) {
+                failedWriteCounts[relativePath] = nil
+            } else if retryLater(relativePath: relativePath) {
+                isAnyPutBack = true
+            }
+        }
+        return isAnyPutBack
+    }
+
+    /// Puts a change whose write failed back in the pending work, for the
     /// next flush.
     ///
     /// The method does not put the change back when the watcher is stopped,
-    /// when a newer event for the path is pending, or when the change has
-    /// had `maximumWriteAttempts` failed writes.
+    /// when newer pending work covers the path, or when the change has had
+    /// `maximumWriteAttempts` failed writes.
     ///
-    /// - Parameters:
-    ///   - relativePath: The path of the file, relative to the root directory.
-    ///   - kind: The change whose write failed.
-    /// - Returns: `true` when the change is back in the pending batch.
-    private func retryLater(relativePath: String, kind: FileChangeKind) -> Bool {
-        guard subscriptionState.runningSubscription != nil, pendingEvents[relativePath] == nil else {
+    /// - Parameter relativePath: The path, relative to the root directory.
+    /// - Returns: `true` when the change is back in the pending work.
+    private func retryLater(relativePath: String) -> Bool {
+        guard subscriptionState.runningSubscription != nil, !pendingWork.covers(relativePath) else {
             return false
         }
         let failedWrites = (failedWriteCounts[relativePath] ?? 0) + 1
@@ -451,27 +540,67 @@ public actor Watcher {
             return false
         }
         failedWriteCounts[relativePath] = failedWrites
-        pendingEvents[relativePath] = kind
+        pendingWork.insert(relativePath)
         return true
     }
 
-    /// Applies one path's coalesced change, per its last-recorded `kind` in
-    /// the batch: `.removed` deletes its `indexed_files` row; `.created`/
-    /// `.modified` marks it dirty across all layers.
-    ///
-    /// - Returns: `false` when the write to the store failed, else `true`. A
-    ///   file that the watcher cannot read is not a failed write.
-    private func applyChange(relativePath: String, kind: FileChangeKind) async -> Bool {
-        guard kind != .removed else {
-            return await deleteFile(relativePath: relativePath)
+    /// Puts a compare of the whole workspace that failed back in the pending
+    /// work, for the next flush, with the same limits as
+    /// `retryLater(relativePath:)`.
+    /// - Returns: `true` when the compare is back in the pending work.
+    private func retryTreeCompareLater() -> Bool {
+        guard subscriptionState.runningSubscription != nil else {
+            return false
         }
+        if case .wholeTree = pendingWork {
+            return false
+        }
+        failedTreeCompareCount += 1
+        guard failedTreeCompareCount < Self.maximumWriteAttempts else {
+            failedTreeCompareCount = 0
+            return false
+        }
+        pendingWork = .wholeTree
+        return true
+    }
 
-        let fileURL = rootDirectory.appendingPathComponent(relativePath)
+    /// Applies the change of one path, by what the disk holds at the path
+    /// now: a file is marked dirty, a folder gets a compare of each file
+    /// below it, and a path that is not on disk loses its rows.
+    ///
+    /// - Parameter relativePath: The path, relative to the root directory.
+    /// - Returns: `false` when the write to the store failed, else `true`. A
+    ///   path that the watcher cannot read is not a failed write.
+    private func applyChange(relativePath: String) async -> Bool {
+        let url = rootDirectory.appendingPathComponent(relativePath)
+        let entryType: Walker.EntryType
+        do {
+            entryType = try Walker.entryType(at: url)
+        } catch {
+            return await skipUnreadPath(relativePath: relativePath, error: error)
+        }
+        guard entryType.isDirectory, !entryType.isSymbolicLink else {
+            return await markFileDirty(relativePath: relativePath, fileURL: url)
+        }
+        return await compareFolder(relativePath: relativePath)
+    }
+
+    /// Marks one changed file dirty across all layers, with the hash of its
+    /// current content. A file whose extension no language knows is not
+    /// indexed, thus the method skips it.
+    /// - Parameters:
+    ///   - relativePath: The path of the file, relative to the root directory.
+    ///   - fileURL: The URL of the file.
+    /// - Returns: `false` when the write to the store failed, else `true`.
+    private func markFileDirty(relativePath: String, fileURL: URL) async -> Bool {
+        guard allowedExtensions.contains(Languages.normalizedFileExtension(of: fileURL)) else {
+            return true
+        }
         let hashed: HashedFile
         do {
             hashed = try Walker.hashFile(at: fileURL, relativePath: relativePath)
         } catch {
-            return await skipUnreadFile(relativePath: relativePath, error: error)
+            return await skipUnreadPath(relativePath: relativePath, error: error)
         }
         do {
             try await store.markDirty(filePath: hashed.relativePath, contentHash: hashed.contentHash, fileSize: hashed.fileSize)
@@ -485,14 +614,48 @@ public actor Watcher {
         }
     }
 
-    /// Deletes the `indexed_files` row of one path, with its chunks, symbols
-    /// and edges.
-    /// - Parameter relativePath: The path of the file, relative to the root
+    /// Compares each file below one changed folder with the index.
+    /// - Parameter relativePath: The path of the folder, relative to the root
     ///   directory.
-    /// - Returns: `false` when the delete failed, else `true`.
-    private func deleteFile(relativePath: String) async -> Bool {
+    /// - Returns: `false` when the compare failed, else `true`.
+    private func compareFolder(relativePath: String) async -> Bool {
+        let filter = await pathFilter.filter
         do {
-            try await store.deleteFile(filePath: relativePath)
+            _ = try await Reconciler.reconcile(store: store, rootDirectory: rootDirectory, folderPath: relativePath, filter: filter)
+            return true
+        } catch {
+            Log.watcher.warning(
+                "the watcher could not compare a changed folder with the index",
+                metadata: Self.failureMetadata(relativePath: relativePath, error: error)
+            )
+            return false
+        }
+    }
+
+    /// Compares each file of the workspace with the index, after the source
+    /// lost events.
+    /// - Returns: `false` when the compare failed, else `true`.
+    private func compareWholeTree() async -> Bool {
+        do {
+            _ = try await Reconciler.reconcile(store: store, rootDirectory: rootDirectory)
+            return true
+        } catch {
+            Log.watcher.warning(
+                "the watcher could not compare the workspace with the index after lost events",
+                metadata: Log.errorDetail(of: error)
+            )
+            return false
+        }
+    }
+
+    /// Deletes the `indexed_files` rows at and below one path, with their
+    /// chunks, symbols and edges.
+    /// - Parameter relativePath: The path of a file or a folder, relative to
+    ///   the root directory.
+    /// - Returns: `false` when the delete failed, else `true`.
+    private func deleteRows(atOrBelow relativePath: String) async -> Bool {
+        do {
+            try await store.deleteFiles(atOrBelow: relativePath)
             return true
         } catch {
             Log.watcher.warning(
@@ -503,20 +666,21 @@ public actor Watcher {
         }
     }
 
-    /// Handles a created or modified path whose read failed, with the log
-    /// level of the reason (see `SourceText.isMissingFile(_:)`).
+    /// Handles a changed path whose read failed, with the log level of the
+    /// reason (see `SourceText.isMissingFile(_:)`).
     ///
-    /// No file at the path is not an error: an agent often writes a scratch
-    /// file and deletes it again inside the debounce window. The watcher logs
-    /// it at the debug level and deletes the row of the path, as for a
-    /// `.removed` change. Each other read failure is a warning with the type
-    /// name of the error, and the path keeps its row for a later event or
+    /// No item at the path is not an error: a file or a folder was removed or
+    /// moved away, or an agent wrote a scratch file and deleted it again
+    /// inside the debounce window. The watcher logs it at the debug level and
+    /// deletes the rows at and below the path. Each other read failure (for
+    /// example no permission for a parent folder) is a warning with the type
+    /// name of the error, and the path keeps its rows for a later event or
     /// reconcile.
     /// - Parameters:
-    ///   - relativePath: The path of the file, relative to the root directory.
+    ///   - relativePath: The path, relative to the root directory.
     ///   - error: The error of the read.
-    /// - Returns: `false` when the delete of a gone file failed, else `true`.
-    private func skipUnreadFile(relativePath: String, error: any Error) async -> Bool {
+    /// - Returns: `false` when the delete of a gone path failed, else `true`.
+    private func skipUnreadPath(relativePath: String, error: any Error) async -> Bool {
         guard SourceText.isMissingFile(error) else {
             Log.watcher.warning(
                 "the watcher cannot read a changed file and skips it in this flush",
@@ -528,7 +692,7 @@ public actor Watcher {
             "the watcher finds no file at a changed path and removes the file from the index",
             metadata: [CodeContextTracing.MetadataKey.filePath: .string(relativePath)]
         )
-        return await deleteFile(relativePath: relativePath)
+        return await deleteRows(atOrBelow: relativePath)
     }
 
     /// Gives the log metadata of a watcher record about a failure for one file.
@@ -549,20 +713,35 @@ public actor Watcher {
     /// Returns `url`'s workspace-relative path if it should be tracked, or
     /// `nil` otherwise.
     ///
-    /// Requires a known `Languages.all` extension and a path that `filter`
-    /// accepts: below the root or the canonical root, and not ignored by the
-    /// hidden-path, hard-skip or rule-file rules for any ancestor directory or
-    /// for the file. The key is `WorkspaceRoot.relativePath(of:)`, the same key
-    /// as the walk gives.
+    /// A path with a known `Languages.all` extension is a file: the filter
+    /// examines it as a file. Each other path can be a folder (also a folder
+    /// that is not on disk any more), thus the filter examines it as a
+    /// folder; only a file that is on disk now, with an extension that no
+    /// language knows, is dropped at once. The key is
+    /// `WorkspaceRoot.relativePath(of:)`, the same key as the walk gives.
     /// - Parameters:
     ///   - url: The URL of the raw event.
     ///   - filter: The current path filter.
-    /// - Returns: The row key of the file, or `nil` when the watcher ignores it.
+    /// - Returns: The row key of the path, or `nil` when the watcher ignores it.
     private func acceptedRelativePath(for url: URL, filter: PathFilter) -> String? {
-        guard allowedExtensions.contains(Languages.normalizedFileExtension(of: url)) else {
+        if allowedExtensions.contains(Languages.normalizedFileExtension(of: url)) {
+            return filter.acceptedRelativePath(of: url, isDirectory: false)
+        }
+        guard !Self.isFileOnDisk(url) else {
             return nil
         }
-        return filter.acceptedRelativePath(of: url, isDirectory: false)
+        return filter.acceptedRelativePath(of: url, isDirectory: true)
+    }
+
+    /// Whether a file that is not a folder is at `url` now.
+    /// - Parameter url: The URL of a raw event.
+    /// - Returns: `true` for a file; `false` for a folder, or when the type
+    ///   cannot be read (for example no item at the URL).
+    private static func isFileOnDisk(_ url: URL) -> Bool {
+        guard let entryType = try? Walker.entryType(at: url) else {
+            return false
+        }
+        return !entryType.isDirectory
     }
 
     // MARK: - Testing
@@ -579,209 +758,111 @@ public actor Watcher {
         await flushTask?.value
     }
 
-    /// Test-only: the number of paths in the pending batch.
+    /// Test-only: the number of paths in the pending work, or 1 for a pending
+    /// compare of the whole workspace.
     var pendingEventCount: Int {
-        pendingEvents.count
+        pendingWork.count
     }
 }
 
 // MARK: - FSEventsFileEventSource
 
-/// Production `FileEventSource`, backed by the Core Services FSEvents API.
+/// Production `FileEventSource`: it watches the root through a `FolderWatcher`
+/// of the FolderWatch package, which owns the FSEvents stream.
 ///
-/// FSEvents is used instead of `DispatchSource`'s per-file-descriptor
-/// monitoring because it is the only macOS API that can watch an entire
-/// directory tree recursively from a single root path —
-/// `DispatchSource.makeFileSystemObjectSource` requires one open file
-/// descriptor per watched path with no built-in recursion, which doesn't
-/// fit "FSEvents (recursive on rootDirectory)".
+/// The `FolderWatcher` gives the changed paths of each group of events, also
+/// the paths of folders, and tells when the receiver must compare each file
+/// (`FolderCompareReason`): FSEvents lost events, the stream is proven only now
+/// (a change before the proof can be lost), the system refused the marker, or
+/// the root appeared. This source gives a `.changed` event for each path, and
+/// one `.eventsLost` event for a batch with a compare reason.
 ///
-/// `@unchecked Sendable`: this class holds no stored state at all — every
-/// `start(rootDirectory:handler:)` call builds its own `FSEventStreamContext`
-/// box and stream locally — so there is nothing for concurrent callers to
-/// race on.
-public final class FSEventsFileEventSource: FileEventSource, @unchecked Sendable {
-    /// The label of the dispatch queue that gets the FSEvents callbacks. It
-    /// is the label of the watcher logger, so each name of the watcher starts
-    /// with the module prefix.
-    private static let eventQueueLabel = CodeContextTracing.LoggerLabel.watcher
+/// A process makes one `FolderWatcher` and shares it, because each watcher
+/// has its own FSEvents stream and fseventsd can refuse a stream when there
+/// are too many. A host that has its own watcher gives it to
+/// `init(watcher:)`; each other source of the process shares `sharedWatcher`.
+public final class FSEventsFileEventSource: FileEventSource {
+    /// The watcher of each source that gets no watcher from its host: one
+    /// `FolderWatcher` for this module in the process.
+    public static let sharedWatcher = FolderWatcher()
 
-    /// Creates an FSEvents-backed event source.
-    public init() {}
+    /// The watcher of the root.
+    private let watcher: FolderWatcher
 
-    /// Starts an FSEvents stream watching `rootDirectory` recursively.
+    /// Creates a source that watches through `watcher`.
+    /// - Parameter watcher: The `FolderWatcher` of the process. Defaults to
+    ///   `sharedWatcher`.
+    public init(watcher: FolderWatcher = FSEventsFileEventSource.sharedWatcher) {
+        self.watcher = watcher
+    }
+
+    /// Starts to watch `rootDirectory` and each folder in it.
     ///
+    /// The watch starts in a new task, because `FolderWatcher.watch(_:)` is
+    /// asynchronous. When the watch cannot start, the source logs an error
+    /// and gives no event.
     /// - Parameters:
     ///   - rootDirectory: The directory to watch, recursively.
-    ///   - handler: Called once per raw file-level event (directory-level
-    ///     events are filtered out before `handler` is ever called).
-    /// - Returns: A subscription whose `stop()` tears the stream down on a
-    ///   detached background queue — FSEvents stream teardown can block for
-    ///   seconds on macOS, so it must never run on the caller's queue.
+    ///   - handler: Gets each event, in the order of the batches.
+    /// - Returns: A subscription whose `stop()` ends the watch.
     public func start(
         rootDirectory: URL,
         handler: @escaping @Sendable (RawFileEvent) async -> Void
     ) -> any FileEventSubscription {
-        let box = FSEventsHandlerBox(handler: handler)
-        let retainedBox = Unmanaged.passRetained(box)
-        var context = FSEventStreamContext(
-            version: 0,
-            info: retainedBox.toOpaque(),
-            retain: nil,
-            release: { info in
-                guard let info else {
-                    return
-                }
-                Unmanaged<FSEventsHandlerBox>.fromOpaque(info).release()
-            },
-            copyDescription: nil
-        )
-
-        let pathsToWatch = [rootDirectory.path] as CFArray
-        let flags =
-            FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes)
-            | FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents)
-            | FSEventStreamCreateFlags(kFSEventStreamCreateFlagNoDefer)
-
-        guard
-            let stream = FSEventStreamCreate(
-                kCFAllocatorDefault,
-                fsEventsTrampoline,
-                &context,
-                pathsToWatch,
-                FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
-                0.05,
-                flags
-            )
-        else {
-            // `retainedBox` was retained above for the stream to release
-            // when it's torn down; with no stream ever created, that
-            // release callback will never run, so release it here instead
-            // to avoid leaking `box`.
-            retainedBox.release()
-            Log.watcher.error("FSEventStreamCreate could not make an event stream for the root directory")
-            return FSEventsSubscription(stream: nil)
+        let watcher = watcher
+        let delivery = Task {
+            await Self.deliverChanges(of: rootDirectory, watcher: watcher, to: handler)
         }
-
-        let queue = DispatchQueue(label: Self.eventQueueLabel)
-        FSEventStreamSetDispatchQueue(stream, queue)
-        FSEventStreamStart(stream)
-
-        return FSEventsSubscription(stream: stream)
-    }
-}
-
-/// Boxes an `FSEventsFileEventSource` handler across the C callback
-/// boundary; retained by `FSEventStreamContext.info` for the stream's
-/// lifetime and released when the stream itself is released.
-///
-/// `@unchecked Sendable`: `handler` is a `let` set once at `init` and never
-/// mutated afterward, so every access — from `fsEventsTrampoline`'s
-/// `Task`, potentially on any thread FSEvents' dispatch queue runs on — is
-/// a read of an already-immutable value, never a race.
-private final class FSEventsHandlerBox: @unchecked Sendable {
-    let handler: @Sendable (RawFileEvent) async -> Void
-
-    init(handler: @escaping @Sendable (RawFileEvent) async -> Void) {
-        self.handler = handler
-    }
-}
-
-/// `FSEventsFileEventSource`'s subscription handle.
-///
-/// `@unchecked Sendable`: its only stored state is an immutable
-/// `FSEventStreamRef` (an `OpaquePointer`, not itself `Sendable`), and
-/// `stop()` only ever reads it to hand off to FSEvents' own teardown
-/// functions, which are safe to call from any thread once the stream is no
-/// longer in use — exactly the detached-teardown use below.
-private final class FSEventsSubscription: FileEventSubscription, @unchecked Sendable {
-    private let stream: FSEventStreamRef?
-
-    init(stream: FSEventStreamRef?) {
-        self.stream = stream
+        return FolderWatchSubscription(delivery: delivery)
     }
 
-    func stop() {
-        guard let stream else {
+    /// Watches `rootDirectory` and gives the events of each batch to
+    /// `handler`, until the task is cancelled. Then it stops the watch.
+    /// - Parameters:
+    ///   - rootDirectory: The directory to watch.
+    ///   - watcher: The watcher of the process.
+    ///   - handler: Gets each event.
+    private static func deliverChanges(
+        of rootDirectory: URL,
+        watcher: FolderWatcher,
+        to handler: @Sendable (RawFileEvent) async -> Void
+    ) async {
+        let watched: WatchedFolder
+        do {
+            watched = try await watcher.watch(rootDirectory)
+        } catch {
+            Log.watcher.error("the watcher cannot start to watch the root directory", metadata: Log.errorDetail(of: error))
             return
         }
-        // Boxed rather than captured directly: `FSEventStreamRef` still
-        // isn't `Sendable` even though this class asserts it, since the
-        // closure below crosses onto a different queue.
-        let box = UnsafeFSEventStreamBox(stream: stream)
-        // Detached, not the caller's queue: FSEvents stream teardown
-        // (`Invalidate`/`Release`) can block for seconds on macOS.
-        DispatchQueue.global(qos: .utility).async {
-            FSEventStreamStop(box.stream)
-            FSEventStreamInvalidate(box.stream)
-            FSEventStreamRelease(box.stream)
+        for await batch in watched.changes {
+            for event in events(of: batch, rootDirectory: rootDirectory) {
+                await handler(event)
+            }
         }
+        await watched.stop()
+    }
+
+    /// Gives the events of one batch of a `FolderWatcher`.
+    /// - Parameters:
+    ///   - batch: The batch.
+    ///   - rootDirectory: The watched root.
+    /// - Returns: One `.eventsLost` event of the root when the batch has a
+    ///   compare reason, else one `.changed` event for each path.
+    static func events(of batch: FolderChanges, rootDirectory: URL) -> [RawFileEvent] {
+        guard batch.compareReason == nil else {
+            return [RawFileEvent(url: rootDirectory, kind: .eventsLost)]
+        }
+        return batch.paths.map { RawFileEvent(url: $0, kind: .changed) }
     }
 }
 
-/// Boxes an `FSEventStreamRef` so it can cross into a `@Sendable` closure:
-/// `OpaquePointer` itself isn't `Sendable`, but FSEvents' teardown
-/// functions are safe to call from any thread once the stream is no longer
-/// in use, which is exactly the detached-teardown use `FSEventsSubscription.stop()` needs.
-private struct UnsafeFSEventStreamBox: @unchecked Sendable {
-    let stream: FSEventStreamRef
-}
+/// The subscription of an `FSEventsFileEventSource`: `stop()` cancels the
+/// task that delivers the events, and that task stops the watch.
+private struct FolderWatchSubscription: FileEventSubscription {
+    /// The task that watches the root and delivers the events.
+    let delivery: Task<Void, Never>
 
-/// The `FSEventStreamCallback` C function pointer FSEvents invokes with a
-/// batch of raw events. Translates each file-level event (directory-level
-/// events are dropped) into a `RawFileEvent` and delivers the batch, in
-/// order, to the registered handler on a new `Task`.
-private func fsEventsTrampoline(
-    streamRef: ConstFSEventStreamRef,
-    clientCallbackInfo: UnsafeMutableRawPointer?,
-    numEvents: Int,
-    eventPaths: UnsafeMutableRawPointer,
-    eventFlags: UnsafePointer<FSEventStreamEventFlags>,
-    eventIds: UnsafePointer<FSEventStreamEventId>
-) {
-    guard let clientCallbackInfo else {
-        return
+    func stop() {
+        delivery.cancel()
     }
-    let box = Unmanaged<FSEventsHandlerBox>.fromOpaque(clientCallbackInfo).takeUnretainedValue()
-    guard let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] else {
-        return
-    }
-
-    var events: [RawFileEvent] = []
-    events.reserveCapacity(numEvents)
-    for index in 0..<numEvents {
-        let flags = eventFlags[index]
-        let isDirectory = flags & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir) != 0
-        guard !isDirectory else {
-            continue
-        }
-        let path = paths[index]
-        events.append(RawFileEvent(url: URL(fileURLWithPath: path), kind: classifyFSEvent(flags: flags, path: path)))
-    }
-
-    guard !events.isEmpty else {
-        return
-    }
-    Task {
-        for event in events {
-            await box.handler(event)
-        }
-    }
-}
-
-/// Classifies one FSEvents flag set into a `FileChangeKind`.
-///
-/// Disk existence at classification time — not the `ItemRenamed` flag,
-/// which is ambiguous between a move-in and a move-away — is the ground
-/// truth for removal. `Watcher.applyChange(relativePath:kind:)` then acts on
-/// this classification directly (the last one recorded for a path within
-/// its debounce window), rather than re-checking disk state itself.
-private func classifyFSEvent(flags: FSEventStreamEventFlags, path: String) -> FileChangeKind {
-    guard FileManager.default.fileExists(atPath: path) else {
-        return .removed
-    }
-    if flags & FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated) != 0 {
-        return .created
-    }
-    return .modified
 }

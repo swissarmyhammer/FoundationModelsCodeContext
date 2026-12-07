@@ -60,6 +60,40 @@ internal struct RealFSEventsWatcherTests {
         }
     }
 
+    /// The files of the folder that the move test moves into the watched root.
+    private static let movedFolderFiles: Set<String> = ["moved/a.rs", "moved/inner/b.py"]
+
+    @Test(.timeLimit(.minutes(1)))
+    internal func realFSEventsFindsEachFileOfAFolderMovedIntoTheRoot() async throws {
+        try await withTemporaryWorkspace { workspace in
+            let root = workspace.appendingPathComponent("root")
+            let outside = workspace.appendingPathComponent("outside")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            for path in Self.movedFolderFiles {
+                try write(Self.fileContent, to: path, in: outside)
+            }
+            let store = try Store(rootDirectory: root)
+            let watcher = Watcher(store: store, rootDirectory: root, debounceInterval: Self.debounceInterval, nudgeWorkers: {})
+            await watcher.start()
+
+            // The watcher stops on every exit path, before the workspace is removed.
+            let dirty = try await withAsyncCleanup {
+                try await Task.sleep(for: Self.registrationDelay)
+                try FileManager.default.moveItem(at: outside.appendingPathComponent("moved"), to: root.appendingPathComponent("moved"))
+                var dirty: Set<String> = []
+                try await poll(budget: Self.deliveryBudget, interval: Self.pollInterval) {
+                    dirty.formUnion(try await store.drainTsDirty())
+                    return dirty == Self.movedFolderFiles
+                }
+                return dirty
+            } cleanup: {
+                await watcher.stop()
+            }
+
+            #expect(dirty == Self.movedFolderFiles)
+        }
+    }
+
     /// Writes the file of the test, and polls the store until the watcher marks a file dirty or
     /// `deliveryBudget` elapses.
     /// - Parameters:
@@ -71,7 +105,7 @@ internal struct RealFSEventsWatcherTests {
     private static func waitForDirtyFile(store: Store, root: URL) async throws -> [String] {
         // The stream needs a moment to register. This is the same order as the start of the
         // production code.
-        try await Task.sleep(for: registrationDelay)
+        try await Task.sleep(for: Self.registrationDelay)
 
         try write(fileContent, to: "a.rs", in: root)
 
@@ -80,7 +114,7 @@ internal struct RealFSEventsWatcherTests {
         let clock = ContinuousClock()
         var lastWrite = clock.now
         var dirty: [String] = []
-        try await poll(budget: deliveryBudget, interval: pollInterval) {
+        try await poll(budget: Self.deliveryBudget, interval: Self.pollInterval) {
             dirty = try await store.drainTsDirty()
             if dirty.isEmpty, lastWrite.duration(to: clock.now) > rewriteInterval {
                 try write(fileContent, to: "a.rs", in: root)

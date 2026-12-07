@@ -496,7 +496,9 @@ extension CodeContextManager where Connection == ProcessLanguageServerConnection
     ///   - autoInstall: The opt-out policy handed to every `CodeContext` this manager creates.
     ///     Defaults to `LspAutoInstall()` (enabled, 300-second timeout).
     ///   - eventSource: The raw filesystem-change event source of the watcher of each
-    ///     `CodeContext` that this manager creates. Defaults to `FSEventsFileEventSource()`. Give
+    ///     `CodeContext` that this manager creates. Defaults to `FSEventsFileEventSource()`, which
+    ///     shares `FSEventsFileEventSource.sharedWatcher`. A host that has its own `FolderWatcher`
+    ///     gives `FSEventsFileEventSource(watcher:)`, so the process keeps one FSEvents stream. Give
     ///     `nil` to turn the watchers off: then no FSEvents stream starts.
     ///   - indexDirectory: Gives the index directory (`kit.db`) of each root, from its
     ///     `rootKey(for:)`. Defaults to `nil`, which gives each context `<root>/.code-context`.

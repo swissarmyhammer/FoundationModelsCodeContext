@@ -1,7 +1,7 @@
 import Foundation
 import FoundationModelsExtras
-import Graphiti
 import GraphQL
+import Graphiti
 
 // The GraphQL schema of the `codeContext` endpoint: the `SymbolKind` enum,
 // the `Hover`, `Location`, `Symbol` and `CodeContextChange` object types, the
