@@ -33,7 +33,7 @@ The `codeContext` GraphQL endpoint (`GraphQL/`) is a second boundary with the sa
 `Store.indexChanges` is a `ChangeLog` of FoundationModelsExtras. It is the feed of the `changes` subscription of the `codeContext` endpoint. Each id is the path of a file, relative to the workspace root.
 
 - A tree-sitter pass and an LSP batch record the files that they indexed as one change, in `changed` (`Store.recordIndexedFiles(_:)`).
-- `Store.deleteFile(filePath:)` records the path in `removed` when it deleted a row.
+- `Store.deleteFile(filePath:)` records the path in `removed` when it deleted a row. `Store.deleteFiles(atOrBelow:)` (the watcher) and `Store.deleteFiles(filePaths:)` (the reconcile) record each deleted path in `removed` of one change.
 - `added` stays empty: the index does not tell a new file from a changed file.
 
 The package does not mount the endpoint. A host makes `CodeContextGraph(context:)` and serves it.

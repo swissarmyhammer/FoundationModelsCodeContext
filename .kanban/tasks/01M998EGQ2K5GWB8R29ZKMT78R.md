@@ -1,7 +1,19 @@
 ---
 assignees:
 - claude-code
-position_column: todo
+comments:
+- actor: claude-code
+  id: 01m999z08ke2haxnggm7ksmjdc
+  text: 'Implemented. Added `Store.deleteFiles(filePaths:)` that reuses the private `Store.deleteRows(where:arguments:)` with `file_path IN (SELECT value FROM json_each(?))`: the paths go as one JSON array argument, so a long list (an eventsLost reconcile) does not hit SQLite''s bind-parameter limit and still records exactly one `ChangedIDs(removed:)`. `Reconciler.apply` now calls it; the raw `Reconciler.deleteRows(filePaths:store:)` is removed. Tests in IndexChangeLogTests (Reconcile section): root reconcile with one missing row -> one change with that path in removed; two missing rows -> both in the first change; folder reconcile -> removed path. RED watched (cursor did not move), GREEN after the change. Full unit suite: 1181 tests passed, only the allowed mlx-swift_Cmlx warning. ARCHITECTURE.md change-log bullet updated to list the two folder/reconcile delete methods.'
+  timestamp: 2026-12-07T22:28:34.707510+00:00
+- actor: claude-code
+  id: 01m999z1njkds80trdcdzrakqg
+  text: |-
+    ### implement — changed
+    - evidence: 4 files — Sources/FoundationModelsCodeContext/Index/Store.swift, Sources/FoundationModelsCodeContext/Index/Reconciler.swift, Tests/FoundationModelsCodeContextTests/IndexChangeLogTests.swift, ARCHITECTURE.md; `swift test` 1181 passed
+    - next: /review
+  timestamp: 2026-12-07T22:28:36.146907+00:00
+position_column: doing
 position_ordinal: '80'
 title: The reconcile deletes rows without a change in indexChanges
 ---

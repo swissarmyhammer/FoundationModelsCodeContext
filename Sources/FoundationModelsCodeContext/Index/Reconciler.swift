@@ -35,8 +35,9 @@ public struct CleanupStats: Sendable, Equatable {
 /// - in the database with a changed hash → `Store.markDirty` (update,
 ///   dirty)
 /// - in the database but no longer on disk, or now ignored by `PathFilter`
-///   → `DELETE`, cascading to chunks/symbols/edges via the existing foreign
-///   keys
+///   → `Store.deleteFiles(filePaths:)`, cascading to chunks/symbols/edges via
+///   the existing foreign keys, and recording the paths as removed in
+///   `Store.indexChanges`
 ///
 /// The reconcile does not delete a row at or below a path that the walk could
 /// not examine (for example a directory with a temporary permission error):
@@ -124,7 +125,7 @@ public enum Reconciler {
         let diskByPath = Dictionary(uniqueKeysWithValues: diskFiles.map { ($0.relativePath, $0) })
 
         let removedPaths = Array(existingHashes.keys.filter { diskByPath[$0] == nil && !walk.isUnexamined($0) })
-        try await deleteRows(filePaths: removedPaths, store: store)
+        try await store.deleteFiles(filePaths: removedPaths)
 
         var addedCount = 0
         var changedCount = 0
@@ -178,22 +179,6 @@ public enum Reconciler {
                 hashes[path] = hash
             }
             return hashes
-        }
-    }
-
-    /// Deletes `indexed_files` rows for `filePaths`, cascading to their
-    /// chunks/symbols/edges.
-    private static func deleteRows(filePaths: [String], store: Store) async throws {
-        guard !filePaths.isEmpty else {
-            return
-        }
-        try await store.write { db in
-            for filePath in filePaths {
-                try db.execute(
-                    sql: "DELETE FROM \(Schema.IndexedFiles.table) WHERE \(Schema.IndexedFiles.filePath) = ?",
-                    arguments: [filePath]
-                )
-            }
         }
     }
 }

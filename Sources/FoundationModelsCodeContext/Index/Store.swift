@@ -311,13 +311,35 @@ public final class Store: Sendable {
         )
     }
 
+    /// Deletes the `indexed_files` row of each path of `filePaths`, cascading to
+    /// their chunks, symbols and call edges, and records the deleted paths in
+    /// `removed` of one change of `indexChanges`.
+    ///
+    /// The reconcile calls this for the rows whose files are not on disk. The
+    /// paths go to SQLite as one JSON array, so a long list does not exceed the
+    /// limit of bind parameters of one statement.
+    /// - Parameter filePaths: The workspace-relative paths of the files. An
+    ///   empty list deletes nothing and records no change.
+    /// - Throws: `CodeContextError.storage` if the delete fails, or the error of
+    ///   the encode of the paths.
+    func deleteFiles(filePaths: [String]) async throws {
+        guard !filePaths.isEmpty else {
+            return
+        }
+        let pathArray = String(decoding: try JSONEncoder().encode(filePaths), as: UTF8.self)
+        try await deleteRows(
+            where: "\(Schema.IndexedFiles.filePath) IN (SELECT value FROM json_each(?))",
+            arguments: [pathArray]
+        )
+    }
+
     /// Deletes each `indexed_files` row that `condition` matches, cascading to
     /// their chunks, symbols and call edges, and records the deleted paths in
     /// `removed` of one change of `indexChanges` when a row was deleted.
     ///
-    /// This is the one delete-and-record path that `deleteFile(filePath:)` and
-    /// `deleteFiles(atOrBelow:)` share, so the change log records a removal the
-    /// same way for each of them.
+    /// This is the one delete-and-record path that `deleteFile(filePath:)`,
+    /// `deleteFiles(atOrBelow:)` and `deleteFiles(filePaths:)` share, so the
+    /// change log records a removal the same way for each of them.
     /// - Parameters:
     ///   - condition: The SQL condition of the `WHERE` clause that picks the rows.
     ///   - arguments: The arguments of the placeholders in `condition`.

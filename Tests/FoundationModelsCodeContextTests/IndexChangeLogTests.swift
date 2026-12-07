@@ -19,6 +19,9 @@ struct IndexChangeLogTests {
     /// The second fixture file of the tree-sitter pass test.
     private static let secondFixtureFile = "Other.swift"
 
+    /// The folder of the folder reconcile test, relative to the workspace root.
+    private static let fixtureFolder = "Folder"
+
     /// The text of each fixture file.
     private static let fixtureSource = "func topLevel() {}\n"
 
@@ -46,6 +49,57 @@ struct IndexChangeLogTests {
             try await store.deleteFile(filePath: Self.fixtureFile)
 
             #expect(await store.indexChanges.cursor == start)
+        }
+    }
+
+    // MARK: - Reconcile
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aReconcileRecordsARowThatIsNotOnDiskAsRemoved() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try await Self.markDirty(Self.fixtureFile, in: store)
+            let start = await store.indexChanges.cursor
+
+            _ = try await Reconciler.reconcile(store: store, rootDirectory: root)
+
+            #expect(try await Self.firstChange(after: start, in: store) == ChangedIDs(removed: [Self.fixtureFile]))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aReconcileRecordsEachRowThatIsNotOnDiskInOneChange() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try await Self.markDirty(Self.fixtureFile, in: store)
+            try await Self.markDirty(Self.secondFixtureFile, in: store)
+            let start = await store.indexChanges.cursor
+
+            _ = try await Reconciler.reconcile(store: store, rootDirectory: root)
+
+            #expect(
+                Set(try await Self.firstChange(after: start, in: store).removed)
+                    == [Self.fixtureFile, Self.secondFixtureFile])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aFolderReconcileRecordsARowThatIsNotOnDiskAsRemoved() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            let removedFile = Self.fixtureFolder + "/" + Self.fixtureFile
+            try write(Self.fixtureSource, to: Self.fixtureFolder + "/" + Self.secondFixtureFile, in: root)
+            try await Self.markDirty(removedFile, in: store)
+            let start = await store.indexChanges.cursor
+
+            _ = try await Reconciler.reconcile(
+                store: store,
+                rootDirectory: root,
+                folderPath: Self.fixtureFolder,
+                filter: PathFilter(rootDirectory: root)
+            )
+
+            #expect(try await Self.firstChange(after: start, in: store) == ChangedIDs(removed: [removedFile]))
         }
     }
 
