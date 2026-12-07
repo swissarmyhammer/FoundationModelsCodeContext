@@ -330,7 +330,7 @@ struct ReconcilerTests {
             let stats = try await Reconciler.reconcile(store: store, rootDirectory: root)
 
             #expect(stats.removed == 1)
-            let rowKeys = try await Self.rowKeys(in: store)
+            let rowKeys = try await store.indexedFilePaths()
             #expect(rowKeys == ["kept.rs"])
         }
     }
@@ -370,18 +370,8 @@ struct ReconcilerTests {
 
             #expect(stats.removed == 0)
             #expect(stats.skipped == 1)
-            let rowKeys = try await Self.rowKeys(in: store)
+            let rowKeys = try await store.indexedFilePaths()
             #expect(rowKeys == [cause.blockedFile, UnexaminedEntryCause.keptFile])
-        }
-    }
-
-    /// Reads the key of each row of `indexed_files`, in name order.
-    /// - Parameter store: The store to read.
-    /// - Returns: The `file_path` of each row, sorted.
-    /// - Throws: The error of the read.
-    private static func rowKeys(in store: Store) async throws -> [String] {
-        try await store.read { db in
-            try String.fetchAll(db, sql: "SELECT file_path FROM indexed_files ORDER BY file_path")
         }
     }
 }

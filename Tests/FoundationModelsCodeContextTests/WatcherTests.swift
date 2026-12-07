@@ -485,10 +485,7 @@ struct WatcherTests {
             let dirty = try await Self.dirtyPaths(afterChangedEventsFor: [realFileURL], store: store, rootDirectory: link)
 
             #expect(dirty == ["a.rs"])
-            let rowKeys = try await store.read { db in
-                try String.fetchAll(db, sql: "SELECT file_path FROM indexed_files")
-            }
-            #expect(rowKeys == ["a.rs"])
+            #expect(try await store.indexedFilePaths() == ["a.rs"])
         }
     }
 
@@ -789,15 +786,6 @@ struct WatcherTests {
 
     // MARK: - Folders, lost events and the read of the disk at the flush
 
-    /// The paths of all the `indexed_files` rows.
-    /// - Parameter store: The index store to read.
-    /// - Returns: The path of each row.
-    private static func indexedFilePaths(in store: Store) async throws -> Set<String> {
-        try await store.read { db in
-            Set(try String.fetchAll(db, sql: "SELECT \(Schema.IndexedFiles.filePath) FROM \(Schema.IndexedFiles.table)"))
-        }
-    }
-
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aChangedPathBelowAFolderWithNoPermissionKeepsItsRow() async throws {
         try await withTemporaryWorkspace { root in
@@ -813,7 +801,7 @@ struct WatcherTests {
                 await Self.flushOneWindow(watcher: watcher, clock: clock)
             }
 
-            #expect(try await Self.indexedFilePaths(in: store) == ["locked/a.rs"])
+            #expect(Set(try await store.indexedFilePaths()) == ["locked/a.rs"])
         }
     }
 
@@ -846,7 +834,7 @@ struct WatcherTests {
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("moved"), kind: .changed))
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
-            #expect(try await Self.indexedFilePaths(in: store) == ["moved.rs", "moved-other/c.rs"])
+            #expect(Set(try await store.indexedFilePaths()) == ["moved.rs", "moved-other/c.rs"])
         }
     }
 
@@ -879,7 +867,7 @@ struct WatcherTests {
             await eventSource.emit(RawFileEvent(url: root, kind: .eventsLost))
             await Self.flushOneWindow(watcher: watcher, clock: clock)
 
-            #expect(try await Self.indexedFilePaths(in: store) == ["src/b.rs"])
+            #expect(Set(try await store.indexedFilePaths()) == ["src/b.rs"])
         }
     }
 }

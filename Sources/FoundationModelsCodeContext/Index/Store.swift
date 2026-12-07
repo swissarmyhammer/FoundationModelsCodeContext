@@ -292,16 +292,7 @@ public final class Store: Sendable {
     /// - Parameter filePath: The file's workspace-relative path to remove.
     /// - Throws: `CodeContextError.storage` if the delete fails.
     public func deleteFile(filePath: String) async throws {
-        let deletedRows = try await write { db in
-            try db.execute(
-                sql: "DELETE FROM \(Schema.IndexedFiles.table) WHERE \(Schema.IndexedFiles.filePath) = ?",
-                arguments: [filePath]
-            )
-            return db.changesCount
-        }
-        if deletedRows > 0 {
-            await indexChanges.append(ChangedIDs(removed: [filePath]))
-        }
+        try await deleteRows(where: "\(Schema.IndexedFiles.filePath) = ?", arguments: [filePath])
     }
 
     /// Deletes the `indexed_files` row of `path` and each row below `path`, as
@@ -314,15 +305,33 @@ public final class Store: Sendable {
     /// - Throws: `CodeContextError.storage` if the delete fails.
     func deleteFiles(atOrBelow path: String) async throws {
         let below = Schema.IndexedFiles.rows(below: path)
+        try await deleteRows(
+            where: "\(Schema.IndexedFiles.filePath) = ? OR (\(below.sql))",
+            arguments: StatementArguments([path]) + below.arguments
+        )
+    }
+
+    /// Deletes each `indexed_files` row that `condition` matches, cascading to
+    /// their chunks, symbols and call edges, and records the deleted paths in
+    /// `removed` of one change of `indexChanges` when a row was deleted.
+    ///
+    /// This is the one delete-and-record path that `deleteFile(filePath:)` and
+    /// `deleteFiles(atOrBelow:)` share, so the change log records a removal the
+    /// same way for each of them.
+    /// - Parameters:
+    ///   - condition: The SQL condition of the `WHERE` clause that picks the rows.
+    ///   - arguments: The arguments of the placeholders in `condition`.
+    /// - Throws: `CodeContextError.storage` if the delete fails.
+    private func deleteRows(where condition: String, arguments: StatementArguments) async throws {
         let deletedPaths = try await write { db in
             try String.fetchAll(
                 db,
                 sql: """
                     DELETE FROM \(Schema.IndexedFiles.table)
-                    WHERE \(Schema.IndexedFiles.filePath) = ? OR (\(below.sql))
+                    WHERE \(condition)
                     RETURNING \(Schema.IndexedFiles.filePath)
                     """,
-                arguments: StatementArguments([path]) + below.arguments
+                arguments: arguments
             )
         }
         if !deletedPaths.isEmpty {
