@@ -21,9 +21,18 @@ import Graphiti
 ///   and its outline, or `null` for a path that the index does not know.
 /// - `Query.symbol(name:first:after:)` gives a `SymbolPage` of the symbols of
 ///   a name, the best match first.
+/// - `Query.position(path:line:column:)` gives a `Position` of a file of the
+///   index; with no column, the column of the symbol on the line.
 /// - The graph does not dead-end: a `Symbol` has its `file`, its stable `id`,
 ///   its `qualifiedName` and its `source`, a `File` has its `symbols`, and a
 ///   `Location` has its `file` and the `symbol` that holds its line.
+/// - A `Position` and a `Symbol` have the navigation edges `hover`,
+///   `definition`, `typeDefinition`, `references`, `implementations` and
+///   `callers`; a `Symbol` also has `callees`. `callers(depth:)` and
+///   `callees(depth:)` give each symbol of the walk one time, at its first
+///   and shallowest hop, as a `CallEdge` with its `symbol`, `depth`,
+///   `location` and `file`. The root `hover` and `definition` share the code
+///   of these edges.
 /// - Each list in pages has the one page shape of `CodeContextGraphPaging`:
 ///   `{ items nextCursor }`, with `first` (the default is 10) and `after`.
 /// - `Query.cursor` and `Subscription.changes(after:)` give the changes of the
@@ -156,6 +165,40 @@ struct CodeContextGraphAPI: API {
     private static let pathDescription =
         "The path of the file, relative to the session folder, or absolute in the session folder."
 
+    /// Gives the arguments of a `references` field: the page and
+    /// `includeDeclaration`.
+    ///
+    /// - Returns: The arguments.
+    private static func referencesArguments() -> [ArgumentComponent<CodeContextGraphReferencesArguments>] {
+        [
+            CodeContextGraphPaging.firstArgument(\CodeContextGraphReferencesArguments.first),
+            CodeContextGraphPaging.afterArgument(\CodeContextGraphReferencesArguments.after),
+            Argument(CodeContextGraphReferencesArguments.includeDeclarationArgument, at: \.includeDeclaration)
+                .defaultValue(CodeContextDefaults.referencesIncludeDeclaration)
+                .description("Whether the list also holds the declaration of the symbol."),
+        ]
+    }
+
+    /// Gives the arguments of an `implementations` field: the page.
+    ///
+    /// - Returns: The arguments `first` and `after`.
+    private static func implementationsArguments() -> [ArgumentComponent<CodeContextGraphImplementationsArguments>] {
+        [
+            CodeContextGraphPaging.firstArgument(\CodeContextGraphImplementationsArguments.first),
+            CodeContextGraphPaging.afterArgument(\CodeContextGraphImplementationsArguments.after),
+        ]
+    }
+
+    /// Gives the `depth` argument of a `callers` or `callees` field.
+    ///
+    /// - Returns: The argument.
+    private static func depthArgument() -> ArgumentComponent<CodeContextGraphCallsArguments> {
+        Argument("depth", at: \.depth).defaultValue(CodeContextGraphResolver.defaultCallDepth)
+            .description(
+                "The most hops of the walk, from 1 to \(CallGraphOps.maxDepthLimit). A value out of that range is "
+                    + "read as the nearest one.")
+    }
+
     /// Builds the schema over a resolver.
     ///
     /// - Parameter resolver: The root resolver.
@@ -183,12 +226,14 @@ struct CodeContextGraphAPI: API {
                         .description(
                             "The path of the file, relative to the session folder, or absolute when the file is "
                                 + "not in the folder.")
-                    Field("line", at: \.line).description("The line of the start of the definition. The first line is 1.")
+                    Field("line", at: \.line).description("The line of the start of the place. The first line is 1.")
                     Field("file", at: CodeContextGraphLocation.file).description("The file of the location.")
                     Field("symbol", at: CodeContextGraphLocation.symbol)
                         .description("The narrowest symbol that holds the line, or null when no symbol holds it.")
                 }
-                .description("The file and the line of a definition.")
+                .description(
+                    "The file and the line of a place in the code: a definition, a reference, an implementation or "
+                        + "a call.")
                 Type(CodeContextGraphSymbol.self, as: "Symbol") {
                     Field("name", at: \.name).description("The short name of the symbol.")
                     Field("kind", at: \.kind).description("The kind of the symbol.")
@@ -203,6 +248,31 @@ struct CodeContextGraphAPI: API {
                         .description(
                             "The source text of the symbol, empty when the index holds no text for it, as for a "
                                 + "symbol that only a language server gave.")
+                    Field("hover", at: CodeContextGraphSymbol.hover)
+                        .description("The hover text at the name of the symbol, or null when no layer has data.")
+                    Field("definition", at: CodeContextGraphSymbol.definition)
+                        .description("The location of each definition of the symbol, empty when no layer has data.")
+                    Field("typeDefinition", at: CodeContextGraphSymbol.typeDefinition)
+                        .description(
+                            "The location of each definition of the type of the symbol, empty when no layer has data.")
+                    Field(CodeContextGraphReferencesArguments.fieldName, at: CodeContextGraphSymbol.references, Self.referencesArguments)
+                        .description(
+                            "The places that use the symbol, in pages. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.")
+                    Field(CodeContextGraphImplementationsArguments.fieldName, at: CodeContextGraphSymbol.implementations, Self.implementationsArguments)
+                        .description(
+                            "The implementations of the symbol, in pages. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.")
+                    Field("callers", at: CodeContextGraphSymbol.callers, Self.depthArgument)
+                        .description(
+                            "The symbols that call this symbol. To inspect each hop, nest the field: "
+                                + "callers { symbol { callers { ... } } }. For the transitive set in one call, give depth: "
+                                + "each symbol is given one time, at its first and shallowest hop, thus a cycle ends the "
+                                + "walk.")
+                    Field("callees", at: CodeContextGraphSymbol.callees, Self.depthArgument)
+                        .description(
+                            "The symbols that this symbol calls. To inspect each hop, nest the field: "
+                                + "callees { symbol { callees { ... } } }. For the transitive set in one call, give depth: "
+                                + "each symbol is given one time, at its first and shallowest hop, thus a cycle ends the "
+                                + "walk.")
                 }
                 .description("One symbol of a file.")
                 Type(CodeContextGraphFile.self, as: "File") {
@@ -217,6 +287,47 @@ struct CodeContextGraphAPI: API {
                 }
                 .description("One file of the session folder.")
                 CodeContextGraphPaging.pageType(of: CodeContextGraphSymbol.self, named: "Symbol")
+                CodeContextGraphPaging.pageType(of: CodeContextGraphLocation.self, named: "Location")
+                Type(CodeContextGraphPositionNode.self, as: "Position") {
+                    Field("path", at: \.path).description("The path of the file, relative to the session folder.")
+                    Field("line", at: \.line).description("The line. The first line is 1.")
+                    Field("column", at: \.column)
+                        .description(
+                            "The UTF-16 column: the column of the call, or the column of the symbol that the "
+                                + "endpoint found on the line. The first column is 1.")
+                    Field("symbol", at: CodeContextGraphPositionNode.symbol)
+                        .description("The narrowest symbol that holds the line, or null when no symbol holds it.")
+                    Field("hover", at: CodeContextGraphPositionNode.hover)
+                        .description("The hover text at the position, or null when no layer has data.")
+                    Field("definition", at: CodeContextGraphPositionNode.definition)
+                        .description(
+                            "The location of each definition of the symbol at the position, empty when no layer has "
+                                + "data.")
+                    Field("typeDefinition", at: CodeContextGraphPositionNode.typeDefinition)
+                        .description(
+                            "The location of each definition of the type of the symbol at the position, empty when no "
+                                + "layer has data.")
+                    Field(CodeContextGraphReferencesArguments.fieldName, at: CodeContextGraphPositionNode.references, Self.referencesArguments)
+                        .description(
+                            "The places that use the symbol at the position, in pages. Gives INVALID_PAGE_SIZE or "
+                                + "INVALID_CURSOR.")
+                    Field(CodeContextGraphImplementationsArguments.fieldName, at: CodeContextGraphPositionNode.implementations, Self.implementationsArguments)
+                        .description(
+                            "The implementations of the symbol at the position, in pages. Gives INVALID_PAGE_SIZE or "
+                                + "INVALID_CURSOR.")
+                    Field("callers", at: CodeContextGraphPositionNode.callers)
+                        .description(
+                            "The symbols that call the symbol at the position, at the first hop. Nest "
+                                + "symbol { callers } to inspect the next hop.")
+                }
+                .description("One position of a file, with the navigation edges at it.")
+                Type(CodeContextGraphCallEdge.self, as: "CallEdge") {
+                    Field("symbol", at: \.symbol).description("The symbol that the walk reached: a caller, or a callee.")
+                    Field("depth", at: \.depth).description("The hop at which the walk reached the symbol. The first hop is 1.")
+                    Field("location", at: \.location).description("The call that makes the edge, in the file of the caller.")
+                    Field("file", at: CodeContextGraphCallEdge.file).description("The file that holds the call.")
+                }
+                .description("One symbol of a walk of calls, the hop at which the walk reached it, and the call.")
                 Type(IDChange.self, as: "CodeContextChange") {
                     Field("cursor", at: \.cursor).description("The cursor that resumes after this change.")
                     Field("at", at: \.at).description("The time of the change of the index.")
@@ -265,6 +376,16 @@ struct CodeContextGraphAPI: API {
                 }
                 .description(
                     "The symbols of a name, the best match first. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.")
+                Field("position", at: CodeContextGraphResolver.position) {
+                    Argument("path", at: \.path).description(Self.pathDescription)
+                    Argument("line", at: \.line).description("The line. The first line is 1.")
+                    Argument("column", at: \.column)
+                        .description(
+                            "The UTF-16 column. The first column is 1. Leave it out to use the symbol on the line.")
+                }
+                .description(
+                    "A position of a file of the index, or null when the index does not know the path. "
+                        + "Gives INVALID_PATH or INVALID_POSITION.")
             }
             .addSubscription {
                 SubscriptionField(

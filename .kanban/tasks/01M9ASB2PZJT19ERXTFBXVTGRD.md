@@ -35,6 +35,24 @@ comments:
     ### PARKED 2026-12-08 for a break fix on main
     The implement run was stopped while its full suite waited in the queue. Its Sources/Tests changes are in `git stash` as "bxvtgrd WIP (navigation edges), parked for the Extras ListPaging fix" (8 modified + 2 new files: CodeContextGraphResolver+Navigation.swift, CodeContextGraphNavigationTests.swift). After the ListPaging fix lands on main: `git stash pop`, then adapt to the new `list:` argument, then resume /implement.
   timestamp: 2026-12-08T15:31:04.217929+00:00
+- actor: claude-code
+  id: 01m9b5b9d65aacg2b1kp7bzwvb
+  text: |-
+    ### Resumed (implement) on main 15bc3bd
+    - The WIP was back in the working tree (no stash left). Adapted it to the Extras `ListPaging.page(list:)`: `CodeContextGraphPageArguments` is renamed `CodeContextGraphImplementationsArguments`; it and `CodeContextGraphReferencesArguments` carry `fieldName` and `list(at: CodeContextGraphPosition) -> PageList`, as `CodeContextGraphSymbolArguments.list` does. The schema Field/Argument names use those constants.
+    - List identity plan: name = field; parts = the engine position the list hangs on (path, 0-based line, character; a Symbol hangs on the position of its name, so `Symbol.references` and `Position.references` at that exact position are one list), plus `includeDeclaration=<resolved>` for references.
+    - Fixture gains `pingTwice()` (calls `ping` two times) so `ping` has 2+ references and a page of 1 gives a cursor. Tests: the cursor pages its own list; it gives INVALID_CURSOR with another includeDeclaration (the cursor id is in that superset list, so only the list identity refuses it), and at another position of the same symbol (ping, column 7).
+  timestamp: 2026-12-08T15:46:23.270211+00:00
+- actor: claude-code
+  id: 01m9bbzgac5wa2brdxj0w06b42
+  text: |-
+    ### implement — changed
+    - List identity (TDD): `references` = PageList("references", [position=<path>:<line>:<char>, includeDeclaration=<resolved>]); `implementations` = PageList("implementations", [position=…]). `CodeContextGraphPosition.listPart` gives the position part. RED seen remotely (2 identity tests failed with a field-name-only list), then GREEN.
+    - New tests: aReferencesCursorGivesTheNextPageOfItsList, aReferencesCursorGivesInvalidCursorWithAnotherIncludeDeclaration, aReferencesCursorOfASymbolGivesInvalidCursorAtAnotherPosition. The fixture gains `pingTwice()`.
+    - evidence: `/tmp/sah-build-remote swift test` exit 0, "Test run with 1237 tests in 105 suites passed". The 2 npm-gated tests skipped there at first because npm was not on the ssh PATH. After the runner fix they pass remotely (exit 0, 2 passed, 0 skipped) and locally through /tmp/sah-build. `/tmp/sah-build-remote swift test --package-path IntegrationTests` exit 0, "23 tests in 16 suites passed", 0 skipped. The only warning is the allowed mlx-swift_Cmlx missing creator.
+    - Files: GraphQL/CodeContextGraph.swift, CodeContextGraphError.swift, CodeContextGraphResolver+Nodes.swift, CodeContextGraphSchema.swift, CodeContextGraphResolver+Navigation.swift (new), Ops/CallGraph.swift, Ops/LayeredContext.swift, Tools/ToolCoordinates.swift, Tests/CodeContextGraphNavigationTests.swift (new), Goldens/codeContext.graphql.
+    - next: /review
+  timestamp: 2026-12-08T17:42:17.164546+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -44,8 +62,8 @@ title: 'Code graph: navigation edges on Symbol and Position (definition, typeDef
 ---
 Part of ^qyba2gf. Build after the File and Symbol nodes task (see depends_on) and the SDL design ^v652405. Additive to the `codeContext` endpoint.
 
-- [ ] Query `position(path:line:column:)` → `Position`; column optional, found from the symbol on the line (as `resolvePosition` does for the tools).
-- [ ] `Position` fields: `symbol`, `hover`, `definition`, `typeDefinition`, `references(first:after:includeDeclaration:)` → `LocationPage`, `implementations(first:after:)` → `LocationPage`, `callers` (from `inboundCalls`).
-- [ ] The same edges on `Symbol`: `hover`, `definition`, `typeDefinition`, `references`, `implementations`, and `callers(depth:)`, `callees(depth:)` from `callGraph` → `[CallEdge { symbol depth location }]`.
-- [ ] Today's root `hover` and `definition` stay and share the code of the new fields.
-- [ ] Tests through the endpoint; update the schema golden (additive only). #tools
+- [x] Query `position(path:line:column:)` → `Position`; column optional, found from the symbol on the line (as `resolvePosition` does for the tools).
+- [x] `Position` fields: `symbol`, `hover`, `definition`, `typeDefinition`, `references(first:after:includeDeclaration:)` → `LocationPage`, `implementations(first:after:)` → `LocationPage`, `callers` (from `inboundCalls`).
+- [x] The same edges on `Symbol`: `hover`, `definition`, `typeDefinition`, `references`, `implementations`, and `callers(depth:)`, `callees(depth:)` from `callGraph` → `[CallEdge { symbol depth location }]`.
+- [x] Today's root `hover` and `definition` stay and share the code of the new fields.
+- [x] Tests through the endpoint; update the schema golden (additive only). #tools

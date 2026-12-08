@@ -12,8 +12,9 @@ public enum CodeContextGraphError: CodedError, Equatable {
     case invalidPath(String)
 
     /// `INVALID_POSITION`: the line or the column is less than 1. The
-    /// payloads are the line and the column that the call sent.
-    case invalidPosition(line: Int, column: Int)
+    /// payloads are the line and the column that the call sent, with no
+    /// column when the call left the column out.
+    case invalidPosition(line: Int, column: Int?)
 
     /// Each code that the endpoint gives: its own codes, in the order of the
     /// cases, then the codes of a page (`PageError` of FoundationModelsExtras:
@@ -45,7 +46,8 @@ public enum CodeContextGraphError: CodedError, Equatable {
             "The path \"\(path)\" is not a file in the session folder. Send a path relative to the session folder, "
                 + "or an absolute path in it, with no \"..\" component."
         case .invalidPosition(let line, let column):
-            "The position line \(line), column \(column) is not valid. The first line and the first column are 1."
+            "The position line \(line)\(column.map { column in ", column \(column)" } ?? "") is not valid. "
+                + "The first line and the first column are 1."
         }
     }
 }

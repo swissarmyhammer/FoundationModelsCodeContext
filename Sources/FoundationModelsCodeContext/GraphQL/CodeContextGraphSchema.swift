@@ -4,9 +4,9 @@ import GraphQL
 import Graphiti
 
 // The GraphQL schema of the `codeContext` endpoint: the `SymbolKind` enum,
-// the `Hover`, `Location`, `Symbol` and `File` object types, the arguments,
-// and the root resolver over one `CodeContext` and the change log of its
-// index.
+// the `Hover`, `Location`, `Symbol`, `File`, `Position` and `CallEdge` object
+// types, the arguments, and the root resolver over one `CodeContext` and the
+// change log of its index.
 
 // MARK: - Enums
 
@@ -49,18 +49,52 @@ struct CodeContextGraphHover: Codable, Sendable {
     let text: String
 }
 
-/// The `Location` object: the file and the line of a definition, with the
-/// edges to the file and to the symbol that holds the line.
+/// The `Location` object: the file and the line of a place in the code (a
+/// definition, a reference, an implementation or a call), with the edges to
+/// the file and to the symbol that holds the line.
 struct CodeContextGraphLocation: Sendable {
     /// The path of the file, relative to the session folder, or absolute when
     /// the file is not in the folder.
     let path: String
 
-    /// The 1-based line of the start of the definition.
+    /// The 1-based line of the start of the place.
     let line: Int
+
+    /// The 1-based UTF-16 column of the start of the place. The schema does
+    /// not give it: it tells two places of one line apart in a page.
+    let column: Int
 
     /// The resolver of the edges of the location.
     let resolver: CodeContextGraphResolver
+
+    /// The id of the location in a page: its path, its line and its column.
+    var pageID: String {
+        "\(path):\(line):\(column)"
+    }
+
+    /// Makes the object of one place in the code.
+    ///
+    /// - Parameters:
+    ///   - path: The path of the file.
+    ///   - line: The 0-based line of the engine.
+    ///   - column: The 0-based UTF-16 column of the engine.
+    ///   - resolver: The resolver of the edges of the location.
+    init(path: String, line: Int, column: Int, resolver: CodeContextGraphResolver) {
+        self.path = path
+        self.line = ToolCoordinates.oneBased(line: line)
+        self.column = ToolCoordinates.oneBased(column: column)
+        self.resolver = resolver
+    }
+
+    /// Makes the object of the start of a range of the engine.
+    ///
+    /// - Parameters:
+    ///   - path: The path of the file.
+    ///   - range: The 0-based range of the engine.
+    ///   - resolver: The resolver of the edges of the location.
+    init(path: String, range: LSPRange, resolver: CodeContextGraphResolver) {
+        self.init(path: path, line: range.start.line, column: range.start.character, resolver: resolver)
+    }
 
     /// Resolves `Location.file`.
     ///
@@ -81,8 +115,8 @@ struct CodeContextGraphLocation: Sendable {
     }
 }
 
-/// The `Symbol` object: one symbol of a file, with the edges to its file and
-/// its source.
+/// The `Symbol` object: one symbol of a file, with the edges to its file, its
+/// source, and the navigation edges at its name.
 struct CodeContextGraphSymbol: Sendable {
     /// The stable id: the path, the qualified name and the 1-based first
     /// line, as `<path>#<qualifiedName>@<startLine>`.
@@ -106,6 +140,10 @@ struct CodeContextGraphSymbol: Sendable {
     /// The 1-based last line of the symbol.
     let endLine: Int
 
+    /// The 0-based UTF-16 column of the start of the symbol, for the walk of
+    /// its call graph. The schema does not give it.
+    let startColumn: Int
+
     /// The resolver of the edges of the symbol.
     let resolver: CodeContextGraphResolver
 
@@ -117,7 +155,7 @@ struct CodeContextGraphSymbol: Sendable {
     init(_ symbol: SymbolLocation, resolver: CodeContextGraphResolver) {
         self.init(
             name: symbol.name, qualifiedName: symbol.qualifiedPath, kind: symbol.kind, path: symbol.filePath,
-            startLine: symbol.startLine, endLine: symbol.endLine,
+            startLine: symbol.startLine, endLine: symbol.endLine, startColumn: symbol.startColumn,
             resolver: resolver)
     }
 
@@ -129,7 +167,7 @@ struct CodeContextGraphSymbol: Sendable {
     init(_ match: SymbolMatch, resolver: CodeContextGraphResolver) {
         self.init(
             name: match.name, qualifiedName: match.qualifiedPath, kind: match.kind, path: match.filePath,
-            startLine: match.startLine, endLine: match.endLine,
+            startLine: match.startLine, endLine: match.endLine, startColumn: match.startColumn,
             resolver: resolver)
     }
 
@@ -142,10 +180,11 @@ struct CodeContextGraphSymbol: Sendable {
     ///   - path: The path of the file, relative to the session folder.
     ///   - startLine: The 0-based first line.
     ///   - endLine: The 0-based last line.
+    ///   - startColumn: The 0-based UTF-16 column of the start.
     ///   - resolver: The resolver of the edges of the symbol.
     private init(
         name: String, qualifiedName: String, kind: SymbolMetaType, path: String, startLine: Int, endLine: Int,
-        resolver: CodeContextGraphResolver
+        startColumn: Int, resolver: CodeContextGraphResolver
     ) {
         self.name = name
         self.qualifiedName = qualifiedName
@@ -153,6 +192,7 @@ struct CodeContextGraphSymbol: Sendable {
         self.path = path
         self.startLine = ToolCoordinates.oneBased(line: startLine)
         self.endLine = ToolCoordinates.oneBased(line: endLine)
+        self.startColumn = startColumn
         id = ToolkitID("\(path)#\(qualifiedName)@\(self.startLine)")
         self.resolver = resolver
     }
@@ -171,6 +211,83 @@ struct CodeContextGraphSymbol: Sendable {
     /// - Throws: The error of the operation.
     func source(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> String {
         try await resolver.source(of: self)
+    }
+
+    /// Resolves `Symbol.hover`.
+    ///
+    /// - Returns: The hover text at the name of the symbol, or `nil` when no
+    ///   layer has data.
+    /// - Throws: The error of the operation.
+    func hover(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> CodeContextGraphHover? {
+        try await resolver.hoverText(at: resolver.enginePosition(of: self))
+    }
+
+    /// Resolves `Symbol.definition`.
+    ///
+    /// - Returns: The location of each definition of the symbol.
+    /// - Throws: The error of the operation.
+    func definition(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> [CodeContextGraphLocation] {
+        try await resolver.definitionLocations(at: resolver.enginePosition(of: self))
+    }
+
+    /// Resolves `Symbol.typeDefinition`.
+    ///
+    /// - Returns: The location of each definition of the type of the symbol.
+    /// - Throws: The error of the operation.
+    func typeDefinition(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> [CodeContextGraphLocation] {
+        try await resolver.typeDefinitionLocations(at: resolver.enginePosition(of: self))
+    }
+
+    /// Resolves `Symbol.references`.
+    ///
+    /// - Parameter arguments: The page and whether the declaration counts.
+    /// - Returns: One page of the places that use the symbol.
+    /// - Throws: `PageError` for a size below 1 or a text that is not a
+    ///   cursor of the list, and the error of the operation.
+    func references(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphReferencesArguments
+    ) async throws -> Page<CodeContextGraphLocation> {
+        try await resolver.referencePage(at: resolver.enginePosition(of: self), arguments: arguments)
+    }
+
+    /// Resolves `Symbol.implementations`.
+    ///
+    /// - Parameter arguments: The page.
+    /// - Returns: One page of the implementations of the symbol.
+    /// - Throws: `PageError` for a size below 1 or a text that is not a
+    ///   cursor of the list, and the error of the operation.
+    func implementations(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphImplementationsArguments
+    ) async throws -> Page<CodeContextGraphLocation> {
+        try await resolver.implementationPage(at: resolver.enginePosition(of: self), arguments: arguments)
+    }
+
+    /// Resolves `Symbol.callers`.
+    ///
+    /// - Parameter arguments: The depth of the walk.
+    /// - Returns: Each symbol that calls the symbol, at most `depth` hops
+    ///   away, one time at its shallowest hop.
+    /// - Throws: The error of the operation.
+    func callers(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphCallsArguments
+    ) async throws -> [CodeContextGraphCallEdge] {
+        try await resolver.callEdges(of: self, walking: .callers, depth: arguments.depth)
+    }
+
+    /// Resolves `Symbol.callees`.
+    ///
+    /// - Parameter arguments: The depth of the walk.
+    /// - Returns: Each symbol that the symbol calls, at most `depth` hops
+    ///   away, one time at its shallowest hop.
+    /// - Throws: The error of the operation.
+    func callees(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphCallsArguments
+    ) async throws -> [CodeContextGraphCallEdge] {
+        try await resolver.callEdges(of: self, walking: .callees, depth: arguments.depth)
     }
 }
 
@@ -207,6 +324,133 @@ struct CodeContextGraphFile: Sendable {
     }
 }
 
+/// The `Position` object: one position of a file, with the navigation edges
+/// at it.
+struct CodeContextGraphPositionNode: Sendable {
+    /// The path of the file, relative to the session folder.
+    let path: String
+
+    /// The 1-based line.
+    let line: Int
+
+    /// The 1-based UTF-16 column: the column of the call, or the column that
+    /// the endpoint found on the line.
+    let column: Int
+
+    /// The position in the coordinates of the engine.
+    let position: CodeContextGraphPosition
+
+    /// The resolver of the edges of the position.
+    let resolver: CodeContextGraphResolver
+
+    /// Makes the object of one position.
+    ///
+    /// - Parameters:
+    ///   - position: The position in the coordinates of the engine.
+    ///   - resolver: The resolver of the edges of the position.
+    init(_ position: CodeContextGraphPosition, resolver: CodeContextGraphResolver) {
+        path = position.path
+        line = ToolCoordinates.oneBased(line: position.line)
+        column = ToolCoordinates.oneBased(column: position.character)
+        self.position = position
+        self.resolver = resolver
+    }
+
+    /// Resolves `Position.symbol`.
+    ///
+    /// - Returns: The narrowest symbol that holds the line, or `nil` when no
+    ///   symbol of the index holds it.
+    /// - Throws: The error of the operation.
+    func symbol(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> CodeContextGraphSymbol? {
+        try await resolver.narrowestSymbol(inFile: position.path, holding: position.line)
+    }
+
+    /// Resolves `Position.hover`.
+    ///
+    /// - Returns: The hover text, or `nil` when no layer has data.
+    /// - Throws: The error of the operation.
+    func hover(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> CodeContextGraphHover? {
+        try await resolver.hoverText(at: position)
+    }
+
+    /// Resolves `Position.definition`.
+    ///
+    /// - Returns: The location of each definition of the symbol at the
+    ///   position.
+    /// - Throws: The error of the operation.
+    func definition(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> [CodeContextGraphLocation] {
+        try await resolver.definitionLocations(at: position)
+    }
+
+    /// Resolves `Position.typeDefinition`.
+    ///
+    /// - Returns: The location of each definition of the type of the symbol
+    ///   at the position.
+    /// - Throws: The error of the operation.
+    func typeDefinition(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> [CodeContextGraphLocation] {
+        try await resolver.typeDefinitionLocations(at: position)
+    }
+
+    /// Resolves `Position.references`.
+    ///
+    /// - Parameter arguments: The page and whether the declaration counts.
+    /// - Returns: One page of the places that use the symbol at the position.
+    /// - Throws: `PageError` for a size below 1 or a text that is not a
+    ///   cursor of the list, and the error of the operation.
+    func references(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphReferencesArguments
+    ) async throws -> Page<CodeContextGraphLocation> {
+        try await resolver.referencePage(at: position, arguments: arguments)
+    }
+
+    /// Resolves `Position.implementations`.
+    ///
+    /// - Parameter arguments: The page.
+    /// - Returns: One page of the implementations of the symbol at the
+    ///   position.
+    /// - Throws: `PageError` for a size below 1 or a text that is not a
+    ///   cursor of the list, and the error of the operation.
+    func implementations(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphImplementationsArguments
+    ) async throws -> Page<CodeContextGraphLocation> {
+        try await resolver.implementationPage(at: position, arguments: arguments)
+    }
+
+    /// Resolves `Position.callers`.
+    ///
+    /// - Returns: Each symbol that calls the symbol at the position.
+    /// - Throws: The error of the operation.
+    func callers(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> [CodeContextGraphCallEdge] {
+        try await resolver.inboundCallEdges(at: position)
+    }
+}
+
+/// The `CallEdge` object: one symbol of a walk of calls, the hop at which the
+/// walk reached it, and the call.
+struct CodeContextGraphCallEdge: Sendable {
+    /// The symbol that the walk reached: a caller, or a callee.
+    let symbol: CodeContextGraphSymbol
+
+    /// The hop at which the walk reached the symbol. The first hop is 1.
+    let depth: Int
+
+    /// The call that makes the edge, in the file of the caller.
+    let location: CodeContextGraphLocation
+
+    /// Resolves `CallEdge.file`.
+    ///
+    /// - Returns: The file that holds the call.
+    func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
+        CodeContextGraphFile(path: location.path, resolver: location.resolver)
+    }
+}
+
 // MARK: - Arguments
 
 /// The arguments of `Query.hover` and `Query.definition`.
@@ -219,6 +463,83 @@ struct CodeContextGraphPositionArguments: Codable, Sendable {
 
     /// The 1-based UTF-16 column.
     let column: Int
+}
+
+/// The arguments of `Query.position`.
+struct CodeContextGraphPositionNodeArguments: Codable, Sendable {
+    /// The path of the file, relative to the session folder or absolute in it.
+    let path: String
+
+    /// The 1-based line.
+    let line: Int
+
+    /// The 1-based UTF-16 column, or `nil` to find the column of the symbol
+    /// on the line.
+    let column: Int?
+}
+
+/// The arguments of `implementations` of `Position` and `Symbol`.
+struct CodeContextGraphImplementationsArguments: Codable, Sendable {
+    /// The name of the field, and of its list in the identity of each cursor.
+    static let fieldName = "implementations"
+
+    /// The most items of the page, or `nil` for the default size.
+    let first: Int?
+
+    /// The cursor of the page before, or `nil` for the first page.
+    let after: String?
+
+    /// The identity of the list of these arguments at a position, for its
+    /// cursors: the field and the position, the one value that changes the
+    /// set of the implementations.
+    ///
+    /// - Parameter position: The position that the list hangs on.
+    /// - Returns: The identity of the list.
+    func list(at position: CodeContextGraphPosition) -> PageList {
+        PageList(Self.fieldName, parts: [position.listPart])
+    }
+}
+
+/// The arguments of `references` of `Position` and `Symbol`.
+struct CodeContextGraphReferencesArguments: Codable, Sendable {
+    /// The name of the field, and of its list in the identity of each cursor.
+    static let fieldName = "references"
+
+    /// The name of the argument `includeDeclaration`, and of its part in the
+    /// identity of the list.
+    static let includeDeclarationArgument = "includeDeclaration"
+
+    /// The most items of the page, or `nil` for the default size.
+    let first: Int?
+
+    /// The cursor of the page before, or `nil` for the first page.
+    let after: String?
+
+    /// Whether the list also holds the declaration, or `nil` for the default.
+    let includeDeclaration: Bool?
+
+    /// Whether the list holds the declaration: the argument, or the default.
+    var holdsDeclaration: Bool {
+        includeDeclaration ?? CodeContextDefaults.referencesIncludeDeclaration
+    }
+
+    /// The identity of the list of these arguments at a position, for its
+    /// cursors: the field, the position and whether the list holds the
+    /// declaration, the values that change the set of the references. A
+    /// cursor of one position or of one `includeDeclaration` thus gives
+    /// `INVALID_CURSOR` in another.
+    ///
+    /// - Parameter position: The position that the list hangs on.
+    /// - Returns: The identity of the list.
+    func list(at position: CodeContextGraphPosition) -> PageList {
+        PageList(Self.fieldName, parts: [position.listPart, "\(Self.includeDeclarationArgument)=\(holdsDeclaration)"])
+    }
+}
+
+/// The arguments of `callers` and `callees` of `Symbol`.
+struct CodeContextGraphCallsArguments: Codable, Sendable {
+    /// The most hops of the walk, or `nil` for one hop.
+    let depth: Int?
 }
 
 /// The arguments of `Query.symbols`.
@@ -278,6 +599,13 @@ struct CodeContextGraphPosition: Equatable, Sendable {
 
     /// The 0-based UTF-16 column.
     let character: Int
+
+    /// The part of the identity of a list that hangs on the position, as
+    /// `position=<path>:<line>:<character>`: a list of one position is
+    /// another list than the same field at another position.
+    var listPart: String {
+        "position=\(path):\(line):\(character)"
+    }
 }
 
 /// The root resolver of the `codeContext` endpoint over one `CodeContext`
@@ -320,10 +648,7 @@ struct CodeContextGraphResolver: Sendable {
     func hover(
         context _: CodeContextGraphContext, arguments: CodeContextGraphPositionArguments
     ) async throws -> CodeContextGraphHover? {
-        let position = try enginePosition(of: arguments)
-        let result = try await operating.hover(
-            filePath: position.path, line: position.line, character: position.character)
-        return result.contents.isEmpty ? nil : CodeContextGraphHover(text: result.contents)
+        try await hoverText(at: enginePosition(of: arguments))
     }
 
     /// Resolves `Query.definition`.
@@ -336,14 +661,7 @@ struct CodeContextGraphResolver: Sendable {
     func definition(
         context _: CodeContextGraphContext, arguments: CodeContextGraphPositionArguments
     ) async throws -> [CodeContextGraphLocation] {
-        let position = try enginePosition(of: arguments)
-        let result = try await operating.definition(
-            filePath: position.path, line: position.line, character: position.character, includeSource: false)
-        return result.locations.map { location in
-            CodeContextGraphLocation(
-                path: location.filePath, line: ToolCoordinates.oneBased(line: location.range.start.line),
-                resolver: self)
-        }
+        try await definitionLocations(at: enginePosition(of: arguments))
     }
 
     /// Resolves `Query.symbols`.
@@ -367,13 +685,25 @@ struct CodeContextGraphResolver: Sendable {
     ///   column less than 1, and `CodeContextGraphError.invalidPath` for a
     ///   path that is not valid.
     func enginePosition(of arguments: CodeContextGraphPositionArguments) throws -> CodeContextGraphPosition {
-        guard arguments.line >= 1, arguments.column >= 1 else {
-            throw CodeContextGraphError.invalidPosition(line: arguments.line, column: arguments.column)
-        }
+        try Self.checkPosition(line: arguments.line, column: arguments.column)
         return CodeContextGraphPosition(
             path: try relativePath(of: arguments.path),
             line: ToolCoordinates.zeroBased(line: arguments.line),
             character: ToolCoordinates.zeroBased(column: arguments.column))
+    }
+
+    /// Checks the 1-based line and column of a call.
+    ///
+    /// - Parameters:
+    ///   - line: The 1-based line that the call sent.
+    ///   - column: The 1-based column that the call sent, or `nil` when the
+    ///     call left it out.
+    /// - Throws: `CodeContextGraphError.invalidPosition` for a line or a
+    ///   column less than 1.
+    static func checkPosition(line: Int, column: Int?) throws {
+        guard line >= 1, column.map({ column in column >= 1 }) ?? true else {
+            throw CodeContextGraphError.invalidPosition(line: line, column: column)
+        }
     }
 
     /// Gives the path of a call relative to the session folder.

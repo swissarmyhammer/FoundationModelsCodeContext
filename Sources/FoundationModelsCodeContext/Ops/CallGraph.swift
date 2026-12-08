@@ -49,16 +49,23 @@ public struct CallGraphNode: Codable, Sendable, Equatable {
     /// The file containing the symbol.
     public let filePath: String
 
+    /// The symbol's zero-based first line: with `filePath`, the key that
+    /// relates the `lsp_symbols` row to the symbol of the file's outline (see
+    /// `SymbolOps.listSymbols(store:file:)`).
+    public let startLine: Int
+
     /// Creates a call graph node.
     ///
     /// - Parameters:
     ///   - symbolID: The symbol's `lsp_symbols.id`.
     ///   - name: The symbol's name.
     ///   - filePath: The file containing the symbol.
-    public init(symbolID: Int64, name: String, filePath: String) {
+    ///   - startLine: The symbol's zero-based first line.
+    public init(symbolID: Int64, name: String, filePath: String, startLine: Int) {
         self.symbolID = symbolID
         self.name = name
         self.filePath = filePath
+        self.startLine = startLine
     }
 }
 
@@ -78,6 +85,11 @@ public struct CallGraphEdge: Codable, Sendable, Equatable {
     /// traversal's root (the root's own outgoing/incoming edges are depth 1).
     public let depth: Int
 
+    /// The ranges of the calls in the caller's file that make this edge,
+    /// zero-based, from `lsp_call_edges.from_ranges`. Empty when the layer
+    /// recorded none.
+    public let callSites: [LSPRange]
+
     /// Creates a call graph edge.
     ///
     /// - Parameters:
@@ -85,11 +97,13 @@ public struct CallGraphEdge: Codable, Sendable, Equatable {
     ///   - callee: The called symbol.
     ///   - source: Which layer discovered this edge.
     ///   - depth: The BFS depth at which this edge was discovered.
-    public init(caller: CallGraphNode, callee: CallGraphNode, source: CallEdgeSource, depth: Int) {
+    ///   - callSites: The zero-based ranges of the calls in the caller's file.
+    public init(caller: CallGraphNode, callee: CallGraphNode, source: CallEdgeSource, depth: Int, callSites: [LSPRange]) {
         self.caller = caller
         self.callee = callee
         self.source = source
         self.depth = depth
+        self.callSites = callSites
     }
 }
 
@@ -177,8 +191,9 @@ public enum CallGraphOps {
     /// The traversal depth clamp's lower bound.
     private static let minDepth = 1
 
-    /// The traversal depth clamp's upper bound.
-    private static let maxDepthLimit = 5
+    /// The traversal depth clamp's upper bound. Not `private`: the
+    /// `codeContext` GraphQL endpoint states it in the description of `depth`.
+    static let maxDepthLimit = 5
 
     /// Traverses `lsp_call_edges` starting from `symbol`, in `direction`, up
     /// to `maxDepth` hops.
@@ -253,7 +268,8 @@ public enum CallGraphOps {
         try Row.fetchOne(
             db,
             sql: """
-                SELECT \(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath) \
+                SELECT \(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath), \
+                       \(Schema.LspSymbols.startLine) \
                 FROM \(Schema.LspSymbols.table) \
                 WHERE \(Schema.LspSymbols.filePath) = ? AND \(Schema.LspSymbols.startLine) <= ? AND \(Schema.LspSymbols.endLine) >= ? \
                     AND \(Schema.LspSymbols.startColumn) <= ? \
@@ -281,7 +297,8 @@ public enum CallGraphOps {
         try Row.fetchOne(
             db,
             sql: """
-                SELECT \(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath) \
+                SELECT \(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath), \
+                       \(Schema.LspSymbols.startLine) \
                 FROM \(Schema.LspSymbols.table) \
                 WHERE \(Schema.LspSymbols.filePath) = ? AND \(Schema.LspSymbols.startLine) = ? \
                 LIMIT 1
@@ -291,12 +308,13 @@ public enum CallGraphOps {
     }
 
     /// Builds a `CallGraphNode` from a row shaped by either `findNode`
-    /// overload's `SELECT id, name, file_path` projection.
+    /// overload's `SELECT id, name, file_path, start_line` projection.
     private static func makeNode(from row: Row) -> CallGraphNode {
         CallGraphNode(
             symbolID: row[Schema.LspSymbols.id],
             name: row[Schema.LspSymbols.name],
-            filePath: row[Schema.LspSymbols.filePath]
+            filePath: row[Schema.LspSymbols.filePath],
+            startLine: row[Schema.LspSymbols.startLine]
         )
     }
 
@@ -359,12 +377,12 @@ public enum CallGraphOps {
         var edges: [CallGraphEdge] = []
         if direction == .outbound || direction == .both {
             edges += try fetchCallEdges(db: db, symbolID: symbolID, side: .caller).map { row in
-                CallGraphEdge(caller: row.caller, callee: row.callee, source: row.source, depth: depth)
+                CallGraphEdge(caller: row.caller, callee: row.callee, source: row.source, depth: depth, callSites: row.callSites)
             }
         }
         if direction == .inbound || direction == .both {
             edges += try fetchCallEdges(db: db, symbolID: symbolID, side: .callee).map { row in
-                CallGraphEdge(caller: row.caller, callee: row.callee, source: row.source, depth: depth)
+                CallGraphEdge(caller: row.caller, callee: row.callee, source: row.source, depth: depth, callSites: row.callSites)
             }
         }
         return edges
@@ -409,11 +427,15 @@ public enum CallGraphOps {
 
         /// Which layer discovered this edge.
         let source: CallEdgeSource
+
+        /// The zero-based ranges of the calls in the caller's file.
+        let callSites: [LSPRange]
     }
 
     /// Fetches every `lsp_call_edges` row where `side`'s column equals
     /// `symbolID`, joined against `lsp_symbols` for both the caller's and
-    /// callee's `name`/`file_path`.
+    /// callee's `name`/`file_path`/`start_line`, with the call sites of its
+    /// `from_ranges`.
     ///
     /// Not `private`: `BlastRadiusOps` calls this directly with `.callee` to
     /// find a symbol's inbound callers, reusing this exact join instead of
@@ -434,9 +456,12 @@ public enum CallGraphOps {
             sql: """
                 SELECT caller.\(Schema.LspSymbols.id) AS caller_id, caller.\(Schema.LspSymbols.name) AS caller_name, \
                        caller.\(Schema.LspSymbols.filePath) AS caller_file_path, \
+                       caller.\(Schema.LspSymbols.startLine) AS caller_start_line, \
                        callee.\(Schema.LspSymbols.id) AS callee_id, callee.\(Schema.LspSymbols.name) AS callee_name, \
                        callee.\(Schema.LspSymbols.filePath) AS callee_file_path, \
-                       edges.\(Schema.LspCallEdges.source) AS edge_source \
+                       callee.\(Schema.LspSymbols.startLine) AS callee_start_line, \
+                       edges.\(Schema.LspCallEdges.source) AS edge_source, \
+                       edges.\(Schema.LspCallEdges.fromRanges) AS edge_from_ranges \
                 FROM \(Schema.LspCallEdges.table) AS edges \
                 JOIN \(Schema.LspSymbols.table) AS caller ON caller.\(Schema.LspSymbols.id) = edges.\(Schema.LspCallEdges.callerId) \
                 JOIN \(Schema.LspSymbols.table) AS callee ON callee.\(Schema.LspSymbols.id) = edges.\(Schema.LspCallEdges.calleeId) \
@@ -446,9 +471,14 @@ public enum CallGraphOps {
         )
         return try rows.map { row in
             CallEdgeRow(
-                caller: CallGraphNode(symbolID: row["caller_id"], name: row["caller_name"], filePath: row["caller_file_path"]),
-                callee: CallGraphNode(symbolID: row["callee_id"], name: row["callee_name"], filePath: row["callee_file_path"]),
-                source: try parseCallEdgeSource(row["edge_source"])
+                caller: CallGraphNode(
+                    symbolID: row["caller_id"], name: row["caller_name"], filePath: row["caller_file_path"],
+                    startLine: row["caller_start_line"]),
+                callee: CallGraphNode(
+                    symbolID: row["callee_id"], name: row["callee_name"], filePath: row["callee_file_path"],
+                    startLine: row["callee_start_line"]),
+                source: try parseCallEdgeSource(row["edge_source"]),
+                callSites: LayeredContext.parseFromRanges(row["edge_from_ranges"])
             )
         }
     }

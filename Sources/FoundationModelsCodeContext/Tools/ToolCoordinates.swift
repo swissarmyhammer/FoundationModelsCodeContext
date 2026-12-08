@@ -69,6 +69,15 @@ internal enum ToolCoordinates {
         column - 1
     }
 
+    /// Converts a 0-based UTF-16 column of the engine to the 1-based column
+    /// of the `codeContext` GraphQL endpoint.
+    ///
+    /// - Parameter column: The 0-based UTF-16 column of the engine.
+    /// - Returns: The 1-based column.
+    static func oneBased(column: Int) -> Int {
+        column + 1
+    }
+
     /// Converts a `<file>:<line>:<column>` locator with 1-based numbers to the
     /// same locator with 0-based numbers.
     ///

@@ -5,9 +5,10 @@ import FoundationModelsExtras
 // `File.symbols`, `Symbol.source` and `Location.symbol`.
 
 extension CodeContextGraphResolver {
-    /// The most matches that a lookup by name reads, so that the pages cut
-    /// from the whole list of the tier that resolves the name.
-    private static let allMatches = Int.max
+    /// The most matches that a lookup reads, so that the pages cut from the
+    /// whole list: of the tier that resolves a name, or of the
+    /// implementations of a symbol.
+    static let allMatches = Int.max
 
     /// Resolves `Query.file`.
     ///

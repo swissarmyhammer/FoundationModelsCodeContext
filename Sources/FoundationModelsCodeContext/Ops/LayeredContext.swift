@@ -367,7 +367,10 @@ enum LayeredContext {
     /// - Parameter json: The raw `from_ranges` column text.
     /// - Returns: The decoded ranges, or an empty array if `json` is missing,
     ///   malformed, or contains a malformed entry.
-    private static func parseFromRanges(_ json: String) -> [LSPRange] {
+    ///
+    /// Not `private`: `CallGraphOps.fetchCallEdges(db:symbolID:side:)` reads
+    /// the same column for the call sites of each edge of a walk.
+    static func parseFromRanges(_ json: String) -> [LSPRange] {
         guard let data = json.data(using: .utf8), let quads = try? JSONDecoder().decode([[Int]].self, from: data) else {
             return []
         }

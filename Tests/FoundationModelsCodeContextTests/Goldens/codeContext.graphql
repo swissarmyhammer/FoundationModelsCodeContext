@@ -27,14 +27,16 @@ type Hover {
   text: String!
 }
 
-"""The file and the line of a definition."""
+"""
+The file and the line of a place in the code: a definition, a reference, an implementation or a call.
+"""
 type Location {
   """
   The path of the file, relative to the session folder, or absolute when the file is not in the folder.
   """
   path: String!
 
-  """The line of the start of the definition. The first line is 1."""
+  """The line of the start of the place. The first line is 1."""
   line: Int!
 
   """The file of the location."""
@@ -75,6 +77,66 @@ type Symbol {
   The source text of the symbol, empty when the index holds no text for it, as for a symbol that only a language server gave.
   """
   source: String!
+
+  """
+  The hover text at the name of the symbol, or null when no layer has data.
+  """
+  hover: Hover
+
+  """
+  The location of each definition of the symbol, empty when no layer has data.
+  """
+  definition: [Location!]!
+
+  """
+  The location of each definition of the type of the symbol, empty when no layer has data.
+  """
+  typeDefinition: [Location!]!
+
+  """
+  The places that use the symbol, in pages. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  references(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+
+    """Whether the list also holds the declaration of the symbol."""
+    includeDeclaration: Boolean = false
+  ): LocationPage!
+
+  """
+  The implementations of the symbol, in pages. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  implementations(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): LocationPage!
+
+  """
+  The symbols that call this symbol. To inspect each hop, nest the field: callers { symbol { callers { ... } } }. For the transitive set in one call, give depth: each symbol is given one time, at its first and shallowest hop, thus a cycle ends the walk.
+  """
+  callers(
+    """
+    The most hops of the walk, from 1 to 5. A value out of that range is read as the nearest one.
+    """
+    depth: Int = 1
+  ): [CallEdge!]!
+
+  """
+  The symbols that this symbol calls. To inspect each hop, nest the field: callees { symbol { callees { ... } } }. For the transitive set in one call, give depth: each symbol is given one time, at its first and shallowest hop, thus a cycle ends the walk.
+  """
+  callees(
+    """
+    The most hops of the walk, from 1 to 5. A value out of that range is read as the nearest one.
+    """
+    depth: Int = 1
+  ): [CallEdge!]!
 }
 
 """One file of the session folder."""
@@ -102,6 +164,96 @@ type SymbolPage {
   The cursor of the next page, for the argument after. Null on the last page.
   """
   nextCursor: String
+}
+
+"""One page of a list of Location items."""
+type LocationPage {
+  """The items of the page, in the order of the list."""
+  items: [Location!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+}
+
+"""One position of a file, with the navigation edges at it."""
+type Position {
+  """The path of the file, relative to the session folder."""
+  path: String!
+
+  """The line. The first line is 1."""
+  line: Int!
+
+  """
+  The UTF-16 column: the column of the call, or the column of the symbol that the endpoint found on the line. The first column is 1.
+  """
+  column: Int!
+
+  """
+  The narrowest symbol that holds the line, or null when no symbol holds it.
+  """
+  symbol: Symbol
+
+  """The hover text at the position, or null when no layer has data."""
+  hover: Hover
+
+  """
+  The location of each definition of the symbol at the position, empty when no layer has data.
+  """
+  definition: [Location!]!
+
+  """
+  The location of each definition of the type of the symbol at the position, empty when no layer has data.
+  """
+  typeDefinition: [Location!]!
+
+  """
+  The places that use the symbol at the position, in pages. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  references(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+
+    """Whether the list also holds the declaration of the symbol."""
+    includeDeclaration: Boolean = false
+  ): LocationPage!
+
+  """
+  The implementations of the symbol at the position, in pages. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  implementations(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): LocationPage!
+
+  """
+  The symbols that call the symbol at the position, at the first hop. Nest symbol { callers } to inspect the next hop.
+  """
+  callers: [CallEdge!]!
+}
+
+"""
+One symbol of a walk of calls, the hop at which the walk reached it, and the call.
+"""
+type CallEdge {
+  """The symbol that the walk reached: a caller, or a callee."""
+  symbol: Symbol!
+
+  """The hop at which the walk reached the symbol. The first hop is 1."""
+  depth: Int!
+
+  """The call that makes the edge, in the file of the caller."""
+  location: Location!
+
+  """The file that holds the call."""
+  file: File!
 }
 
 """One change of the index of the session folder."""
@@ -195,6 +347,24 @@ type Query {
     """The nextCursor of the page before. Leave it out for the first page."""
     after: String
   ): SymbolPage!
+
+  """
+  A position of a file of the index, or null when the index does not know the path. Gives INVALID_PATH or INVALID_POSITION.
+  """
+  position(
+    """
+    The path of the file, relative to the session folder, or absolute in the session folder.
+    """
+    path: String!
+
+    """The line. The first line is 1."""
+    line: Int!
+
+    """
+    The UTF-16 column. The first column is 1. Leave it out to use the symbol on the line.
+    """
+    column: Int
+  ): Position
 }
 
 type Subscription {
