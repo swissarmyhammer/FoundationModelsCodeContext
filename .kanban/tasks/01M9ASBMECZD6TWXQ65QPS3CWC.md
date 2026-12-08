@@ -1,8 +1,37 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9az8xfpzebxtc45s92ja80y
+  text: |-
+    ### RELEASED by the coordinator (swissarmyhammer-f0), 2026-12-08 — this task only
+    Step 3 is released for THIS task, as an ADDITIVE change, once the code graph cards are on `main` (depends_on). The other step 3 tasks (^yye7mrt, ^9ypd2yh) stay HELD behind gate ^h4h2vmh.
+    - Extras origin/main b801a92 has `GraphQLCatalogGroup`, `GraphQLCatalogGroupProviding`, `with(endpoint:)`, the standard `cursor`, `NamePosition.groupField`. Read the pilot: Marketplaces 8c23274.
+    - Group name `code`; the `codeContext` endpoint stays the delegate; scope `sessionFolder` (the host maps a session to its endpoint with `with(endpoint:)`).
+    - Code is a graph, not a catalog of trashable items. Standard fields (the group states them by omission from `standardFields`): `search` → `searchSymbols` and `cursor` → `cursor` apply. Not applicable: `list` (there is no list of all symbols; `symbols(path:)` takes a path), `show` (`symbol(name:)` is a name lookup that gives a page, not `show(id:)`), `diagnostics` (the standard one is load findings, not LSP diagnostics), and every standard mutation (`add`, `update`, `remove`, `trash`, `restore`, `emptyTrash`). Each graph field is an `extraFields` entry. Feed: `codeChanged` → `changes`.
+    - Send the commit id to swissarmyhammer-f0.
+  timestamp: 2026-12-08T14:00:14.070326+00:00
+- actor: claude-code
+  id: 01m9az9m1rvbkfmk97za5tvd8b
+  text: |-
+    ### Decided by the coordinator (2026-12-08)
+    - A non-catalog group states its FORM one time (catalog, or graph/service). Extras chooses the word and the value, and puts it in the group check. WAIT for Extras' id of the form value before setting it; build the rest now.
+    - A graph group needs NO standard field and writes no per-field reason: there is NO `standardExceptions` list. (My earlier recommendation is withdrawn.)
+    - Confirmed: `search` → `searchSymbols`, `cursor`, the feed `codeChanged`; no list, show, diagnostics, or standard mutation.
+    - LSP diagnostics keep a name other than `diagnostics`. `File.diagnostics` is a field of `File`, not a root field, so it does not clash with the standard root `diagnostics`; do not add a root `diagnostics`.
+  timestamp: 2026-12-08T14:00:37.176424+00:00
+- actor: claude-code
+  id: 01m9azabbwq0t0ab7ysmqefnsp
+  text: |-
+    ### Extras (foundationmodelsextras-4c), design at Extras main 5d50858, part 4, "THE FORM OF A GROUP"
+    - A group states its form ONE time: `.catalog` or `.graph`. `code` is `.graph`. The code value `GraphQLCatalogGroup.form` comes with Extras card ^4n9qmey, and Extras will send the id.
+    - A `.graph` group needs no standard field. BUT a field that HAS a standard name must have the standard meaning, arguments and result form.
+      - Diagnostics: `File.diagnostics` is a field of a node, which Extras names as allowed. There is no root `diagnostics`.
+      - `search` → `searchSymbols` must match the standard `search`: `query!`, `first`, `after` → `<Noun>Page { items nextCursor unknownKeys }`. CHECK that `SymbolPage` has `unknownKeys`, or add it in ^hpkkxme. The extra optional `kind` argument must be allowed by the check, or must move into the `query` filter.
+      - `cursor` and `codeChanged` apply, because the endpoint has `changes`.
+  timestamp: 2026-12-08T14:01:01.052890+00:00
 depends_on:
-- 01M9ASC6WRKFSHSF3QSH4H2VMH
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD
 - 01M9ASB562D41NH0NTK09D8371

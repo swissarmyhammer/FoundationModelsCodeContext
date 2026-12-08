@@ -19,6 +19,16 @@ extension CodeContextGraphTests {
     /// The number of symbols that ``threeSymbolQuery`` matches.
     private static let threeSymbolCount = 3
 
+    /// The 0-based lines of `struct Greeter`, from its declaration to its
+    /// closing brace.
+    private static let greeterLines = 0...4
+
+    /// The 0-based lines of the method `Greeter.greet()`.
+    private static let greetLines = 1...3
+
+    /// The 0-based lines of the free function `helper()`.
+    private static let helperLines = 6...8
+
     // MARK: - File
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
@@ -102,9 +112,7 @@ extension CodeContextGraphTests {
     func aSymbolHasTheSameIDFromTheOutlineAndFromItsName() async throws {
         try await Self.withGraph { graph, _ in
             let named = try await Self.symbolItems(of: "symbol(name: \"greet\") { items { id } }", on: graph)
-            let outline = try #require(
-                try await Self.data(of: "{ symbols(path: \"\(Self.fixtureFile)\") { name id } }", on: graph)["symbols"]
-                    as? [[String: Any]])
+            let outline = try await Self.outline(of: Self.fixtureFile, selecting: "name id", on: graph)
 
             let outlineID = outline.first { $0["name"] as? String == "greet" }?["id"] as? String
             #expect(named.compactMap { $0["id"] as? String } == [try #require(outlineID)])
@@ -114,9 +122,7 @@ extension CodeContextGraphTests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func eachSymbolOfAFileHasItsOwnID() async throws {
         try await Self.withGraph { graph, _ in
-            let outline = try #require(
-                try await Self.data(of: "{ symbols(path: \"\(Self.fixtureFile)\") { id } }", on: graph)["symbols"]
-                    as? [[String: Any]])
+            let outline = try await Self.outline(of: Self.fixtureFile, selecting: "id", on: graph)
 
             #expect(Set(outline.compactMap { $0["id"] as? String }).count == outline.count)
         }
@@ -247,9 +253,9 @@ extension CodeContextGraphTests {
 
     /// The outline of the fixture, with 0-based lines.
     private static let outlineLocations = [
-        outlineLocation(name: "Greeter", qualifiedPath: "Greeter", kind: .type, lines: 0...4),
-        outlineLocation(name: "greet", qualifiedPath: "Greeter.greet", kind: .method, lines: 1...3),
-        outlineLocation(name: "helper", qualifiedPath: "helper", kind: .function, lines: 6...8),
+        outlineLocation(name: "Greeter", qualifiedPath: "Greeter", kind: .type, lines: greeterLines),
+        outlineLocation(name: "greet", qualifiedPath: "Greeter.greet", kind: .method, lines: greetLines),
+        outlineLocation(name: "helper", qualifiedPath: "helper", kind: .function, lines: helperLines),
     ]
 
     /// Makes one symbol of the outline of the fixture.
@@ -321,6 +327,21 @@ extension CodeContextGraphTests {
     /// - Throws: A fault of the endpoint, or a failure of `#require` for a null file.
     private static func file(of field: String, on graph: CodeContextGraph) async throws -> [String: Any] {
         try #require(try await data(of: "{ \(field) }", on: graph)["file"] as? [String: Any])
+    }
+
+    /// Runs `symbols(path:)` and reads the outline of a file.
+    ///
+    /// - Parameters:
+    ///   - path: The path of the file.
+    ///   - selection: The selection of each symbol, for example `name id`.
+    ///   - graph: The endpoint.
+    /// - Returns: The symbols of the outline.
+    /// - Throws: A fault of the endpoint, or a failure of `#require`.
+    private static func outline(
+        of path: String, selecting selection: String, on graph: CodeContextGraph
+    ) async throws -> [[String: Any]] {
+        let query = "{ symbols(path: \"\(path)\") { \(selection) } }"
+        return try #require(try await data(of: query, on: graph)["symbols"] as? [[String: Any]])
     }
 
     /// Runs `definition` at the call of `helper()` and reads its locations.

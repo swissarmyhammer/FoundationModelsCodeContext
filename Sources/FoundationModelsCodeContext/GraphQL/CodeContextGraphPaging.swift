@@ -28,7 +28,7 @@ enum CodeContextGraphPaging {
     ///   - itemTypeName: The GraphQL name of the item type, for example
     ///     `Symbol`.
     /// - Returns: The page type, for example `SymbolPage`.
-    static func pageType<Item: Sendable>(of _: Item.Type, named itemTypeName: String) -> SchemaType {
+    static func pageType<Item: Sendable>(of itemType: Item.Type, named itemTypeName: String) -> SchemaType {
         Type(Page<Item>.self, as: GraphQLPage.typeName(itemType: itemTypeName)) {
             Field(GraphQLPage.itemsField, at: \.items).description(itemsDescription)
             Field(GraphQLPage.nextCursorField, at: \.nextCursor).description(nextCursorDescription)

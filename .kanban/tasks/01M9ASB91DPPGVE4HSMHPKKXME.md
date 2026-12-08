@@ -10,6 +10,21 @@ comments:
     - No dead ends: `CodeMatch`, `GrepMatch`, `AstMatch` and `BlastRadiusFile` each have `file: File!` and `symbol: Symbol` (the enclosing symbol, null when none). `Duplicate.a` / `Duplicate.b` are `CodeMatch`, so they inherit it.
     - Pages: `first`/`after`, with the shared default.
   timestamp: 2026-12-08T12:18:22.147781+00:00
+- actor: claude-code
+  id: 01m9azadj1z1m27aqvzhkjr31f
+  text: |-
+    ### From Extras (2026-12-08)
+    `searchSymbols` is the delegate of the STANDARD `search` field of the `code` group, so it must have the standard form: `query!`, `first`, `after` → `SymbolPage { items nextCursor unknownKeys }`. Add `unknownKeys` to the page type if the shared page of ^nps30rw lacks it (read how Extras' paging gives it). Check with Extras whether the extra optional argument `kind` is allowed on a standard `search`. If it is not, read the kind from the query text as a filter key.
+  timestamp: 2026-12-08T14:01:03.297315+00:00
+- actor: claude-code
+  id: 01m9azaw7924pdcazw5ekwkv9d
+  text: |-
+    ### Decided with Extras (2026-12-08). This replaces the `kind` argument of the sketch.
+    - `searchSymbols` is the standard `search`. Its form is `searchSymbols(query: String!, filter: String, first: Int, after: String): SymbolPage!`.
+    - `kind` is a FILTER key, not an argument: `searchSymbols(query: "parse", filter: "kind:function")`. The filter uses the shared filter syntax of Extras, so the UI's one generic search can send it. Do NOT add a `kind` argument; nothing uses it yet, so there is nothing to migrate.
+    - The search page needs `unknownKeys: [String!]!`, because the field takes `filter`. Example: `kindd:function` gives `unknownKeys: ["kindd"]`. Use Extras' filter parser and its `unknownKeys` handling. Do not write a new parser.
+    - A page whose field takes no `filter` (for example `symbol(name:)`, `references`) needs no `unknownKeys`.
+  timestamp: 2026-12-08T14:01:18.313693+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW

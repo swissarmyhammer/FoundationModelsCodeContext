@@ -427,16 +427,7 @@ public final class Store: Sendable {
     /// - Returns: `true` when `indexed_files` has a row for `filePath`.
     /// - Throws: `CodeContextError.storage` if the query fails.
     func isIndexed(filePath: String) async throws -> Bool {
-        try await read { db in
-            try Bool.fetchOne(
-                db,
-                sql: """
-                    SELECT EXISTS (SELECT 1 FROM \(Schema.IndexedFiles.table) \
-                    WHERE \(Schema.IndexedFiles.filePath) = ?)
-                    """,
-                arguments: [filePath]
-            ) ?? false
-        }
+        try await read { db in try Schema.IndexedFiles.hasRow(db: db, filePath: filePath) }
     }
 
     /// Runs the shared query behind `drainTsDirty()`, `drainLspDirty()`, and
@@ -597,5 +588,23 @@ extension Schema.IndexedFiles {
     /// - Returns: The condition, and its two arguments.
     static func rows(below folderPath: String) -> (sql: String, arguments: StatementArguments) {
         ("\(filePath) >= ? AND \(filePath) < ?", [folderPath + "/", folderPath + "0"])
+    }
+
+    /// Tells if `indexed_files` has a row for a file.
+    ///
+    /// The one query of a row's existence: `Store.isIndexed(filePath:)` runs
+    /// it in a read, and the LSP index worker runs it inside its write
+    /// transaction.
+    /// - Parameters:
+    ///   - db: The database connection to query.
+    ///   - filePath: The file's workspace-relative path.
+    /// - Returns: `true` when `indexed_files` has a row for `filePath`.
+    /// - Throws: Rethrows any error the query throws.
+    static func hasRow(db: Database, filePath: String) throws -> Bool {
+        try Bool.fetchOne(
+            db,
+            sql: "SELECT EXISTS (SELECT 1 FROM \(table) WHERE \(Self.filePath) = ?)",
+            arguments: [filePath]
+        ) ?? false
     }
 }

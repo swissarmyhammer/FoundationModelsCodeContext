@@ -1440,12 +1440,7 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
         if let cached = cache[filePath] {
             return cached
         }
-        let exists =
-            try Bool.fetchOne(
-                db,
-                sql: "SELECT EXISTS(SELECT 1 FROM \(Schema.IndexedFiles.table) WHERE \(Schema.IndexedFiles.filePath) = ?)",
-                arguments: [filePath]
-            ) ?? false
+        let exists = try Schema.IndexedFiles.hasRow(db: db, filePath: filePath)
         cache[filePath] = exists
         return exists
     }

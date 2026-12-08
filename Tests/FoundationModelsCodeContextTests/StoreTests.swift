@@ -114,6 +114,16 @@ struct StoreTests {
     }
 
     @Test
+    func theRowQueryFindsAFileWithARowInsideAWriteTransaction() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try await store.markDirty(filePath: "Sources/A.swift", contentHash: Data([1]), fileSize: 1)
+
+            #expect(try await store.write { db in try Schema.IndexedFiles.hasRow(db: db, filePath: "Sources/A.swift") })
+        }
+    }
+
+    @Test
     func markDirtyResetsFlagsOnChangedFile() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
