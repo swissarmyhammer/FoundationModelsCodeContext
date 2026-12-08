@@ -40,6 +40,12 @@ comments:
     2. The model form of the tool's operations becomes the SHORT form for the tool's own noun. This is an Extras change. Re-record any tool-description golden that it moves, and change no operation.
     3. The `code` group can state `countedFilters` (see ^qps3cwc).
   timestamp: 2026-12-08T18:21:10.403647+00:00
+- actor: claude-code
+  id: 01m9bf9xscsy6pxg529bd3prb6
+  text: |-
+    ### Ranker pin (registry, 2026-12-08), take it with the Extras pin at the start of this task
+    FoundationModelsRanker main 0bb616b fixes `BM25Corpus.score`. It used to sum the distinct query terms in Set order, which each process seeds at random, so `HybridRanker.topMatches` (Ops/SearchCode.swift:381) could swap two near-equal chunks after a restart. It now sums the terms in the order of their first appearance. There is no API change; only the last bits of a BM25 score can change. Run `swift package update FoundationModelsRanker` to 0bb616b or later, together with the Extras update. A `searchCode` test with fixed order then gets a stable order.
+  timestamp: 2026-12-08T18:40:24.364177+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW

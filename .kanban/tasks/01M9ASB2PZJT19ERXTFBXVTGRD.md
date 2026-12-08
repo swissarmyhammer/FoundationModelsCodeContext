@@ -89,6 +89,33 @@ comments:
     - Files: GraphQL/CodeContextGraphResolver+Navigation.swift, GraphQL/CodeContextGraphSchema.swift, Ops/CallGraph.swift, Tests/CodeContextGraphNavigationTests.swift, Tests/CodeContextGraphTests.swift.
     - next: /test, then /review
   timestamp: 2026-12-08T18:24:27.986890+00:00
+- actor: claude-code
+  id: 01m9bfbg1e00wqp1gp813fcea8
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (3a40c6f) — 1 finding (1 confirmed, 0 refuted) — Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphResolver+Navigation.swift:306 `reuse/reuse`
+    - next: implement the open item in `## Review Findings (2026-12-08 12:36)`, then re-review
+  timestamp: 2026-12-08T18:41:15.822916+00:00
+- actor: claude-code
+  id: 01m9bfbtn6vc7pf3m7cqhm9xd3
+  text: |-
+    ### finish iteration 2 — findings
+    - implement: changed — 5 files (removed CodeContextGraphSymbolKey, one Symbol init, pageList helper, one node column list, shared withGraph)
+    - test: green — remote swift test 1237 passed (cold run printed 117 mlx-swift Metal warnings, tracked in ^jds1j1k; warm rerun only the allowed one); remote IntegrationTests 23 passed, 0 skipped; lint clean
+    - commit: 3a40c6f
+    - review: findings — GraphQL/CodeContextGraphResolver+Navigation.swift:306
+  timestamp: 2026-12-08T18:41:26.694689+00:00
+- actor: claude-code
+  id: 01m9bfqe7tnb7qp6s68m5dyh2v
+  text: |-
+    ### implement — changed
+    - Finding Navigation.swift:306 `reuse/reuse` fixed and checked. `outlineSymbols(ofFiles:)` now builds its map from `outline(of:)`, keyed by `symbol.path` and `ToolCoordinates.zeroBased(line: symbol.startLine)`. That is the exact inverse of the `oneBased` the Symbol init applies, so it replaces the bare `- 1`. Navigation.swift no longer calls `listSymbols` or `CodeContextGraphSymbol(...)`. The outline conversion now lives only in `outline(of:)`.
+    - Note: `narrowestSymbol(inFile:holding:)` in CodeContextGraphResolver+Nodes.swift still calls `listSymbols` and converts the ONE symbol it picks through the shared init. It picks on `SymbolLocation` through the static `narrowestSymbol(in:holding:)`, which existing tests use. It builds no outline, and that file is outside the scope of this finding, so it was left as it is.
+    - This is a refactor with no change in behavior. The existing callers/callees navigation tests cover it, so no new test.
+    - evidence: `swift format lint -s -r Sources Tests` exit 0. `/tmp/sah-build-remote swift test` exit 0, "Test run with 1237 tests in 105 suites passed", 0 skipped. `/tmp/sah-build-remote swift test --package-path IntegrationTests` exit 0, "23 tests in 16 suites passed", 0 skipped. Both builds were warm. The only warning was the allowed mlx-swift_Cmlx missing creator, and no Metal `-Wc++17-extensions` warnings appeared (^jds1j1k). The golden is unchanged, and no model-tool operation was added.
+    - Files: Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphResolver+Navigation.swift
+    - next: /review
+  timestamp: 2026-12-08T18:47:47.194346+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -120,3 +147,12 @@ Part of ^qyba2gf. Build after the File and Symbol nodes task (see depends_on) an
 - [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphSchema.swift:535` `duplication/duplication` — `CodeContextGraphReferencesArguments.list(at:)` repeats the body of `CodeContextGraphImplementationsArguments.list(at:)` (lines 498-500). Both build the page identity from the field name and the position part. The references version only appends one more part, the `includeDeclaration` value. The identity rule lives in two places, so a change to how a list identity is built has to be made twice. Add one shared helper, for example `static func pageList(field: String, at position: CodeContextGraphPosition, extra: [String] = []) -> PageList`, that builds `PageList(field, parts: [position.listPart] + extra)`. Have both `list(at:)` methods call it, passing the `includeDeclaration` part only from the references version.
 - [x] `Sources/FoundationModelsCodeContext/Ops/CallGraph.swift:300` `duplication/duplication` — The SELECT column list in the `findNode(db:atStartLineIn:startLine:)` SQL (lines 300-301) repeats the projection in the `findNode(db:atLocationIn:line:column:)` SQL (lines 271-272), and both are marked as changed by this change. Both feed the same `makeNode` reader, which reads the four columns by name. If a column is added to one projection and not the other, the two lookups return different rows, and `makeNode` fails on the missing column. Name the projection once, for example `private static let nodeColumns = "\(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath), \(Schema.LspSymbols.startLine)"`, and interpolate it into both SQL strings. The projection that `makeNode` reads is then defined in one place.
 - [x] `Tests/FoundationModelsCodeContextTests/CodeContextGraphNavigationTests.swift:422` `reuse/reuse` — `withGraph` re-implements the fixture-indexing and started-context wrapper that `CodeContextGraphTests.withGraph` already provides. The copy differs only in dropping the context argument and in using this file's own fixture. Both now carry the same setup, so a fix to one will not reach the other. The shared helper should take the source and file as parameters, and this file should call it with its fixture. Parameterize the existing helper over `source`, `file` and `embeddingDimension`, or move it to a shared test support file. Have `CodeContextGraphNavigationTests.withGraph` delegate to it with `fixtureSource`, `fixtureFile` and `embeddingDimension`, and delete the copy.
+
+## Review Findings (2026-12-08 12:36)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 5 file(s) reviewed, 8 not reviewed.
+
+> 8 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 8 file(s)
+
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphResolver+Navigation.swift:306` `reuse/reuse` — `outlineSymbols` rebuilds the `listSymbols(file:)` → `CodeContextGraphSymbol(symbol, resolver:)` mapping that `CodeContextGraphResolver.outline(of:)` already performs. The new code keeps a second copy of that conversion, so a later change to how outline symbols are built must be made in two places and can drift between them. Build the per-file dictionary from `outline(of:)`: for each path, call `try await outline(of: path)` and insert each returned symbol under `symbol.path` and `symbol.startLine - 1` (the outline symbols are 1-based, the map is keyed 0-based). That keeps one conversion path. If the 0-based key makes the reuse awkward, extract the shared mapping into a helper that both functions call.

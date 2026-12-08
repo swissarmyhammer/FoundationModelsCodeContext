@@ -292,6 +292,9 @@ extension CodeContextGraphResolver {
     /// 0-based first line, the key that `SymbolOps.listSymbols(store:file:)`
     /// merges its layers by.
     ///
+    /// Each outline comes from `outline(of:)`, the one conversion of an
+    /// outline into graph symbols, whose lines are 1-based.
+    ///
     /// - Parameter paths: The paths of the files.
     /// - Returns: Each symbol of the files, by the path of its file and then
     ///   by its 0-based first line. A symbol that left the index between the
@@ -302,8 +305,8 @@ extension CodeContextGraphResolver {
     ) async throws -> [String: [Int: CodeContextGraphSymbol]] {
         var symbols: [String: [Int: CodeContextGraphSymbol]] = [:]
         for path in paths {
-            for symbol in try await operating.listSymbols(file: path).symbols {
-                symbols[symbol.filePath, default: [:]][symbol.startLine] = CodeContextGraphSymbol(symbol, resolver: self)
+            for symbol in try await outline(of: path) {
+                symbols[symbol.path, default: [:]][ToolCoordinates.zeroBased(line: symbol.startLine)] = symbol
             }
         }
         return symbols
