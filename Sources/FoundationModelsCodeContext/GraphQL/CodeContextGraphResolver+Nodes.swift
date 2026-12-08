@@ -41,7 +41,7 @@ extension CodeContextGraphResolver {
         let matches = try await operating.getSymbol(query: arguments.name, maxResults: Self.allMatches).symbols
         return try CodeContextGraphPaging.page(
             of: matches.map { match in CodeContextGraphSymbol(match, resolver: self) }, id: \.id.text,
-            first: arguments.first, after: arguments.after)
+            first: arguments.first, after: arguments.after, list: arguments.list)
     }
 
     /// Gives the outline of a file.

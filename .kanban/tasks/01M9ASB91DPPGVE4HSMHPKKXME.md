@@ -25,6 +25,12 @@ comments:
     - The search page needs `unknownKeys: [String!]!`, because the field takes `filter`. Example: `kindd:function` gives `unknownKeys: ["kindd"]`. Use Extras' filter parser and its `unknownKeys` handling. Do not write a new parser.
     - A page whose field takes no `filter` (for example `symbol(name:)`, `references`) needs no `unknownKeys`.
   timestamp: 2026-12-08T14:01:18.313693+00:00
+- actor: claude-code
+  id: 01m9b2rbcj0p0dnk3pxqmabamt
+  text: |-
+    ### Step 3 note (coordinator, 2026-12-08)
+    The standard `search` field uses the registry's `searchPage` when the registry sends its id. `Page.init` is public (Extras c92d66f). If the registry id is not here when this card is built, build `searchSymbols` on the shared page with `unknownKeys`, and record the switch to `searchPage` as follow-up work.
+  timestamp: 2026-12-08T15:01:05.554046+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW

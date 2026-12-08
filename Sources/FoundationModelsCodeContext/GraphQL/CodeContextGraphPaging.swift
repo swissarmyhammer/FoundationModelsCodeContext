@@ -8,8 +8,11 @@ import Graphiti
 /// `ListPaging.defaultSize`, 10) and `after`. The page, the cursor and the
 /// errors are the ones of `ListPaging` of FoundationModelsExtras: a size below
 /// 1 gives `INVALID_PAGE_SIZE`, and a text that is not a cursor of the list
-/// gives `INVALID_CURSOR`. Each new page of the graph uses these helpers, and
-/// writes no page type, argument or cursor of its own.
+/// gives `INVALID_CURSOR`. Each cursor belongs to its list: each paged field
+/// gives its own `PageList`, named for the field and holding each argument
+/// that changes the set or the order of its items, so a cursor of one list
+/// gives `INVALID_CURSOR` in another. Each new page of the graph uses these
+/// helpers, and writes no page type, argument or cursor of its own.
 enum CodeContextGraphPaging {
     /// A type of the schema of the `codeContext` endpoint.
     typealias SchemaType = TypeComponent<CodeContextGraphResolver, CodeContextGraphContext>
@@ -68,13 +71,16 @@ enum CodeContextGraphPaging {
     ///   - id: Gives the id of an item.
     ///   - first: The size of the page, or `nil` for the default size.
     ///   - after: The cursor of the page before, or `nil` for the first page.
+    ///   - list: The identity of the list: the name of the field and each
+    ///     argument that changes the set or the order of its items.
     /// - Returns: The page.
     /// - Throws: `PageError.pageSizeBelowOne` for a size below 1, and
     ///   `PageError.invalidCursor` for a text that is not a cursor of the
-    ///   list.
+    ///   list, a cursor of another list among them.
     static func page<Item: Sendable>(
-        of items: [Item], id: (Item) -> String, first: Int?, after: String?
+        of items: [Item], id: (Item) -> String, first: Int?, after: String?, list: PageList
     ) throws(PageError) -> Page<Item> {
-        try ListPaging.page(of: items, id: id, order: nil, request: PageArguments(first: first, after: after).request())
+        try ListPaging.page(
+            of: items, id: id, order: nil, request: PageArguments(first: first, after: after).request(), list: list)
     }
 }

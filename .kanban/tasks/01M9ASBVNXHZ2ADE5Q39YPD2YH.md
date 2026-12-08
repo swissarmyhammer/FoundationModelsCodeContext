@@ -1,10 +1,18 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9b2r4h1gra53mgatzck8s8r
+  text: |-
+    ### RELEASED to `main` (coordinator, step 3 first half, 2026-12-08). See /tmp/sah-shared/STEP3-first-half.md.
+    - Pin Extras to cd1567f or newer.
+    - In the catalog test, run `GraphQLCatalogGroupConformance.problems(group:tool:noun:columns:exceptions:operations:hostMakesKey:)` on the `code` group. The old check stays beside it until step 4.
+    - `exposure:` is NOT part of this task: it is ^yye7mrt, on a branch. During the move, an operation with no `exposure:` gets a diagnostic, not a failure. If the check fails on it, report that to Extras; do not add exposure here.
+    - Send the `main` commit id to swissarmyhammer-f0. Send Extras each part of the type or the check that does not fit.
+  timestamp: 2026-12-08T15:00:58.529014+00:00
 depends_on:
-- 01M9ASC6WRKFSHSF3QSH4H2VMH
 - 01M9ASBMECZD6TWXQ65QPS3CWC
-- 01M9ASBRWPB0NNE5HZRYYE7MRT
 position_column: todo
 position_ordinal: '8980'
 title: 'Step 3 (HELD): move the endpoint test to the Extras group check'

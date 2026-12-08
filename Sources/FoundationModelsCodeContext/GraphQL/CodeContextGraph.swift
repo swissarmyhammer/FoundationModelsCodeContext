@@ -258,8 +258,8 @@ struct CodeContextGraphAPI: API {
                     Argument("path", at: \.path).description(Self.pathDescription)
                 }
                 .description("A file of the index, or null when the index does not know the path. Gives INVALID_PATH.")
-                Field("symbol", at: CodeContextGraphResolver.symbol) {
-                    Argument("name", at: \.name).description("The name or the qualified name of the symbol, for example Greeter.greet.")
+                Field(CodeContextGraphSymbolArguments.fieldName, at: CodeContextGraphResolver.symbol) {
+                    Argument(CodeContextGraphSymbolArguments.nameArgument, at: \.name).description("The name or the qualified name of the symbol, for example Greeter.greet.")
                     CodeContextGraphPaging.firstArgument(\CodeContextGraphSymbolArguments.first)
                     CodeContextGraphPaging.afterArgument(\CodeContextGraphSymbolArguments.after)
                 }

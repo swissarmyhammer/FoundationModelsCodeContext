@@ -229,6 +229,13 @@ struct CodeContextGraphFileArguments: Codable, Sendable {
 
 /// The arguments of `Query.symbol`.
 struct CodeContextGraphSymbolArguments: Codable, Sendable {
+    /// The name of the field, and of its list in the identity of each cursor.
+    static let fieldName = "symbol"
+
+    /// The name of the argument `name`, and of its part in the identity of
+    /// the list.
+    static let nameArgument = "name"
+
     /// The name or the qualified name of the symbol.
     let name: String
 
@@ -237,6 +244,14 @@ struct CodeContextGraphSymbolArguments: Codable, Sendable {
 
     /// The cursor of the page before, or `nil` for the first page.
     let after: String?
+
+    /// The identity of the list of these arguments, for its cursors: the
+    /// field and the name, the one argument that changes the set and the
+    /// order of the symbols. A cursor of `symbol(name: "a")` thus gives
+    /// `INVALID_CURSOR` in `symbol(name: "b")`.
+    var list: PageList {
+        PageList(Self.fieldName, parts: ["\(Self.nameArgument)=\(name)"])
+    }
 }
 
 /// The arguments of `Subscription.changes`.

@@ -19,6 +19,12 @@ extension CodeContextGraphTests {
     /// The number of symbols that ``threeSymbolQuery`` matches.
     private static let threeSymbolCount = 3
 
+    /// Another query that matches the same three symbols: `Greeter`,
+    /// `Greeter.greet` and `helper` each contain the letter. The id of each
+    /// cursor of ``threeSymbolQuery`` is thus in its list too, so only the
+    /// list of the cursor refuses it.
+    private static let otherThreeSymbolQuery = "r"
+
     /// The 0-based lines of `struct Greeter`, from its declaration to its
     /// closing brace.
     private static let greeterLines = 0...4
@@ -209,6 +215,19 @@ extension CodeContextGraphTests {
         try await Self.withGraph { graph, _ in
             let response = try await Self.run(
                 "{ symbol(name: \"helper\", after: \"not a cursor\") { nextCursor } }", on: graph)
+
+            #expect(try Self.codes(of: response) == ["INVALID_CURSOR"])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aCursorOfTheSymbolsOfOneNameGivesInvalidCursorForAnotherName() async throws {
+        try await Self.withGraph { graph, _ in
+            let page = try await Self.symbolPage(name: Self.threeSymbolQuery, first: 1, after: nil, on: graph)
+            let cursor = try #require(page.nextCursor)
+
+            let response = try await Self.run(
+                "{ symbol(name: \"\(Self.otherThreeSymbolQuery)\", after: \"\(cursor)\") { nextCursor } }", on: graph)
 
             #expect(try Self.codes(of: response) == ["INVALID_CURSOR"])
         }

@@ -73,10 +73,26 @@ comments:
     - evidence: `/tmp/sah-build swift test` → 1206 tests in 104 suites passed, 0 failures, only the allowed mlx-swift_Cmlx warning; `swift format lint --strict` clean on touched files. Files: Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphPaging.swift, Sources/FoundationModelsCodeContext/Index/Store.swift, Sources/FoundationModelsCodeContext/Index/LSPIndexWorker.swift, Tests/FoundationModelsCodeContextTests/CodeContextGraphNodeTests.swift, Tests/FoundationModelsCodeContextTests/StoreTests.swift (+1 test)
     - next: review
   timestamp: 2026-12-08T14:06:31.234143+00:00
+- actor: claude-code
+  id: 01m9b0kr075sqb78hhfas7b5x2
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (de2e116): 0 findings (7 attempted, 0 failed); 5 files reviewed; all 6 prior Review Findings items checked
+    - next: none; task moved to done
+  timestamp: 2026-12-08T14:23:37.479980+00:00
+- actor: claude-code
+  id: 01m9b0m07actbsmzzf8c9z1dwb
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 5 files (doc param, IndexedFiles.hasRow shared by Store and LSPIndexWorker, outline test helper, named constants)
+    - test: green — swift test 1206 passed; IntegrationTests 23 passed, 0 skipped; format lint clean
+    - commit: de2e116
+    - review: clean — 0 findings
+  timestamp: 2026-12-08T14:23:45.898480+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
-position_column: doing
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ff9780
 title: 'Code graph: File and Symbol nodes, symbol(name:), file(path:), outline and source'
 ---
 Part of ^qyba2gf. Build after the SDL design ^v652405 (read its comment for the sketch). Additive to the `codeContext` endpoint (`Sources/FoundationModelsCodeContext/GraphQL/`): today's fields and types stay unchanged.

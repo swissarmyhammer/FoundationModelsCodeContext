@@ -31,6 +31,23 @@ comments:
       - `search` → `searchSymbols` must match the standard `search`: `query!`, `first`, `after` → `<Noun>Page { items nextCursor unknownKeys }`. CHECK that `SymbolPage` has `unknownKeys`, or add it in ^hpkkxme. The extra optional `kind` argument must be allowed by the check, or must move into the `query` filter.
       - `cursor` and `codeChanged` apply, because the endpoint has `changes`.
   timestamp: 2026-12-08T14:01:01.052890+00:00
+- actor: claude-code
+  id: 01m9b2qd6jf5p9qz52b3e0hvsa
+  text: |-
+    ### Extras id for the form (2026-12-08)
+    `GraphQLCatalogGroup.form` landed on Extras main a3b8168; Extras main is now cd1567f. Give the `code` group `form: .graph` with `hasChanges: true`. Run the group check `GraphQLCatalogGroupConformance.problems(...)` (18f6320) on the group in a test. For a `.graph` group it requires no standard field, and it checks that `search` (→ `searchSymbols`) has the standard arguments, including `filter`. Update the Extras pin to a revision that holds cd1567f or later.
+  timestamp: 2026-12-08T15:00:34.642054+00:00
+- actor: claude-code
+  id: 01m9b2r9xcsdgcjn1c6n1eqner
+  text: |-
+    ### Step 3 first half (coordinator, 2026-12-08). See /tmp/sah-shared/STEP3-first-half.md.
+    - The example to follow is Marketplaces 8c23274.
+    - A mutation that takes nothing has no argument, so `startLanguageServers` and `stopLanguageServers` take no `input`.
+    - A field with a standard name has the standard meaning.
+    - Marks from the field view: only if they change nothing for a model today.
+    - No `EmptyTrash` rename: this package has no Trash.
+    - A requirement that the OLD check adds on the tool side is not built during the hold. Record it as a known issue on ^jj4qjdh.
+  timestamp: 2026-12-08T15:01:04.044165+00:00
 depends_on:
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD

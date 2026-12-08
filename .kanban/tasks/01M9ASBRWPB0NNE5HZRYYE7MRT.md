@@ -1,6 +1,17 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9b2r7jr2rqc0qa8et6ew5z6
+  text: |-
+    ### Step 3 SECOND half (2026-12-08): build on a BRANCH, NOT to `main`
+    - Write `exposure:` on each operation: `.both` on `search code`, `search symbols`, `detect projects`, and `.graphQL` on the other 22. `.graphQL` drops an operation from the model's tool at once, and a model has no `graphql` tool yet. So this must not reach `main` until the coordinator releases the second half.
+    - An empty model view is legal (Extras 3161337, `hasModelOperations`).
+    - A mark that hides an operation is also branch-only.
+    - Both checks must be green on the branch. Push the branch, send its id to swissarmyhammer-f0, and wait for the release before merging.
+    - This card stays behind gate ^h4h2vmh, so /finish does not take it onto `main`. Run it by hand on a branch when the graph cards and ^qps3cwc are on `main`.
+  timestamp: 2026-12-08T15:01:01.656942+00:00
 depends_on:
 - 01M9ASC6WRKFSHSF3QSH4H2VMH
 - 01M9ASAZ17JSFK7QJRVNPS30RW
