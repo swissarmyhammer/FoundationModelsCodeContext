@@ -1,0 +1,80 @@
+import FoundationModelsExtras
+import Graphiti
+
+/// The one page shape of the code graph of the `codeContext` endpoint.
+///
+/// Each field of the graph that gives a list in pages gives a
+/// `<Item>Page { items nextCursor }` and takes `first` (the default is
+/// `ListPaging.defaultSize`, 10) and `after`. The page, the cursor and the
+/// errors are the ones of `ListPaging` of FoundationModelsExtras: a size below
+/// 1 gives `INVALID_PAGE_SIZE`, and a text that is not a cursor of the list
+/// gives `INVALID_CURSOR`. Each new page of the graph uses these helpers, and
+/// writes no page type, argument or cursor of its own.
+enum CodeContextGraphPaging {
+    /// A type of the schema of the `codeContext` endpoint.
+    typealias SchemaType = TypeComponent<CodeContextGraphResolver, CodeContextGraphContext>
+
+    /// The description of the `items` field of each page type.
+    private static let itemsDescription = "The items of the page, in the order of the list."
+
+    /// The description of the `nextCursor` field of each page type.
+    private static let nextCursorDescription =
+        "The cursor of the next page, for the argument after. Null on the last page."
+
+    /// Gives the `<Item>Page` type of an item type.
+    ///
+    /// - Parameters:
+    ///   - itemType: The Swift type of an item.
+    ///   - itemTypeName: The GraphQL name of the item type, for example
+    ///     `Symbol`.
+    /// - Returns: The page type, for example `SymbolPage`.
+    static func pageType<Item: Sendable>(of _: Item.Type, named itemTypeName: String) -> SchemaType {
+        Type(Page<Item>.self, as: GraphQLPage.typeName(itemType: itemTypeName)) {
+            Field(GraphQLPage.itemsField, at: \.items).description(itemsDescription)
+            Field(GraphQLPage.nextCursorField, at: \.nextCursor).description(nextCursorDescription)
+        }
+        .description("One page of a list of \(itemTypeName) items.")
+    }
+
+    /// Gives the argument `first` of a field that gives a page, with the
+    /// default size.
+    ///
+    /// - Parameter keyPath: The key path of the size in the arguments.
+    /// - Returns: The argument.
+    static func firstArgument<Arguments: Decodable>(
+        _ keyPath: KeyPath<Arguments, Int?>
+    ) -> ArgumentComponent<Arguments> {
+        Argument(GraphQLPage.firstArgument, at: keyPath).defaultValue(ListPaging.defaultSize)
+            .description(ListPaging.firstText)
+    }
+
+    /// Gives the argument `after` of a field that gives a page.
+    ///
+    /// - Parameter keyPath: The key path of the cursor in the arguments.
+    /// - Returns: The argument.
+    static func afterArgument<Arguments: Decodable>(
+        _ keyPath: KeyPath<Arguments, String?>
+    ) -> ArgumentComponent<Arguments> {
+        Argument(GraphQLPage.afterArgument, at: keyPath).description(ListPaging.afterText)
+    }
+
+    /// Cuts one page from a list in the order that the engine gives it.
+    ///
+    /// The cursor names the id of the last item of the page before, thus the
+    /// list must give each item its own id.
+    ///
+    /// - Parameters:
+    ///   - items: The whole list, in the order of the engine.
+    ///   - id: Gives the id of an item.
+    ///   - first: The size of the page, or `nil` for the default size.
+    ///   - after: The cursor of the page before, or `nil` for the first page.
+    /// - Returns: The page.
+    /// - Throws: `PageError.pageSizeBelowOne` for a size below 1, and
+    ///   `PageError.invalidCursor` for a text that is not a cursor of the
+    ///   list.
+    static func page<Item: Sendable>(
+        of items: [Item], id: (Item) -> String, first: Int?, after: String?
+    ) throws(PageError) -> Page<Item> {
+        try ListPaging.page(of: items, id: id, order: nil, request: PageArguments(first: first, after: after).request())
+    }
+}

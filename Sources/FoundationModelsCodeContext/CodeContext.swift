@@ -711,6 +711,11 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         try await SymbolOps.listSymbols(store: store, file: file)
     }
 
+    /// See `Store.isIndexed(filePath:)`.
+    func isIndexed(file: String) async throws -> Bool {
+        try await store.isIndexed(filePath: file)
+    }
+
     /// See `CallGraphOps.callGraph(store:of:direction:maxDepth:)`.
     public func callGraph(
         of symbol: String,

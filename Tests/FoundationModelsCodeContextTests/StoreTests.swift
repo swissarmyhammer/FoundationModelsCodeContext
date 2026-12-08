@@ -94,6 +94,26 @@ struct StoreTests {
     }
 
     @Test
+    func aFileWithARowIsIndexed() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try await store.markDirty(filePath: "Sources/A.swift", contentHash: Data([1]), fileSize: 1)
+
+            #expect(try await store.isIndexed(filePath: "Sources/A.swift"))
+        }
+    }
+
+    @Test
+    func aFileWithNoRowIsNotIndexed() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+            try await store.markDirty(filePath: "Sources/A.swift", contentHash: Data([1]), fileSize: 1)
+
+            #expect(try await store.isIndexed(filePath: "Sources/B.swift") == false)
+        }
+    }
+
+    @Test
     func markDirtyResetsFlagsOnChangedFile() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)

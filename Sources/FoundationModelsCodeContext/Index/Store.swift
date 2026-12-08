@@ -418,6 +418,27 @@ public final class Store: Sendable {
         }
     }
 
+    /// Tells if the index has a row for a file.
+    ///
+    /// A file has a row from its first sight by the walker or the watcher,
+    /// before a layer indexes it, until it leaves the index.
+    ///
+    /// - Parameter filePath: The file's workspace-relative path.
+    /// - Returns: `true` when `indexed_files` has a row for `filePath`.
+    /// - Throws: `CodeContextError.storage` if the query fails.
+    func isIndexed(filePath: String) async throws -> Bool {
+        try await read { db in
+            try Bool.fetchOne(
+                db,
+                sql: """
+                    SELECT EXISTS (SELECT 1 FROM \(Schema.IndexedFiles.table) \
+                    WHERE \(Schema.IndexedFiles.filePath) = ?)
+                    """,
+                arguments: [filePath]
+            ) ?? false
+        }
+    }
+
     /// Runs the shared query behind `drainTsDirty()`, `drainLspDirty()`, and
     /// `drainEmbeddingDirty()`, which differ only in which dirty-flag
     /// `column` they check.

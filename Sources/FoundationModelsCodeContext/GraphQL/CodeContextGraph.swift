@@ -17,6 +17,15 @@ import Graphiti
 ///   each definition at a position.
 /// - `Query.symbols(path:)` gives the symbols of a file: the name, the kind,
 ///   and the first and the last line, in source order.
+/// - `Query.file(path:)` gives a `File` of the index: its path, its language
+///   and its outline, or `null` for a path that the index does not know.
+/// - `Query.symbol(name:first:after:)` gives a `SymbolPage` of the symbols of
+///   a name, the best match first.
+/// - The graph does not dead-end: a `Symbol` has its `file`, its stable `id`,
+///   its `qualifiedName` and its `source`, a `File` has its `symbols`, and a
+///   `Location` has its `file` and the `symbol` that holds its line.
+/// - Each list in pages has the one page shape of `CodeContextGraphPaging`:
+///   `{ items nextCursor }`, with `first` (the default is 10) and `after`.
 /// - `Query.cursor` and `Subscription.changes(after:)` give the changes of the
 ///   index (rule 9). Each id is the path of a file, relative to the folder.
 ///   An index pass or an LSP batch gives the files that it indexed in
@@ -25,8 +34,9 @@ import Graphiti
 ///
 /// Each line and each column starts at 1, as at the tool boundary (see
 /// ARCHITECTURE.md). A path is relative to the folder, or absolute in it. The
-/// errors are the codes of `CodeContextGraphError`: `INVALID_PATH` and
-/// `INVALID_POSITION`.
+/// errors are the codes of `CodeContextGraphError.codes`: `INVALID_PATH`,
+/// `INVALID_POSITION`, and the `INVALID_CURSOR` and `INVALID_PAGE_SIZE` of a
+/// page.
 public struct CodeContextGraph: GraphQLEndpoint {
     /// The name of the endpoint.
     public static let endpointName = "codeContext"
@@ -174,6 +184,9 @@ struct CodeContextGraphAPI: API {
                             "The path of the file, relative to the session folder, or absolute when the file is "
                                 + "not in the folder.")
                     Field("line", at: \.line).description("The line of the start of the definition. The first line is 1.")
+                    Field("file", at: CodeContextGraphLocation.file).description("The file of the location.")
+                    Field("symbol", at: CodeContextGraphLocation.symbol)
+                        .description("The narrowest symbol that holds the line, or null when no symbol holds it.")
                 }
                 .description("The file and the line of a definition.")
                 Type(CodeContextGraphSymbol.self, as: "Symbol") {
@@ -181,8 +194,29 @@ struct CodeContextGraphAPI: API {
                     Field("kind", at: \.kind).description("The kind of the symbol.")
                     Field("startLine", at: \.startLine).description("The first line of the symbol. The first line is 1.")
                     Field("endLine", at: \.endLine).description("The last line of the symbol. The first line is 1.")
+                    Field("id", at: \.id)
+                        .description("The stable id of the symbol: the path of its file, its qualified name and its first line.")
+                    Field("qualifiedName", at: \.qualifiedName)
+                        .description("The fully qualified name of the symbol, for example Greeter.greet.")
+                    Field("file", at: CodeContextGraphSymbol.file).description("The file of the symbol.")
+                    Field("source", at: CodeContextGraphSymbol.source)
+                        .description(
+                            "The source text of the symbol, empty when the index holds no text for it, as for a "
+                                + "symbol that only a language server gave.")
                 }
                 .description("One symbol of a file.")
+                Type(CodeContextGraphFile.self, as: "File") {
+                    Field("path", at: \.path)
+                        .description(
+                            "The path of the file, relative to the session folder, or absolute when the file is "
+                                + "not in the folder.")
+                    Field("language", at: \.language)
+                        .description("The language of the file, for example swift, or null for an extension that no language reads.")
+                    Field("symbols", at: CodeContextGraphFile.symbols)
+                        .description("The outline of the file: each symbol, in source order.")
+                }
+                .description("One file of the session folder.")
+                CodeContextGraphPaging.pageType(of: CodeContextGraphSymbol.self, named: "Symbol")
                 Type(IDChange.self, as: "CodeContextChange") {
                     Field("cursor", at: \.cursor).description("The cursor that resumes after this change.")
                     Field("at", at: \.at).description("The time of the change of the index.")
@@ -220,6 +254,17 @@ struct CodeContextGraphAPI: API {
                     Argument("path", at: \.path).description(Self.pathDescription)
                 }
                 .description("Each symbol of a file, in source order. Gives INVALID_PATH.")
+                Field("file", at: CodeContextGraphResolver.file) {
+                    Argument("path", at: \.path).description(Self.pathDescription)
+                }
+                .description("A file of the index, or null when the index does not know the path. Gives INVALID_PATH.")
+                Field("symbol", at: CodeContextGraphResolver.symbol) {
+                    Argument("name", at: \.name).description("The name or the qualified name of the symbol, for example Greeter.greet.")
+                    CodeContextGraphPaging.firstArgument(\CodeContextGraphSymbolArguments.first)
+                    CodeContextGraphPaging.afterArgument(\CodeContextGraphSymbolArguments.after)
+                }
+                .description(
+                    "The symbols of a name, the best match first. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.")
             }
             .addSubscription {
                 SubscriptionField(

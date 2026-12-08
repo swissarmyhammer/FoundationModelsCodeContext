@@ -16,7 +16,7 @@ struct CodeContextGraphTests {
     // MARK: - Constants
 
     /// The file of the fixture, relative to the workspace root.
-    private static let fixtureFile = "Greeter.swift"
+    static let fixtureFile = "Greeter.swift"
 
     /// The dimension of the fake embedding vectors.
     private static let embeddingDimension = 8
@@ -36,7 +36,7 @@ struct CodeContextGraphTests {
         """
 
     /// The line of the declaration of the free function `helper`.
-    private static let helperLine = 7
+    static let helperLine = 7
 
     /// The last line of the free function `helper`.
     private static let helperEndLine = 9
@@ -45,10 +45,10 @@ struct CodeContextGraphTests {
     private static let helperColumn = 6
 
     /// The line of the call `helper()` in `greet()`.
-    private static let callLine = 3
+    static let callLine = 3
 
     /// A column inside the name `helper` of the call on ``callLine``.
-    private static let callColumn = 20
+    static let callColumn = 20
 
     /// The name of the subscription of the changes.
     private static let changesField = "changes"
@@ -264,7 +264,7 @@ struct CodeContextGraphTests {
     ///
     /// - Parameter body: The test body.
     /// - Throws: The error of the setup or of `body`.
-    private static func withGraph(
+    static func withGraph(
         _ body: (CodeContextGraph, CodeContext<FakeLanguageServerConnection>) async throws -> Void
     ) async throws {
         try await ToolTest.withStartedContext(
@@ -308,7 +308,7 @@ struct CodeContextGraphTests {
     ///   - graph: The endpoint.
     /// - Returns: The JSON text of the response.
     /// - Throws: A fault of the endpoint.
-    private static func run(_ query: String, on graph: CodeContextGraph) async throws -> String {
+    static func run(_ query: String, on graph: CodeContextGraph) async throws -> String {
         try await graph.execute(query: query, variables: [:], operationName: nil, viewer: nil)
     }
 
@@ -320,7 +320,7 @@ struct CodeContextGraphTests {
     /// - Returns: The `data` object.
     /// - Throws: A fault of the endpoint, or a failure of `#require` when the
     ///   response has no `data` object.
-    private static func data(of query: String, on graph: CodeContextGraph) async throws -> [String: Any] {
+    static func data(of query: String, on graph: CodeContextGraph) async throws -> [String: Any] {
         try #require(try object(await run(query, on: graph))["data"] as? [String: Any])
     }
 
@@ -329,7 +329,7 @@ struct CodeContextGraphTests {
     /// - Parameter response: The JSON text.
     /// - Returns: The object.
     /// - Throws: A failure of `#require` when the text is not an object.
-    private static func object(_ response: String) throws -> [String: Any] {
+    static func object(_ response: String) throws -> [String: Any] {
         try #require(try JSONSerialization.jsonObject(with: Data(response.utf8)) as? [String: Any])
     }
 
@@ -338,7 +338,7 @@ struct CodeContextGraphTests {
     /// - Parameter response: The JSON text.
     /// - Returns: The codes, in order.
     /// - Throws: A failure of `#require` when the text is not an object.
-    private static func codes(of response: String) throws -> [String] {
+    static func codes(of response: String) throws -> [String] {
         let errors = try object(response)["errors"] as? [[String: Any]] ?? []
         return errors.compactMap { error in (error["extensions"] as? [String: Any])?["code"] as? String }
     }

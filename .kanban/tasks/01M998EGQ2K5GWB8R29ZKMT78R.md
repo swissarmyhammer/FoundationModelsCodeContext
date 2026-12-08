@@ -13,8 +13,24 @@ comments:
     - evidence: 4 files — Sources/FoundationModelsCodeContext/Index/Store.swift, Sources/FoundationModelsCodeContext/Index/Reconciler.swift, Tests/FoundationModelsCodeContextTests/IndexChangeLogTests.swift, ARCHITECTURE.md; `swift test` 1181 passed
     - next: /review
   timestamp: 2026-12-07T22:28:36.146907+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m99agdz7jwb100jc0skk39jt
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (40da010): 0 findings (7 validator passes attempted, 0 failed); 3 files reviewed; .kanban/ files and ARCHITECTURE.md not reviewed (ignore rule / no matching validator)
+    - next: none — task moved to done
+  timestamp: 2026-12-07T22:38:05.799801+00:00
+- actor: claude-code
+  id: 01m99agx6tc2djxqmrnavvvyrk
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — 4 files (Store.deleteFiles(filePaths:), Reconciler, IndexChangeLogTests, ARCHITECTURE.md)
+    - test: green — swift test 1181 passed; IntegrationTests 23 passed, 0 skipped; format lint clean
+    - commit: 40da010
+    - review: clean — 0 findings
+  timestamp: 2026-12-07T22:38:21.402777+00:00
+position_column: done
+position_ordinal: ff9580
 title: The reconcile deletes rows without a change in indexChanges
 ---
 Found while working ^2562b1z. `Reconciler.deleteRows(filePaths:store:)` deletes `indexed_files` rows with a raw `DELETE`, so the removed paths never reach `Store.indexChanges` (which `Store.deleteFile` and the new `Store.deleteFiles(atOrBelow:)` do record). Before ^2562b1z the reconcile ran only at `start()`. Now the watcher runs it while the context runs: on an `eventsLost` event (whole tree) and on each folder event (`Reconciler.reconcile(store:rootDirectory:folderPath:filter:)`). A subscriber of the `codeContext` GraphQL endpoint thus misses those removals.

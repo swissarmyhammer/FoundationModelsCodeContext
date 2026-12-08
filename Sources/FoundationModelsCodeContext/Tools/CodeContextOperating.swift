@@ -43,6 +43,9 @@ internal protocol CodeContextOperating: Sendable {
     /// See `CodeContext.listSymbols(file:)`.
     func listSymbols(file: String) async throws -> ListSymbolsResult
 
+    /// See `CodeContext.isIndexed(file:)`.
+    func isIndexed(file: String) async throws -> Bool
+
     /// See `CodeContext.callGraph(of:direction:maxDepth:)`.
     func callGraph(of symbol: String, direction: CallGraphDirection, maxDepth: Int) async throws -> CallGraph
 

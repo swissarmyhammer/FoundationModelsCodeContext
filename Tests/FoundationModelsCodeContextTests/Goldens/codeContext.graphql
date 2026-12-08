@@ -36,6 +36,14 @@ type Location {
 
   """The line of the start of the definition. The first line is 1."""
   line: Int!
+
+  """The file of the location."""
+  file: File!
+
+  """
+  The narrowest symbol that holds the line, or null when no symbol holds it.
+  """
+  symbol: Symbol
 }
 
 """One symbol of a file."""
@@ -51,6 +59,49 @@ type Symbol {
 
   """The last line of the symbol. The first line is 1."""
   endLine: Int!
+
+  """
+  The stable id of the symbol: the path of its file, its qualified name and its first line.
+  """
+  id: ID!
+
+  """The fully qualified name of the symbol, for example Greeter.greet."""
+  qualifiedName: String!
+
+  """The file of the symbol."""
+  file: File!
+
+  """
+  The source text of the symbol, empty when the index holds no text for it, as for a symbol that only a language server gave.
+  """
+  source: String!
+}
+
+"""One file of the session folder."""
+type File {
+  """
+  The path of the file, relative to the session folder, or absolute when the file is not in the folder.
+  """
+  path: String!
+
+  """
+  The language of the file, for example swift, or null for an extension that no language reads.
+  """
+  language: String
+
+  """The outline of the file: each symbol, in source order."""
+  symbols: [Symbol!]!
+}
+
+"""One page of a list of Symbol items."""
+type SymbolPage {
+  """The items of the page, in the order of the list."""
+  items: [Symbol!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
 }
 
 """One change of the index of the session folder."""
@@ -118,6 +169,32 @@ type Query {
     """
     path: String!
   ): [Symbol!]!
+
+  """
+  A file of the index, or null when the index does not know the path. Gives INVALID_PATH.
+  """
+  file(
+    """
+    The path of the file, relative to the session folder, or absolute in the session folder.
+    """
+    path: String!
+  ): File
+
+  """
+  The symbols of a name, the best match first. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  symbol(
+    """
+    The name or the qualified name of the symbol, for example Greeter.greet.
+    """
+    name: String!
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): SymbolPage!
 }
 
 type Subscription {

@@ -28,6 +28,8 @@ Rules:
 
 The `codeContext` GraphQL endpoint (`GraphQL/`) is a second boundary with the same rule: each line and each column of the endpoint starts at 1. It has no encoder, thus its resolver converts each value with `ToolCoordinates.zeroBased` and `ToolCoordinates.oneBased`. It refuses a line or a column less than 1 with `INVALID_POSITION`, and does not forgive it as a tool does.
 
+Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPaging.swift`: the `<Item>Page { items nextCursor }` type, `first` (the default is 10) and `after`, and the cursor and the errors (`INVALID_CURSOR`, `INVALID_PAGE_SIZE`) of `ListPaging` of FoundationModelsExtras. Do not write a page type or a cursor of your own.
+
 ## The change log of the index
 
 `Store.indexChanges` is a `ChangeLog` of FoundationModelsExtras. It is the feed of the `changes` subscription of the `codeContext` endpoint. Each id is the path of a file, relative to the workspace root.

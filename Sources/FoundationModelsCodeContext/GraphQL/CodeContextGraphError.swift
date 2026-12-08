@@ -15,11 +15,14 @@ public enum CodeContextGraphError: CodedError, Equatable {
     /// payloads are the line and the column that the call sent.
     case invalidPosition(line: Int, column: Int)
 
-    /// Each code that the endpoint gives of its own, in the order of the
-    /// cases. The endpoint gives no warning code. This is the one list of
-    /// the codes of the endpoint, for the code check of the conventions
-    /// (EXTRAS-9 rule 8).
-    public static let codes = [invalidPathCode, invalidPositionCode]
+    /// Each code that the endpoint gives: its own codes, in the order of the
+    /// cases, then the codes of a page (`PageError` of FoundationModelsExtras:
+    /// `INVALID_CURSOR` and `INVALID_PAGE_SIZE`). The endpoint gives no
+    /// warning code. This is the one list of the codes of the endpoint, for
+    /// the code check of the conventions (EXTRAS-9 rule 8).
+    public static let codes = [
+        invalidPathCode, invalidPositionCode, PageError.invalidCursor.code, PageError.pageSizeBelowOne.code,
+    ]
 
     /// The code of ``invalidPath(_:)``.
     private static let invalidPathCode = "INVALID_PATH"

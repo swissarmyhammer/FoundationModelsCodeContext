@@ -4,9 +4,9 @@ import GraphQL
 import Graphiti
 
 // The GraphQL schema of the `codeContext` endpoint: the `SymbolKind` enum,
-// the `Hover`, `Location`, `Symbol` and `CodeContextChange` object types, the
-// arguments, the resolver and the Graphiti API over one `CodeContext` and the
-// change log of its index.
+// the `Hover`, `Location`, `Symbol` and `File` object types, the arguments,
+// and the root resolver over one `CodeContext` and the change log of its
+// index.
 
 // MARK: - Enums
 
@@ -49,23 +49,56 @@ struct CodeContextGraphHover: Codable, Sendable {
     let text: String
 }
 
-/// The `Location` object: the file and the line of a definition.
-struct CodeContextGraphLocation: Codable, Sendable {
+/// The `Location` object: the file and the line of a definition, with the
+/// edges to the file and to the symbol that holds the line.
+struct CodeContextGraphLocation: Sendable {
     /// The path of the file, relative to the session folder, or absolute when
     /// the file is not in the folder.
     let path: String
 
     /// The 1-based line of the start of the definition.
     let line: Int
+
+    /// The resolver of the edges of the location.
+    let resolver: CodeContextGraphResolver
+
+    /// Resolves `Location.file`.
+    ///
+    /// - Returns: The file of the location.
+    func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
+        CodeContextGraphFile(path: path, resolver: resolver)
+    }
+
+    /// Resolves `Location.symbol`.
+    ///
+    /// - Returns: The narrowest symbol of the file that holds the line, or
+    ///   `nil` when no symbol of the index holds it.
+    /// - Throws: The error of the operation.
+    func symbol(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> CodeContextGraphSymbol? {
+        try await resolver.narrowestSymbol(inFile: path, holding: ToolCoordinates.zeroBased(line: line))
+    }
 }
 
-/// The `Symbol` object: one symbol of a file.
-struct CodeContextGraphSymbol: Codable, Sendable {
+/// The `Symbol` object: one symbol of a file, with the edges to its file and
+/// its source.
+struct CodeContextGraphSymbol: Sendable {
+    /// The stable id: the path, the qualified name and the 1-based first
+    /// line, as `<path>#<qualifiedName>@<startLine>`.
+    let id: ToolkitID
+
     /// The short name of the symbol.
     let name: String
 
+    /// The fully qualified name of the symbol, for example `Greeter.greet`.
+    let qualifiedName: String
+
     /// The kind of the symbol.
     let kind: CodeContextGraphSymbolKind
+
+    /// The path of the file of the symbol, relative to the session folder.
+    let path: String
 
     /// The 1-based first line of the symbol.
     let startLine: Int
@@ -73,14 +106,104 @@ struct CodeContextGraphSymbol: Codable, Sendable {
     /// The 1-based last line of the symbol.
     let endLine: Int
 
+    /// The resolver of the edges of the symbol.
+    let resolver: CodeContextGraphResolver
+
     /// Makes the object of one symbol of the index.
     ///
-    /// - Parameter symbol: The symbol, with 0-based lines.
-    init(_ symbol: SymbolLocation) {
-        name = symbol.name
-        kind = CodeContextGraphSymbolKind(symbol.kind)
-        startLine = ToolCoordinates.oneBased(line: symbol.startLine)
-        endLine = ToolCoordinates.oneBased(line: symbol.endLine)
+    /// - Parameters:
+    ///   - symbol: The symbol, with 0-based lines.
+    ///   - resolver: The resolver of the edges of the symbol.
+    init(_ symbol: SymbolLocation, resolver: CodeContextGraphResolver) {
+        self.init(
+            name: symbol.name, qualifiedName: symbol.qualifiedPath, kind: symbol.kind, path: symbol.filePath,
+            startLine: symbol.startLine, endLine: symbol.endLine,
+            resolver: resolver)
+    }
+
+    /// Makes the object of one symbol that a lookup by name matched.
+    ///
+    /// - Parameters:
+    ///   - match: The match, with 0-based lines.
+    ///   - resolver: The resolver of the edges of the symbol.
+    init(_ match: SymbolMatch, resolver: CodeContextGraphResolver) {
+        self.init(
+            name: match.name, qualifiedName: match.qualifiedPath, kind: match.kind, path: match.filePath,
+            startLine: match.startLine, endLine: match.endLine,
+            resolver: resolver)
+    }
+
+    /// Makes the object of one symbol.
+    ///
+    /// - Parameters:
+    ///   - name: The short name.
+    ///   - qualifiedName: The fully qualified name.
+    ///   - kind: The kind in the index.
+    ///   - path: The path of the file, relative to the session folder.
+    ///   - startLine: The 0-based first line.
+    ///   - endLine: The 0-based last line.
+    ///   - resolver: The resolver of the edges of the symbol.
+    private init(
+        name: String, qualifiedName: String, kind: SymbolMetaType, path: String, startLine: Int, endLine: Int,
+        resolver: CodeContextGraphResolver
+    ) {
+        self.name = name
+        self.qualifiedName = qualifiedName
+        self.kind = CodeContextGraphSymbolKind(kind)
+        self.path = path
+        self.startLine = ToolCoordinates.oneBased(line: startLine)
+        self.endLine = ToolCoordinates.oneBased(line: endLine)
+        id = ToolkitID("\(path)#\(qualifiedName)@\(self.startLine)")
+        self.resolver = resolver
+    }
+
+    /// Resolves `Symbol.file`.
+    ///
+    /// - Returns: The file of the symbol.
+    func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
+        CodeContextGraphFile(path: path, resolver: resolver)
+    }
+
+    /// Resolves `Symbol.source`.
+    ///
+    /// - Returns: The source text of the symbol, empty when the index holds
+    ///   no text for it.
+    /// - Throws: The error of the operation.
+    func source(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> String {
+        try await resolver.source(of: self)
+    }
+}
+
+/// The `File` object: one file of the session folder, with its outline.
+struct CodeContextGraphFile: Sendable {
+    /// The path of the file, relative to the session folder, or absolute when
+    /// the file is not in the folder.
+    let path: String
+
+    /// The name of the language of the file, for example `swift`, or `nil`
+    /// when no language module reads its extension.
+    let language: String?
+
+    /// The resolver of the outline of the file.
+    let resolver: CodeContextGraphResolver
+
+    /// Makes the object of one file.
+    ///
+    /// - Parameters:
+    ///   - path: The path of the file.
+    ///   - resolver: The resolver of the outline of the file.
+    init(path: String, resolver: CodeContextGraphResolver) {
+        self.path = path
+        language = Languages.module(forFileExtension: Languages.normalizedFileExtension(ofPath: path))?.name
+        self.resolver = resolver
+    }
+
+    /// Resolves `File.symbols`.
+    ///
+    /// - Returns: Each symbol of the file, in source order.
+    /// - Throws: The error of the operation.
+    func symbols(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> [CodeContextGraphSymbol] {
+        try await resolver.outline(of: path)
     }
 }
 
@@ -102,6 +225,18 @@ struct CodeContextGraphPositionArguments: Codable, Sendable {
 struct CodeContextGraphFileArguments: Codable, Sendable {
     /// The path of the file, relative to the session folder or absolute in it.
     let path: String
+}
+
+/// The arguments of `Query.symbol`.
+struct CodeContextGraphSymbolArguments: Codable, Sendable {
+    /// The name or the qualified name of the symbol.
+    let name: String
+
+    /// The most items of the page, or `nil` for the default size.
+    let first: Int?
+
+    /// The cursor of the page before, or `nil` for the first page.
+    let after: String?
 }
 
 /// The arguments of `Subscription.changes`.
@@ -191,7 +326,8 @@ struct CodeContextGraphResolver: Sendable {
             filePath: position.path, line: position.line, character: position.character, includeSource: false)
         return result.locations.map { location in
             CodeContextGraphLocation(
-                path: location.filePath, line: ToolCoordinates.oneBased(line: location.range.start.line))
+                path: location.filePath, line: ToolCoordinates.oneBased(line: location.range.start.line),
+                resolver: self)
         }
     }
 
@@ -204,8 +340,7 @@ struct CodeContextGraphResolver: Sendable {
     func symbols(
         context _: CodeContextGraphContext, arguments: CodeContextGraphFileArguments
     ) async throws -> [CodeContextGraphSymbol] {
-        let path = try relativePath(of: arguments.path)
-        return try await operating.listSymbols(file: path).symbols.map(CodeContextGraphSymbol.init)
+        try await outline(of: relativePath(of: arguments.path))
     }
 
     /// Converts the file and the 1-based position of a call to the
