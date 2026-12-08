@@ -300,7 +300,7 @@ extension CodeContextGraphResolver {
     ///   by its 0-based first line. A symbol that left the index between the
     ///   walk and this read is not in it.
     /// - Throws: The error of the operation.
-    private func outlineSymbols(
+    func outlineSymbols(
         ofFiles paths: Set<String>
     ) async throws -> [String: [Int: CodeContextGraphSymbol]] {
         var symbols: [String: [Int: CodeContextGraphSymbol]] = [:]

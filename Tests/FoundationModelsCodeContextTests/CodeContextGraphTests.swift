@@ -23,7 +23,7 @@ struct CodeContextGraphTests {
 
     /// A fixture with three symbols: `Greeter.greet()` calls the free
     /// function `helper()`.
-    private static let fixtureSource = """
+    static let fixtureSource = """
         struct Greeter {
             func greet() -> String {
                 return helper()

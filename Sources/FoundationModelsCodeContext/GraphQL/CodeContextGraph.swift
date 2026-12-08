@@ -33,8 +33,25 @@ import Graphiti
 ///   and shallowest hop, as a `CallEdge` with its `symbol`, `depth`,
 ///   `location` and `file`. The root `hover` and `definition` share the code
 ///   of these edges.
+/// - `Query.searchSymbols(query:filter:first:after:)` is the standard search
+///   of the `code` group: the hits of the one search of
+///   FoundationModelsMetadataRegistry (`searchPage`) over the symbols of the
+///   index, in its order, that pass the filter, in the one query syntax
+///   (`kind:function`), with `unknownKeys` and the count of the matches.
+/// - `Query.searchCode(query:)` gives the ranked chunks of a code search,
+///   with no score. `Query.workspaceSymbols(query:)` gives the symbols that
+///   the language servers find. `Query.grep(pattern:languages:glob:)` gives
+///   the line and the column of each regular expression match.
+///   `Query.duplicates(path:minSimilarity:)` gives each pair of near copies.
+///   `Query.queryAst(language:query:path:)` gives the matches of a
+///   tree-sitter query. `Query.blastRadius(paths:symbol:scope:maxHops:)`
+///   gives the files and the symbols that a change can affect.
+/// - A `CodeMatch`, a `GrepMatch`, an `AstMatch` and a `BlastRadiusFile` have
+///   their `file` and their `symbol`.
 /// - Each list in pages has the one page shape of `CodeContextGraphPaging`:
-///   `{ items nextCursor }`, with `first` (the default is 10) and `after`.
+///   `{ items nextCursor total }`, with `first` (the default is 10) and
+///   `after`. `total` is null for the ranked top-K lists of `searchCode` and
+///   `duplicates`. The page of `searchSymbols` also has `unknownKeys`.
 /// - `Query.cursor` and `Subscription.changes(after:)` give the changes of the
 ///   index (rule 9). Each id is the path of a file, relative to the folder.
 ///   An index pass or an LSP batch gives the files that it indexed in
@@ -44,8 +61,9 @@ import Graphiti
 /// Each line and each column starts at 1, as at the tool boundary (see
 /// ARCHITECTURE.md). A path is relative to the folder, or absolute in it. The
 /// errors are the codes of `CodeContextGraphError.codes`: `INVALID_PATH`,
-/// `INVALID_POSITION`, and the `INVALID_CURSOR` and `INVALID_PAGE_SIZE` of a
-/// page.
+/// `INVALID_POSITION`, `INVALID_PATTERN`, `INVALID_AST_QUERY`,
+/// `INVALID_TARGET`, the `INVALID_CURSOR` and `INVALID_PAGE_SIZE` of a page,
+/// and the `INVALID_QUERY` of a filter.
 public struct CodeContextGraph: GraphQLEndpoint {
     /// The name of the endpoint.
     public static let endpointName = "codeContext"
@@ -286,7 +304,7 @@ struct CodeContextGraphAPI: API {
                         .description("The outline of the file: each symbol, in source order.")
                 }
                 .description("One file of the session folder.")
-                CodeContextGraphPaging.pageType(of: CodeContextGraphSymbol.self, named: "Symbol")
+                CodeContextGraphPaging.filteredPageType(of: CodeContextGraphSymbol.self, named: "Symbol")
                 CodeContextGraphPaging.pageType(of: CodeContextGraphLocation.self, named: "Location")
                 Type(CodeContextGraphPositionNode.self, as: "Position") {
                     Field("path", at: \.path).description("The path of the file, relative to the session folder.")
@@ -387,6 +405,8 @@ struct CodeContextGraphAPI: API {
                     "A position of a file of the index, or null when the index does not know the path. "
                         + "Gives INVALID_PATH or INVALID_POSITION.")
             }
+            .add(CodeContextGraphSearchSchema.types)
+            .addQuery(CodeContextGraphSearchSchema.queryFields)
             .addSubscription {
                 SubscriptionField(
                     "changes",

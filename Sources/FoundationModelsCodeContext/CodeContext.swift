@@ -711,6 +711,11 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         try await SymbolOps.listSymbols(store: store, file: file)
     }
 
+    /// See `SymbolOps.allSymbols(store:)`.
+    func allSymbols() async throws -> [SymbolLocation] {
+        try await SymbolOps.allSymbols(store: store)
+    }
+
     /// See `Store.isIndexed(filePath:)`.
     func isIndexed(file: String) async throws -> Bool {
         try await store.isIndexed(filePath: file)
@@ -757,6 +762,30 @@ public actor CodeContext<Connection: LanguageServerConnection> {
             keepsOnlyDiagnosable: false
         )
         return try await BlastRadiusOps.blastRadius(store: store, files: files, maxHops: maxHops)
+    }
+
+    /// Finds the impact of the files of several paths, in one walk: the
+    /// `blastRadius(scope:maxHops:)` of the union of the files of each path.
+    ///
+    /// Each path is a file or a glob, as the scope `.file(_:)` reads it. A
+    /// file of two paths counts one time. The `codeContext` endpoint gives it
+    /// as `blastRadius(paths:)`.
+    ///
+    /// - Parameters:
+    ///   - paths: The files or the globs, relative to the workspace root.
+    ///   - maxHops: The maximum number of hops to follow, clamped to `1...10`.
+    /// - Returns: The roots of all the files, plus per-hop impact summaries and totals. When no file has an indexed
+    ///   symbol, the result is empty.
+    /// - Throws: The storage errors of the index.
+    func blastRadius(paths: [String], maxHops: Int) async throws -> BlastRadius {
+        var files: [String] = []
+        for path in paths {
+            files += try await DiagnosticsScopeResolver.resolvePaths(
+                scope: .file(path), rootDirectory: rootDirectory, keepsOnlyDiagnosable: false)
+        }
+        var seen: Set<String> = []
+        return try await BlastRadiusOps.blastRadius(
+            store: store, files: files.filter { file in seen.insert(file).inserted }, maxHops: maxHops)
     }
 
     /// See `GrepCode.run(store:pattern:languages:filePattern:maxResults:)`.

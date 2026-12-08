@@ -164,6 +164,16 @@ type SymbolPage {
   The cursor of the next page, for the argument after. Null on the last page.
   """
   nextCursor: String
+
+  """
+  The filter keys that no item of the list has, sorted. Empty unless a filtered first page is empty.
+  """
+  unknownKeys: [String!]!
+
+  """
+  The count of the items that match the request, when the list can count them with no extra read. Null when it cannot.
+  """
+  total: Int
 }
 
 """One page of a list of Location items."""
@@ -175,6 +185,11 @@ type LocationPage {
   The cursor of the next page, for the argument after. Null on the last page.
   """
   nextCursor: String
+
+  """
+  The count of the items of the whole list, when the list can count them with no extra read. Null when it cannot, as for a ranked top-K list.
+  """
+  total: Int
 }
 
 """One position of a file, with the navigation edges at it."""
@@ -278,6 +293,196 @@ type CodeContextChange {
   removed: [ID!]!
 }
 
+"""One chunk of code. It has no score: its place in the list is its rank."""
+type CodeMatch {
+  """The path of the file, relative to the session folder."""
+  path: String!
+
+  """The first line of the chunk. The first line is 1."""
+  startLine: Int!
+
+  """The last line of the chunk. The first line is 1."""
+  endLine: Int!
+
+  """The source text of the chunk."""
+  text: String!
+
+  """The file of the place."""
+  file: File!
+
+  """
+  The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
+  """
+  symbol: Symbol
+}
+
+"""One page of a list of CodeMatch items."""
+type CodeMatchPage {
+  """The items of the page, in the order of the list."""
+  items: [CodeMatch!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+
+  """
+  The count of the items of the whole list, when the list can count them with no extra read. Null when it cannot, as for a ranked top-K list.
+  """
+  total: Int
+}
+
+"""The start of one match of a regular expression."""
+type GrepMatch {
+  """The path of the file, relative to the session folder."""
+  path: String!
+
+  """The line of the start of the match. The first line is 1."""
+  line: Int!
+
+  """The UTF-16 column of the start of the match. The first column is 1."""
+  column: Int!
+
+  """The text of the line of the start of the match."""
+  text: String!
+
+  """The file of the place."""
+  file: File!
+
+  """
+  The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
+  """
+  symbol: Symbol
+}
+
+"""One page of a list of GrepMatch items."""
+type GrepMatchPage {
+  """The items of the page, in the order of the list."""
+  items: [GrepMatch!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+
+  """
+  The count of the items of the whole list, when the list can count them with no extra read. Null when it cannot, as for a ranked top-K list.
+  """
+  total: Int
+}
+
+"""Two chunks of code that are near copies."""
+type Duplicate {
+  """The cosine similarity of the two chunks, from 0 to 1."""
+  similarity: Float!
+
+  """The chunk that the search compared from."""
+  a: CodeMatch!
+
+  """The near copy of a."""
+  b: CodeMatch!
+}
+
+"""One page of a list of Duplicate items."""
+type DuplicatePage {
+  """The items of the page, in the order of the list."""
+  items: [Duplicate!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+
+  """
+  The count of the items of the whole list, when the list can count them with no extra read. Null when it cannot, as for a ranked top-K list.
+  """
+  total: Int
+}
+
+"""
+One match of a tree-sitter query, from the start of its first capture to the end of its last.
+"""
+type AstMatch {
+  """The path of the file, relative to the session folder."""
+  path: String!
+
+  """The line of the start of the match. The first line is 1."""
+  startLine: Int!
+
+  """The UTF-16 column of the start of the match. The first column is 1."""
+  startColumn: Int!
+
+  """The line of the end of the match. The first line is 1."""
+  endLine: Int!
+
+  """
+  The UTF-16 column after the last character of the match. The first column is 1.
+  """
+  endColumn: Int!
+
+  """
+  Each capture of the match, in the order of the query: an array of objects with name, kind, text, startLine, startColumn, endLine and endColumn. The first line and the first column are 1.
+  """
+  captures: JSON!
+
+  """The source text of the match."""
+  text: String!
+
+  """The file of the place."""
+  file: File!
+
+  """
+  The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
+  """
+  symbol: Symbol
+}
+
+"""One page of a list of AstMatch items."""
+type AstMatchPage {
+  """The items of the page, in the order of the list."""
+  items: [AstMatch!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+
+  """
+  The count of the items of the whole list, when the list can count them with no extra read. Null when it cannot, as for a ranked top-K list.
+  """
+  total: Int
+}
+
+"""One file that a change can affect."""
+type BlastRadiusFile {
+  """The path of the file, relative to the session folder."""
+  path: String!
+
+  """
+  The first hop of a call edge at which the walk reached the file. The first hop is 1.
+  """
+  hops: Int!
+
+  """The file."""
+  file: File!
+
+  """
+  The first symbol of the file that the walk reached, or null when the outline of the file does not hold it.
+  """
+  symbol: Symbol
+}
+
+"""
+The files and the symbols that a change can affect, through the callers of the changed symbols.
+"""
+type BlastRadius {
+  """Each file that the walk reached, at its first hop."""
+  files: [BlastRadiusFile!]!
+
+  """Each symbol that the walk reached, one time."""
+  symbols: [Symbol!]!
+}
+
 type Query {
   """The cursor of the newest change of the index, for changes(after:)."""
   cursor: String!
@@ -365,6 +570,143 @@ type Query {
     """
     column: Int
   ): Position
+
+  """
+  The symbols that the one search finds for the query, in its order, with no score, that pass the filter. A word of the query finds a name that is the word, contains it, or is one edit from it. A query with no plain word gives each symbol that passes. total counts the matches. Gives INVALID_QUERY, INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  searchSymbols(
+    """
+    The query. Terms: `word`, `"two words"`, `#<tag>`, `^<id>`, `@<moniker or id>`, `<key>:<value>`, `after:<date>`, `before:<date>`, `created:<date>`, `updated:<date>`, `is:<key>`, `not:<key>`. Operators: `a b`, `a && b`, `a || b`, `!a`, `-a`, `( a b )`. A space is "and". A date is YYYY-MM-DD. In a tag, letter case does not count, and a space, - and _ are the same.
+    """
+    query: String!
+
+    """
+    A filter in the one filter syntax, for example kind:function. The keys are name, qualifiedName, kind (function, method, type or other) and path.
+    """
+    filter: String
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): SymbolPage!
+
+  """
+  The chunks of code that are near the query, the best match first: the top 20 of one search, so total is null. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  searchCode(
+    """The text to search for: words or a free-text description."""
+    query: String!
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): CodeMatchPage!
+
+  """
+  The symbols that the language servers find for the query, empty when no server runs. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  workspaceSymbols(
+    """The text that the name of a symbol matches."""
+    query: String!
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): SymbolPage!
+
+  """
+  The start of each match of a regular expression in the indexed code, by file. Gives INVALID_PATTERN, INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  grep(
+    """The regular expression, in ICU syntax."""
+    pattern: String!
+
+    """
+    The file extensions of the languages to search, with no dot, for example swift.
+    """
+    languages: [String!]
+
+    """A glob that the path of a file must match, for example *.swift."""
+    glob: String
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): GrepMatchPage!
+
+  """
+  Each pair of chunks of code that are near copies, one time. The search keeps the best copies of each chunk, so total is null. Gives INVALID_PATH, INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  duplicates(
+    """
+    The path of a file, relative to the session folder, or absolute in the session folder. Only the chunks of this file are compared from.
+    """
+    path: String
+
+    """The lowest cosine similarity of a pair, from 0 to 1."""
+    minSimilarity: Float = 0.85
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): DuplicatePage!
+
+  """
+  Each match of a tree-sitter query in the files of a language, with its captures. Gives INVALID_AST_QUERY, INVALID_PATH, INVALID_PAGE_SIZE or INVALID_CURSOR.
+  """
+  queryAst(
+    """The name of the language, for example swift."""
+    language: String!
+
+    """
+    A tree-sitter S-expression query, for example (function_declaration) @function.
+    """
+    query: String!
+
+    """
+    The path of a file, relative to the session folder, or absolute in the session folder. Only this file is queried.
+    """
+    path: String
+
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): AstMatchPage!
+
+  """
+  The files and the symbols that a change can affect: the callers of the changed symbols, hop by hop. Gives INVALID_TARGET or INVALID_PATH.
+  """
+  blastRadius(
+    """
+    The files that change: paths relative to the session folder, or globs. Give paths or scope.
+    """
+    paths: [String!]
+
+    """
+    The name of the symbol that changes, in the one path that is not a glob.
+    """
+    symbol: String
+
+    """
+    The changes of the working tree (working), or of a commit or a <from>..<to> range. Give paths or scope.
+    """
+    scope: String
+
+    """The most hops of call edges from the changed symbols."""
+    maxHops: Int = 3
+  ): BlastRadius!
 }
 
 type Subscription {

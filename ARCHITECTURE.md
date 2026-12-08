@@ -28,7 +28,12 @@ Rules:
 
 The `codeContext` GraphQL endpoint (`GraphQL/`) is a second boundary with the same rule: each line and each column of the endpoint starts at 1. It has no encoder, thus its resolver converts each value with `ToolCoordinates.zeroBased` and `ToolCoordinates.oneBased`. It refuses a line or a column less than 1 with `INVALID_POSITION`, and does not forgive it as a tool does.
 
-Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPaging.swift`: the `<Item>Page { items nextCursor }` type, `first` (the default is 10) and `after`, and the cursor and the errors (`INVALID_CURSOR`, `INVALID_PAGE_SIZE`) of `ListPaging` of FoundationModelsExtras. Do not write a page type or a cursor of your own.
+Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPaging.swift`: the `<Item>Page { items nextCursor total }` type, `first` (the default is 10) and `after`, and the cursor and the errors (`INVALID_CURSOR`, `INVALID_PAGE_SIZE`) of `ListPaging` of FoundationModelsExtras. Do not write a page type or a cursor of your own.
+
+- `total` is the count of the whole list when the count is free. A ranked top-K list (`searchCode`, `duplicates`) gives null, through `uncountedPage`.
+- Each paged field gives its own `PageList`, named for the field and holding each argument that changes the set or the order of its items.
+- A field that takes `filter` gives the page of `filteredPageType`, which also has `unknownKeys`. The query and the filter use the one query syntax of FoundationModelsMetadataRegistry. Do not write a filter parser. This is why the package depends on FoundationModelsMetadataRegistry.
+- The standard search `searchSymbols` is the one search of the registry: `MetadataSearcher.searchPage`, with the retrieval tier only, over the catalog of each symbol of the index (`GraphQL/CodeContextGraphSymbolCatalog.swift`). The endpoint keeps one searcher for its life, and gives it the symbols again (`update(items:)`) at the first search after a newer change of the change log of the index. The page, its cursors, `unknownKeys` and `total` come from `searchPage`; the fuzzy match of a name stays in `symbol(name:)` and the tool operation `search symbol`.
 
 ## The change log of the index
 

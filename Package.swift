@@ -62,6 +62,9 @@ let graphQLSwiftOrg = "https://github.com/GraphQLSwift/"
 // The package of the shared FSEvents watcher, and its product with the fakes of the FSEvents
 // service and of the clock.
 let folderWatchPackage = "FolderWatch"
+
+// The package of the shared metadata search: the parser of the filter syntax of each noun.
+let metadataRegistryPackage = "FoundationModelsMetadataRegistry"
 let folderWatchTestSupportName = "FolderWatchTestSupport"
 
 // The GraphQL engine: the parser, the validator and the executor. The `codeContext` endpoint runs on
@@ -212,6 +215,12 @@ let package = Package(
         // 6.2 too. For local co-development of the sibling checkout, use
         // `swift package edit foundationmodelsextras --path ../FoundationModelsExtras`.
         .package(url: "git@github.com:swissarmyhammer/FoundationModelsExtras.git", branch: "main"),
+        // The one parser of the filter syntax of each noun (`SearchQuery`, see its `QUERY.md`), and the
+        // list helper that tests a filter, pages the list and gives its `unknownKeys`
+        // (`SearchQuery.listPage`). The `filter` of `searchSymbols` of the `codeContext` endpoint
+        // uses them, so no package writes a parser of its own. Referenced by URL for the same CI
+        // reason as the Ranker entry above.
+        .package(url: "git@github.com:swissarmyhammer/\(metadataRegistryPackage).git", branch: "main"),
         // The one FSEvents watcher of the package family. `FSEventsFileEventSource` watches the
         // workspace root through a `FolderWatcher`, which gives the folder paths and the compare
         // reasons (lost events, a stream not yet proven). Referenced by URL for the same CI
@@ -293,6 +302,8 @@ let package = Package(
                 .product(name: graphitiPackage, package: graphitiPackage),
                 // `FSEventsFileEventSource` watches the workspace root through a `FolderWatcher`.
                 .product(name: folderWatchPackage, package: folderWatchPackage),
+                // The filter of `searchSymbols` of the `codeContext` endpoint.
+                .product(name: metadataRegistryPackage, package: metadataRegistryPackage),
             ] + grammarProducts,
             path: "Sources/\(packageName)"
         ),

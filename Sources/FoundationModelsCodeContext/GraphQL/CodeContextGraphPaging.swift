@@ -4,8 +4,12 @@ import Graphiti
 /// The one page shape of the code graph of the `codeContext` endpoint.
 ///
 /// Each field of the graph that gives a list in pages gives a
-/// `<Item>Page { items nextCursor }` and takes `first` (the default is
-/// `ListPaging.defaultSize`, 10) and `after`. The page, the cursor and the
+/// `<Item>Page { items nextCursor total }` and takes `first` (the default is
+/// `ListPaging.defaultSize`, 10) and `after`. `total` is the count of the
+/// whole list when the count is free, and null for a ranked top-K list (see
+/// ``uncountedPage(of:id:first:after:list:)``). The page of an item type that
+/// a field with a `filter` gives also has `unknownKeys`
+/// (``filteredPageType(of:named:)``). The page, the cursor and the
 /// errors are the ones of `ListPaging` of FoundationModelsExtras: a size below
 /// 1 gives `INVALID_PAGE_SIZE`, and a text that is not a cursor of the list
 /// gives `INVALID_CURSOR`. Each cursor belongs to its list: each paged field
@@ -24,6 +28,11 @@ enum CodeContextGraphPaging {
     private static let nextCursorDescription =
         "The cursor of the next page, for the argument after. Null on the last page."
 
+    /// The description of the `total` field of each page type.
+    private static let totalDescription =
+        "The count of the items of the whole list, when the list can count them with no extra read. Null when it "
+        + "cannot, as for a ranked top-K list."
+
     /// Gives the `<Item>Page` type of an item type.
     ///
     /// - Parameters:
@@ -35,8 +44,22 @@ enum CodeContextGraphPaging {
         Type(Page<Item>.self, as: GraphQLPage.typeName(itemType: itemTypeName)) {
             Field(GraphQLPage.itemsField, at: \.items).description(itemsDescription)
             Field(GraphQLPage.nextCursorField, at: \.nextCursor).description(nextCursorDescription)
+            Field(GraphQLPage.totalField, at: \.total).description(totalDescription)
         }
         .description("One page of a list of \(itemTypeName) items.")
+    }
+
+    /// Gives the `<Item>Page` type of an item type that a field with a
+    /// `filter` gives: the page of ``pageType(of:named:)`` with
+    /// `unknownKeys`, the shared page of FoundationModelsExtras.
+    ///
+    /// - Parameters:
+    ///   - itemType: The Swift type of an item.
+    ///   - itemTypeName: The GraphQL name of the item type, for example
+    ///     `Symbol`.
+    /// - Returns: The page type, for example `SymbolPage`.
+    static func filteredPageType<Item: Sendable>(of itemType: Item.Type, named itemTypeName: String) -> SchemaType {
+        GraphQLPage.objectType(of: itemType, itemType: itemTypeName)
     }
 
     /// Gives the argument `first` of a field that gives a page, with the
@@ -82,5 +105,27 @@ enum CodeContextGraphPaging {
     ) throws(PageError) -> Page<Item> {
         try ListPaging.page(
             of: items, id: id, order: nil, request: PageArguments(first: first, after: after).request(), list: list)
+    }
+
+    /// Cuts one page from a ranked top-K list, whose count is not the count
+    /// of each match: the page of ``page(of:id:first:after:list:)`` with a
+    /// null `total`.
+    ///
+    /// - Parameters:
+    ///   - items: The top-K list, the best item first.
+    ///   - id: Gives the id of an item.
+    ///   - first: The size of the page, or `nil` for the default size.
+    ///   - after: The cursor of the page before, or `nil` for the first page.
+    ///   - list: The identity of the list.
+    /// - Returns: The page, with no `total`.
+    /// - Throws: `PageError.pageSizeBelowOne` for a size below 1, and
+    ///   `PageError.invalidCursor` for a text that is not a cursor of the
+    ///   list.
+    static func uncountedPage<Item: Sendable>(
+        of items: [Item], id: (Item) -> String, first: Int?, after: String?, list: PageList
+    ) throws(PageError) -> Page<Item> {
+        let counted = try page(of: items, id: id, first: first, after: after, list: list)
+        let cursors = counted.items.map { item in PageCursor(id: id(item), orderValue: nil, list: list.key).text }
+        return Page(items: counted.items, nextCursor: counted.nextCursor, cursors: cursors)
     }
 }

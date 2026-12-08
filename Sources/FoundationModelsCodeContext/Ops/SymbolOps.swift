@@ -893,24 +893,43 @@ public enum SymbolOps {
     /// - Throws: Rethrows `Store`'s storage errors.
     public static func listSymbols(store: Store, file: String) async throws -> ListSymbolsResult {
         let candidates = try await loadCandidateRows(store: store, filePath: file)
-        let symbols =
-            candidates
-            .sorted { $0.startLine < $1.startLine }
-            .map { candidate in
-                SymbolLocation(
-                    name: candidate.name,
-                    qualifiedPath: candidate.qualifiedPath,
-                    kind: candidate.kind,
-                    filePath: candidate.filePath,
-                    startLine: candidate.startLine,
-                    startColumn: candidate.startColumn,
-                    endLine: candidate.endLine,
-                    endColumn: candidate.endColumn,
-                    detail: candidate.detail,
-                    source: candidate.source
-                )
-            }
+        let symbols = candidates.sorted { $0.startLine < $1.startLine }.map(location(of:))
         return ListSymbolsResult(file: file, symbols: symbols)
+    }
+
+    /// Lists every symbol of the index, sorted by file path, then by start
+    /// line: the catalog of the standard search of the symbols of the
+    /// `codeContext` endpoint.
+    ///
+    /// - Parameter store: The workspace's index store to read.
+    /// - Returns: Each symbol of each indexed file, with the layers merged
+    ///   as in `listSymbols(store:file:)`.
+    /// - Throws: Rethrows `Store`'s storage errors.
+    static func allSymbols(store: Store) async throws -> [SymbolLocation] {
+        try await loadCandidateRows(store: store, filePath: nil)
+            .sorted { lhs, rhs in
+                (lhs.filePath, lhs.startLine) < (rhs.filePath, rhs.startLine)
+            }
+            .map(location(of:))
+    }
+
+    /// Makes the location of one merged candidate row.
+    ///
+    /// - Parameter candidate: The row.
+    /// - Returns: The location, with the fields of the row.
+    private static func location(of candidate: SymbolCandidateRow) -> SymbolLocation {
+        SymbolLocation(
+            name: candidate.name,
+            qualifiedPath: candidate.qualifiedPath,
+            kind: candidate.kind,
+            filePath: candidate.filePath,
+            startLine: candidate.startLine,
+            startColumn: candidate.startColumn,
+            endLine: candidate.endLine,
+            endColumn: candidate.endColumn,
+            detail: candidate.detail,
+            source: candidate.source
+        )
     }
 
     // MARK: - Fuzzy subsequence scoring

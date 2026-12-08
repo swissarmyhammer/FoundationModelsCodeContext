@@ -52,7 +52,7 @@ struct CodeContextGraphHover: Codable, Sendable {
 /// The `Location` object: the file and the line of a place in the code (a
 /// definition, a reference, an implementation or a call), with the edges to
 /// the file and to the symbol that holds the line.
-struct CodeContextGraphLocation: Sendable {
+struct CodeContextGraphLocation: CodeContextGraphPlace {
     /// The path of the file, relative to the session folder, or absolute when
     /// the file is not in the folder.
     let path: String
@@ -70,6 +70,11 @@ struct CodeContextGraphLocation: Sendable {
     /// The id of the location in a page: its path, its line and its column.
     var pageID: String {
         "\(path):\(line):\(column)"
+    }
+
+    /// The 1-based line that the `symbol` edge looks up.
+    var anchorLine: Int {
+        line
     }
 
     /// Makes the object of one place in the code.
@@ -96,23 +101,6 @@ struct CodeContextGraphLocation: Sendable {
         self.init(path: path, line: range.start.line, column: range.start.character, resolver: resolver)
     }
 
-    /// Resolves `Location.file`.
-    ///
-    /// - Returns: The file of the location.
-    func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
-        CodeContextGraphFile(path: path, resolver: resolver)
-    }
-
-    /// Resolves `Location.symbol`.
-    ///
-    /// - Returns: The narrowest symbol of the file that holds the line, or
-    ///   `nil` when no symbol of the index holds it.
-    /// - Throws: The error of the operation.
-    func symbol(
-        context _: CodeContextGraphContext, arguments _: NoArguments
-    ) async throws -> CodeContextGraphSymbol? {
-        try await resolver.narrowestSymbol(inFile: path, holding: ToolCoordinates.zeroBased(line: line))
-    }
 }
 
 /// A symbol of the index that a `Symbol` object is made from: the fields that
@@ -190,8 +178,17 @@ struct CodeContextGraphSymbol: Sendable {
         startLine = ToolCoordinates.oneBased(line: symbol.startLine)
         endLine = ToolCoordinates.oneBased(line: symbol.endLine)
         startColumn = symbol.startColumn
-        id = ToolkitID("\(path)#\(qualifiedName)@\(startLine)")
+        id = Self.stableID(of: symbol)
         self.resolver = resolver
+    }
+
+    /// Makes the stable id of a symbol of the index, as ``id`` has it.
+    ///
+    /// - Parameter symbol: The symbol, with 0-based lines.
+    /// - Returns: `<path>#<qualifiedName>@<startLine>`, with the 1-based
+    ///   first line.
+    static func stableID(of symbol: some CodeContextGraphIndexedSymbol) -> ToolkitID {
+        ToolkitID("\(symbol.filePath)#\(symbol.qualifiedPath)@\(ToolCoordinates.oneBased(line: symbol.startLine))")
     }
 
     /// Resolves `Symbol.file`.
@@ -623,6 +620,10 @@ struct CodeContextGraphResolver: Sendable {
 
     /// The change log of the index of ``operating``.
     let changeLog: ChangeLog<ChangedIDs>
+
+    /// The one catalog of the symbols of the index, for the standard search
+    /// `searchSymbols`. Each copy of the resolver shares it.
+    let symbolCatalog = CodeContextGraphSymbolCatalog()
 
     /// Resolves `Query.cursor`.
     ///

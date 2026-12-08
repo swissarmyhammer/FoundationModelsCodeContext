@@ -116,11 +116,34 @@ comments:
     - Files: Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphResolver+Navigation.swift
     - next: /review
   timestamp: 2026-12-08T18:47:47.194346+00:00
+- actor: claude-code
+  id: 01m9bg89q283kv7kvmn36hct41
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (c7039d2) — 0 findings (findings 0, confirmed 0, refuted 0; 7 attempted, 0 failed). 1 file reviewed, 4 `.kanban/` files excluded by .reviewignore. All 7 prior Review Findings items checked.
+    - note: engine reported tool rule `code-hygiene/dead-code-swift` unavailable (its fixture self-test failed: "no index store under .build" on dead-code-swift.fail.swift.tmpl); prompt rule `dead-code` ran in its place. The repo's index store exists at `.build/index-build/arm64-apple-macosx/debug/index/store`.
+    - next: task moved to done.
+  timestamp: 2026-12-08T18:56:59.618926+00:00
+- actor: claude-code
+  id: 01m9bg8n2dz4e1fbwpecssq8rh
+  text: |-
+    ### finish iteration 3 — clean
+    - implement: changed — 1 file (outlineSymbols built from outline(of:))
+    - test: green — remote swift test 1237 passed; remote IntegrationTests 23 passed, 0 skipped; lint clean; only the allowed warning
+    - commit: c7039d2 (local build --build-tests before review, exit 0)
+    - review: clean — 0 findings. Note: `code-hygiene/dead-code-swift` was not available (its own probe said "no index store under .build"), so the engine used the AI-only `dead-code` rule instead; reported to the coordinator.
+  timestamp: 2026-12-08T18:57:11.245183+00:00
+- actor: claude-code
+  id: 01m9bgczctcc3rbr6f1393cyyt
+  text: |-
+    ### Hand-run periphery (coordinator rule while `dead-code-swift` is unavailable), on main c7039d2
+    `periphery scan --skip-build --index-store-path .build/index-build/arm64-apple-macosx/debug/index/store --retain-public --retain-objc-accessible --retain-codable-properties --report-exclude 'Tests/**'` reported 10 results. NONE is in `GraphQL/` or `Ops/CallGraph.swift`, so this card left no dead code behind. All 10 are older code: LSPIndexWorker.swift:736, LspSupervisor.swift:53, :692, GrepCode.swift:424, SymbolOps.swift:1063, :1064, SearchCorpus.swift:267, :268, Complexity.swift:100, :103. The store is sourcekit-lsp's `index-build`; the plain `swift build` writes no index store here.
+  timestamp: 2026-12-08T18:59:32.890395+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
-position_column: doing
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ff9880
 title: 'Code graph: navigation edges on Symbol and Position (definition, typeDefinition, references, implementations, callers, callees, hover)'
 ---
 Part of ^qyba2gf. Build after the File and Symbol nodes task (see depends_on) and the SDL design ^v652405. Additive to the `codeContext` endpoint.

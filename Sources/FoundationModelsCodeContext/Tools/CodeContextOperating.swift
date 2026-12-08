@@ -43,6 +43,9 @@ internal protocol CodeContextOperating: Sendable {
     /// See `CodeContext.listSymbols(file:)`.
     func listSymbols(file: String) async throws -> ListSymbolsResult
 
+    /// See `CodeContext.allSymbols()`.
+    func allSymbols() async throws -> [SymbolLocation]
+
     /// See `CodeContext.isIndexed(file:)`.
     func isIndexed(file: String) async throws -> Bool
 
@@ -54,6 +57,9 @@ internal protocol CodeContextOperating: Sendable {
 
     /// See `CodeContext.blastRadius(scope:maxHops:)`.
     func blastRadius(scope: DiagnosticsScope, maxHops: Int) async throws -> BlastRadius
+
+    /// See `CodeContext.blastRadius(paths:maxHops:)`.
+    func blastRadius(paths: [String], maxHops: Int) async throws -> BlastRadius
 
     /// See `CodeContext.grepCode(pattern:languages:filePattern:maxResults:)`.
     func grepCode(pattern: String, languages: [String], filePattern: String?, maxResults: Int) async throws -> GrepCodeResult
