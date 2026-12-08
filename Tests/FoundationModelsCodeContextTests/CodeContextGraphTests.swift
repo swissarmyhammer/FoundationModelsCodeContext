@@ -267,8 +267,25 @@ struct CodeContextGraphTests {
     static func withGraph(
         _ body: (CodeContextGraph, CodeContext<FakeLanguageServerConnection>) async throws -> Void
     ) async throws {
+        try await withGraph(source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension, body)
+    }
+
+    /// Indexes a fixture, makes the endpoint over the started context, and
+    /// gives both to `body`.
+    ///
+    /// - Parameters:
+    ///   - source: The source text of the fixture.
+    ///   - file: The path of the fixture file, relative to the session
+    ///     folder.
+    ///   - embeddingDimension: The dimension of the fake embedder.
+    ///   - body: The test body.
+    /// - Throws: The error of the setup or of `body`.
+    static func withGraph(
+        source: String, file: String, embeddingDimension: Int,
+        _ body: (CodeContextGraph, CodeContext<FakeLanguageServerConnection>) async throws -> Void
+    ) async throws {
         try await ToolTest.withStartedContext(
-            source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension
+            source: source, file: file, embeddingDimension: embeddingDimension
         ) { context in
             try await body(try CodeContextGraph(context: context), context)
         }

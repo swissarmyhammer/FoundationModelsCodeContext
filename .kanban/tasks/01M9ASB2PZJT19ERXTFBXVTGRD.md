@@ -53,6 +53,42 @@ comments:
     - Files: GraphQL/CodeContextGraph.swift, CodeContextGraphError.swift, CodeContextGraphResolver+Nodes.swift, CodeContextGraphSchema.swift, CodeContextGraphResolver+Navigation.swift (new), Ops/CallGraph.swift, Ops/LayeredContext.swift, Tools/ToolCoordinates.swift, Tests/CodeContextGraphNavigationTests.swift (new), Goldens/codeContext.graphql.
     - next: /review
   timestamp: 2026-12-08T17:42:17.164546+00:00
+- actor: claude-code
+  id: 01m9bdp2yp7ysebchrc8e7wjk1
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (b7db9de), 6 findings — CodeContextGraphResolver+Navigation.swift:57, CodeContextGraphResolver+Navigation.swift:60, CodeContextGraphSchema.swift:170, CodeContextGraphSchema.swift:535, CallGraph.swift:300, CodeContextGraphNavigationTests.swift:422
+    - next: implement the 6 unchecked items in `## Review Findings (2026-12-08 12:03)`; task stays in review
+  timestamp: 2026-12-08T18:12:05.718156+00:00
+- actor: claude-code
+  id: 01m9bdphr6zs9twtg5dj8dqgxd
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 10 files (position, Position/Symbol edges, callers/callees depth+nested, LocationPage list identity; resumed after the ListPaging break fix 15bc3bd)
+    - test: green — remote swift test 1237 passed; remote IntegrationTests 23 passed, 0 skipped; format lint clean after reformatting CodeContextGraph.swift
+    - commit: b7db9de
+    - review: findings — GraphQL/CodeContextGraphResolver+Navigation.swift:57, :60; GraphQL/CodeContextGraphSchema.swift:170, :535; Ops/CallGraph.swift:300; CodeContextGraphNavigationTests.swift:422
+  timestamp: 2026-12-08T18:12:20.870608+00:00
+- actor: claude-code
+  id: 01m9bdwrnab3rahv8e5vhax141
+  text: |-
+    ### Findings pass (implement) — approach
+    - Navigation.swift :57/:60: the `CodeContextGraphSymbolKey` struct is removed; `outlineSymbols(ofFiles:)` now gives `[path: [startLine: Symbol]]`, so no stored property is left that only synthesized Hashable reads. (The dead-code-swift rule would accept `// periphery:ignore` for a Hashable key, but the card asks for removal, and the nested dictionary needs no key type.)
+    - Schema.swift :170: an internal protocol `CodeContextGraphIndexedSymbol` (name, qualifiedPath, kind, filePath, startLine, endLine, startColumn) that `SymbolLocation` and `SymbolMatch` conform to in the GraphQL file; one `init(_: some CodeContextGraphIndexedSymbol, resolver:)` replaces the two inits and the private memberwise init.
+    - Schema.swift :535: `CodeContextGraphPosition.pageList(field:parts:)` builds the identity of every list that hangs on a position; `listPart` is gone. Both `list(at:)` call it.
+    - CallGraph.swift :300: `nodeColumns` + `nodeProjection(of:)` + `nodeColumnName(_:of:)` + `makeNode(from:of:)`. Both `findNode` SQLs and the caller/callee join of `fetchCallEdges` (the same projection, aliased) use them; the hand-written `caller_id`… reads are gone.
+    - Tests :422: `CodeContextGraphTests.withGraph(source:file:embeddingDimension:_:)` is the one setup; the old `withGraph(_:)` and the navigation file's `withGraph` delegate to it.
+  timestamp: 2026-12-08T18:15:44.554852+00:00
+- actor: claude-code
+  id: 01m9becqtj2gvdc5k9mxn3rcvq
+  text: |-
+    ### implement — changed
+    - All 6 findings of `## Review Findings (2026-12-08 12:03)` fixed and checked (approach in the comment above). The golden `codeContext.graphql` is unchanged (not in the diff), and no model-tool operation was added.
+    - evidence: `swift format lint -s -r Sources Tests` exit 0. `/tmp/sah-build-remote swift test` exit 0, "Test run with 1237 tests in 105 suites passed", and the only warning is the allowed mlx-swift_Cmlx missing creator. `/tmp/sah-build-remote swift test --package-path IntegrationTests` exit 0, "23 tests in 16 suites passed".
+    - Discovery: that integration build also printed 117 `-Wc++17-extensions` warnings from mlx-swift's `mlx-generated/metal/*.h` while it compiled the Cmlx `.metal` shaders (a full Cmlx build on the remote). No project file produced them, and this change touches no dependency. CLAUDE.md allows only the missing-creator warning, so /test may call this red. A new task tracks it.
+    - Files: GraphQL/CodeContextGraphResolver+Navigation.swift, GraphQL/CodeContextGraphSchema.swift, Ops/CallGraph.swift, Tests/CodeContextGraphNavigationTests.swift, Tests/CodeContextGraphTests.swift.
+    - next: /test, then /review
+  timestamp: 2026-12-08T18:24:27.986890+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -67,3 +103,20 @@ Part of ^qyba2gf. Build after the File and Symbol nodes task (see depends_on) an
 - [x] The same edges on `Symbol`: `hover`, `definition`, `typeDefinition`, `references`, `implementations`, and `callers(depth:)`, `callees(depth:)` from `callGraph` → `[CallEdge { symbol depth location }]`.
 - [x] Today's root `hover` and `definition` stay and share the code of the new fields.
 - [x] Tests through the endpoint; update the schema golden (additive only). #tools
+
+## Review Findings (2026-12-08 12:03)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 9 file(s) reviewed, 3 not reviewed.
+
+> 2 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 2 file(s)
+
+> 1 file(s) not reviewed — no validator matched:
+> - `Tests/FoundationModelsCodeContextTests/Goldens/codeContext.graphql` — no validator matches this file
+
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphResolver+Navigation.swift:57` `code-hygiene/dead-code-swift` — var.instance `path` is assignOnlyProperty.
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphResolver+Navigation.swift:60` `code-hygiene/dead-code-swift` — var.instance `startLine` is assignOnlyProperty.
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphSchema.swift:170` `duplication/duplication` — The `CodeContextGraphSymbol.init(_ match: SymbolMatch, ...)` initializer repeats the field mapping of `init(_ symbol: SymbolLocation, ...)` at lines 155-160, line for line. Only the source type changes (`match.` vs `symbol.`). This change added the same `startColumn` line to both, so the two copies must be kept in step by hand. Keep one of the two initializers and have the other one convert its source type into the shared private initializer's arguments. Alternatively, give `SymbolLocation` and `SymbolMatch` one shared protocol with these properties, so a single initializer serves both.
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphSchema.swift:535` `duplication/duplication` — `CodeContextGraphReferencesArguments.list(at:)` repeats the body of `CodeContextGraphImplementationsArguments.list(at:)` (lines 498-500). Both build the page identity from the field name and the position part. The references version only appends one more part, the `includeDeclaration` value. The identity rule lives in two places, so a change to how a list identity is built has to be made twice. Add one shared helper, for example `static func pageList(field: String, at position: CodeContextGraphPosition, extra: [String] = []) -> PageList`, that builds `PageList(field, parts: [position.listPart] + extra)`. Have both `list(at:)` methods call it, passing the `includeDeclaration` part only from the references version.
+- [x] `Sources/FoundationModelsCodeContext/Ops/CallGraph.swift:300` `duplication/duplication` — The SELECT column list in the `findNode(db:atStartLineIn:startLine:)` SQL (lines 300-301) repeats the projection in the `findNode(db:atLocationIn:line:column:)` SQL (lines 271-272), and both are marked as changed by this change. Both feed the same `makeNode` reader, which reads the four columns by name. If a column is added to one projection and not the other, the two lookups return different rows, and `makeNode` fails on the missing column. Name the projection once, for example `private static let nodeColumns = "\(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath), \(Schema.LspSymbols.startLine)"`, and interpolate it into both SQL strings. The projection that `makeNode` reads is then defined in one place.
+- [x] `Tests/FoundationModelsCodeContextTests/CodeContextGraphNavigationTests.swift:422` `reuse/reuse` — `withGraph` re-implements the fixture-indexing and started-context wrapper that `CodeContextGraphTests.withGraph` already provides. The copy differs only in dropping the context argument and in using this file's own fixture. Both now carry the same setup, so a fix to one will not reach the other. The shared helper should take the source and file as parameters, and this file should call it with its fixture. Parameterize the existing helper over `source`, `file` and `embeddingDimension`, or move it to a shared test support file. Have `CodeContextGraphNavigationTests.withGraph` delegate to it with `fixtureSource`, `fixtureFile` and `embeddingDimension`, and delete the copy.

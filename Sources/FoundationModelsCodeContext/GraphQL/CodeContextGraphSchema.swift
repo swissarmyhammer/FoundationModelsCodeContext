@@ -115,6 +115,35 @@ struct CodeContextGraphLocation: Sendable {
     }
 }
 
+/// A symbol of the index that a `Symbol` object is made from: the fields that
+/// `SymbolLocation` and `SymbolMatch` share, with 0-based lines.
+protocol CodeContextGraphIndexedSymbol {
+    /// The short name of the symbol.
+    var name: String { get }
+
+    /// The fully qualified path of the symbol.
+    var qualifiedPath: String { get }
+
+    /// The kind of the symbol in the index.
+    var kind: SymbolMetaType { get }
+
+    /// The file of the symbol, relative to the workspace root.
+    var filePath: String { get }
+
+    /// The 0-based first line of the symbol.
+    var startLine: Int { get }
+
+    /// The 0-based last line of the symbol.
+    var endLine: Int { get }
+
+    /// The 0-based UTF-16 column of the start of the symbol.
+    var startColumn: Int { get }
+}
+
+extension SymbolLocation: CodeContextGraphIndexedSymbol {}
+
+extension SymbolMatch: CodeContextGraphIndexedSymbol {}
+
 /// The `Symbol` object: one symbol of a file, with the edges to its file, its
 /// source, and the navigation edges at its name.
 struct CodeContextGraphSymbol: Sendable {
@@ -147,53 +176,21 @@ struct CodeContextGraphSymbol: Sendable {
     /// The resolver of the edges of the symbol.
     let resolver: CodeContextGraphResolver
 
-    /// Makes the object of one symbol of the index.
+    /// Makes the object of one symbol of the index: a symbol of an outline,
+    /// or a symbol that a lookup by name matched.
     ///
     /// - Parameters:
     ///   - symbol: The symbol, with 0-based lines.
     ///   - resolver: The resolver of the edges of the symbol.
-    init(_ symbol: SymbolLocation, resolver: CodeContextGraphResolver) {
-        self.init(
-            name: symbol.name, qualifiedName: symbol.qualifiedPath, kind: symbol.kind, path: symbol.filePath,
-            startLine: symbol.startLine, endLine: symbol.endLine, startColumn: symbol.startColumn,
-            resolver: resolver)
-    }
-
-    /// Makes the object of one symbol that a lookup by name matched.
-    ///
-    /// - Parameters:
-    ///   - match: The match, with 0-based lines.
-    ///   - resolver: The resolver of the edges of the symbol.
-    init(_ match: SymbolMatch, resolver: CodeContextGraphResolver) {
-        self.init(
-            name: match.name, qualifiedName: match.qualifiedPath, kind: match.kind, path: match.filePath,
-            startLine: match.startLine, endLine: match.endLine, startColumn: match.startColumn,
-            resolver: resolver)
-    }
-
-    /// Makes the object of one symbol.
-    ///
-    /// - Parameters:
-    ///   - name: The short name.
-    ///   - qualifiedName: The fully qualified name.
-    ///   - kind: The kind in the index.
-    ///   - path: The path of the file, relative to the session folder.
-    ///   - startLine: The 0-based first line.
-    ///   - endLine: The 0-based last line.
-    ///   - startColumn: The 0-based UTF-16 column of the start.
-    ///   - resolver: The resolver of the edges of the symbol.
-    private init(
-        name: String, qualifiedName: String, kind: SymbolMetaType, path: String, startLine: Int, endLine: Int,
-        startColumn: Int, resolver: CodeContextGraphResolver
-    ) {
-        self.name = name
-        self.qualifiedName = qualifiedName
-        self.kind = CodeContextGraphSymbolKind(kind)
-        self.path = path
-        self.startLine = ToolCoordinates.oneBased(line: startLine)
-        self.endLine = ToolCoordinates.oneBased(line: endLine)
-        self.startColumn = startColumn
-        id = ToolkitID("\(path)#\(qualifiedName)@\(self.startLine)")
+    init(_ symbol: some CodeContextGraphIndexedSymbol, resolver: CodeContextGraphResolver) {
+        name = symbol.name
+        qualifiedName = symbol.qualifiedPath
+        kind = CodeContextGraphSymbolKind(symbol.kind)
+        path = symbol.filePath
+        startLine = ToolCoordinates.oneBased(line: symbol.startLine)
+        endLine = ToolCoordinates.oneBased(line: symbol.endLine)
+        startColumn = symbol.startColumn
+        id = ToolkitID("\(path)#\(qualifiedName)@\(startLine)")
         self.resolver = resolver
     }
 
@@ -496,7 +493,7 @@ struct CodeContextGraphImplementationsArguments: Codable, Sendable {
     /// - Parameter position: The position that the list hangs on.
     /// - Returns: The identity of the list.
     func list(at position: CodeContextGraphPosition) -> PageList {
-        PageList(Self.fieldName, parts: [position.listPart])
+        position.pageList(field: Self.fieldName)
     }
 }
 
@@ -532,7 +529,7 @@ struct CodeContextGraphReferencesArguments: Codable, Sendable {
     /// - Parameter position: The position that the list hangs on.
     /// - Returns: The identity of the list.
     func list(at position: CodeContextGraphPosition) -> PageList {
-        PageList(Self.fieldName, parts: [position.listPart, "\(Self.includeDeclarationArgument)=\(holdsDeclaration)"])
+        position.pageList(field: Self.fieldName, parts: ["\(Self.includeDeclarationArgument)=\(holdsDeclaration)"])
     }
 }
 
@@ -600,11 +597,18 @@ struct CodeContextGraphPosition: Equatable, Sendable {
     /// The 0-based UTF-16 column.
     let character: Int
 
-    /// The part of the identity of a list that hangs on the position, as
-    /// `position=<path>:<line>:<character>`: a list of one position is
-    /// another list than the same field at another position.
-    var listPart: String {
-        "position=\(path):\(line):\(character)"
+    /// Gives the identity of a list that hangs on the position, for its
+    /// cursors: the field, the position as `position=<path>:<line>:<character>`
+    /// and then the other parts. A list of one position is thus another list
+    /// than the same field at another position.
+    ///
+    /// - Parameters:
+    ///   - field: The name of the field of the list.
+    ///   - parts: The parts of the other values that change the set of the
+    ///     list, after the position.
+    /// - Returns: The identity of the list.
+    func pageList(field: String, parts: [String] = []) -> PageList {
+        PageList(field, parts: ["position=\(path):\(line):\(character)"] + parts)
     }
 }
 

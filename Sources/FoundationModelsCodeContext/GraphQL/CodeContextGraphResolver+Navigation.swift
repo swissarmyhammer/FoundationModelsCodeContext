@@ -50,16 +50,6 @@ struct CodeContextGraphCallHop: Sendable {
     }
 }
 
-/// The key of a symbol of an outline: its file and its 0-based first line,
-/// the key that `SymbolOps.listSymbols(store:file:)` merges its layers by.
-private struct CodeContextGraphSymbolKey: Hashable {
-    /// The path of the file of the symbol.
-    let path: String
-
-    /// The 0-based first line of the symbol.
-    let startLine: Int
-}
-
 extension CodeContextGraphResolver {
     /// The depth of a walk of calls when the call gives none.
     static let defaultCallDepth = 1
@@ -193,7 +183,7 @@ extension CodeContextGraphResolver {
         ).calls
         let symbols = try await outlineSymbols(ofFiles: Set(calls.map(\.filePath)))
         return calls.compactMap { call in
-            symbols[CodeContextGraphSymbolKey(path: call.filePath, startLine: call.range.start.line)].map { symbol in
+            symbols[call.filePath]?[call.range.start.line].map { symbol in
                 CodeContextGraphCallEdge(
                     symbol: symbol, depth: Self.defaultCallDepth,
                     location: CodeContextGraphLocation(
@@ -226,7 +216,7 @@ extension CodeContextGraphResolver {
         let hops = Self.firstHops(of: graph, walking: walk)
         let symbols = try await outlineSymbols(ofFiles: Set(hops.map(\.node.filePath)))
         return hops.compactMap { hop in
-            symbols[CodeContextGraphSymbolKey(path: hop.node.filePath, startLine: hop.node.startLine)].map { reached in
+            symbols[hop.node.filePath]?[hop.node.startLine].map { reached in
                 CodeContextGraphCallEdge(symbol: reached, depth: hop.depth, location: callLocation(of: hop.edge))
             }
         }
@@ -299,20 +289,21 @@ extension CodeContextGraphResolver {
     }
 
     /// Gives the symbols of the outlines of files, by their file and their
-    /// first line.
+    /// 0-based first line, the key that `SymbolOps.listSymbols(store:file:)`
+    /// merges its layers by.
     ///
     /// - Parameter paths: The paths of the files.
-    /// - Returns: Each symbol of the files. A symbol that left the index
-    ///   between the walk and this read is not in it.
+    /// - Returns: Each symbol of the files, by the path of its file and then
+    ///   by its 0-based first line. A symbol that left the index between the
+    ///   walk and this read is not in it.
     /// - Throws: The error of the operation.
     private func outlineSymbols(
         ofFiles paths: Set<String>
-    ) async throws -> [CodeContextGraphSymbolKey: CodeContextGraphSymbol] {
-        var symbols: [CodeContextGraphSymbolKey: CodeContextGraphSymbol] = [:]
+    ) async throws -> [String: [Int: CodeContextGraphSymbol]] {
+        var symbols: [String: [Int: CodeContextGraphSymbol]] = [:]
         for path in paths {
             for symbol in try await operating.listSymbols(file: path).symbols {
-                symbols[CodeContextGraphSymbolKey(path: symbol.filePath, startLine: symbol.startLine)] =
-                    CodeContextGraphSymbol(symbol, resolver: self)
+                symbols[symbol.filePath, default: [:]][symbol.startLine] = CodeContextGraphSymbol(symbol, resolver: self)
             }
         }
         return symbols

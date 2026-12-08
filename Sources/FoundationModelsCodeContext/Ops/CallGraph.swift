@@ -268,8 +268,7 @@ public enum CallGraphOps {
         try Row.fetchOne(
             db,
             sql: """
-                SELECT \(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath), \
-                       \(Schema.LspSymbols.startLine) \
+                SELECT \(nodeProjection()) \
                 FROM \(Schema.LspSymbols.table) \
                 WHERE \(Schema.LspSymbols.filePath) = ? AND \(Schema.LspSymbols.startLine) <= ? AND \(Schema.LspSymbols.endLine) >= ? \
                     AND \(Schema.LspSymbols.startColumn) <= ? \
@@ -278,7 +277,7 @@ public enum CallGraphOps {
                 LIMIT 1
                 """,
             arguments: [filePath, line, line, column]
-        ).map(makeNode)
+        ).map { row in makeNode(from: row) }
     }
 
     /// Finds the `lsp_symbols` row in `filePath` starting at `startLine` —
@@ -297,24 +296,59 @@ public enum CallGraphOps {
         try Row.fetchOne(
             db,
             sql: """
-                SELECT \(Schema.LspSymbols.id), \(Schema.LspSymbols.name), \(Schema.LspSymbols.filePath), \
-                       \(Schema.LspSymbols.startLine) \
+                SELECT \(nodeProjection()) \
                 FROM \(Schema.LspSymbols.table) \
                 WHERE \(Schema.LspSymbols.filePath) = ? AND \(Schema.LspSymbols.startLine) = ? \
                 LIMIT 1
                 """,
             arguments: [filePath, startLine]
-        ).map(makeNode)
+        ).map { row in makeNode(from: row) }
     }
 
-    /// Builds a `CallGraphNode` from a row shaped by either `findNode`
-    /// overload's `SELECT id, name, file_path, start_line` projection.
-    private static func makeNode(from row: Row) -> CallGraphNode {
+    /// The `lsp_symbols` columns that `makeNode(from:of:)` reads: the one
+    /// list that every query that reads a `CallGraphNode` selects, through
+    /// `nodeProjection(of:)`.
+    private static let nodeColumns = [
+        Schema.LspSymbols.id, Schema.LspSymbols.name, Schema.LspSymbols.filePath, Schema.LspSymbols.startLine,
+    ]
+
+    /// The SELECT projection of ``nodeColumns``.
+    ///
+    /// - Parameter table: The alias of the `lsp_symbols` table in the query,
+    ///   or `nil` for a query that reads the table under its own name. Each
+    ///   column of an aliased table is selected as `<table>_<column>`, so a
+    ///   query can read two nodes from one row.
+    /// - Returns: The comma-separated projection.
+    private static func nodeProjection(of table: String? = nil) -> String {
+        nodeColumns.map { column in
+            table.map { table in "\(table).\(column) AS \(nodeColumnName(column, of: table))" } ?? column
+        }.joined(separator: ", ")
+    }
+
+    /// The name of one of ``nodeColumns`` in a row of
+    /// `nodeProjection(of:)`.
+    ///
+    /// - Parameters:
+    ///   - column: The column of `lsp_symbols`.
+    ///   - table: The alias of the table, or `nil` for the table itself.
+    /// - Returns: `<table>_<column>` for an alias, else the column.
+    private static func nodeColumnName(_ column: String, of table: String?) -> String {
+        table.map { table in "\(table)_\(column)" } ?? column
+    }
+
+    /// Builds a `CallGraphNode` from a row that `nodeProjection(of:)`
+    /// shaped.
+    ///
+    /// - Parameters:
+    ///   - row: The row.
+    ///   - table: The alias that the projection used, or `nil` for none.
+    /// - Returns: The node.
+    private static func makeNode(from row: Row, of table: String? = nil) -> CallGraphNode {
         CallGraphNode(
-            symbolID: row[Schema.LspSymbols.id],
-            name: row[Schema.LspSymbols.name],
-            filePath: row[Schema.LspSymbols.filePath],
-            startLine: row[Schema.LspSymbols.startLine]
+            symbolID: row[nodeColumnName(Schema.LspSymbols.id, of: table)],
+            name: row[nodeColumnName(Schema.LspSymbols.name, of: table)],
+            filePath: row[nodeColumnName(Schema.LspSymbols.filePath, of: table)],
+            startLine: row[nodeColumnName(Schema.LspSymbols.startLine, of: table)]
         )
     }
 
@@ -451,32 +485,27 @@ public enum CallGraphOps {
     ///   a value outside `CallEdgeSource`'s domain. Rethrows any error the
     ///   query itself throws.
     static func fetchCallEdges(db: Database, symbolID: Int64, side: CallEdgeSide) throws -> [CallEdgeRow] {
+        let callerAlias = "caller"
+        let calleeAlias = "callee"
         let rows = try Row.fetchAll(
             db,
             sql: """
-                SELECT caller.\(Schema.LspSymbols.id) AS caller_id, caller.\(Schema.LspSymbols.name) AS caller_name, \
-                       caller.\(Schema.LspSymbols.filePath) AS caller_file_path, \
-                       caller.\(Schema.LspSymbols.startLine) AS caller_start_line, \
-                       callee.\(Schema.LspSymbols.id) AS callee_id, callee.\(Schema.LspSymbols.name) AS callee_name, \
-                       callee.\(Schema.LspSymbols.filePath) AS callee_file_path, \
-                       callee.\(Schema.LspSymbols.startLine) AS callee_start_line, \
+                SELECT \(nodeProjection(of: callerAlias)), \(nodeProjection(of: calleeAlias)), \
                        edges.\(Schema.LspCallEdges.source) AS edge_source, \
                        edges.\(Schema.LspCallEdges.fromRanges) AS edge_from_ranges \
                 FROM \(Schema.LspCallEdges.table) AS edges \
-                JOIN \(Schema.LspSymbols.table) AS caller ON caller.\(Schema.LspSymbols.id) = edges.\(Schema.LspCallEdges.callerId) \
-                JOIN \(Schema.LspSymbols.table) AS callee ON callee.\(Schema.LspSymbols.id) = edges.\(Schema.LspCallEdges.calleeId) \
+                JOIN \(Schema.LspSymbols.table) AS \(callerAlias) \
+                    ON \(callerAlias).\(Schema.LspSymbols.id) = edges.\(Schema.LspCallEdges.callerId) \
+                JOIN \(Schema.LspSymbols.table) AS \(calleeAlias) \
+                    ON \(calleeAlias).\(Schema.LspSymbols.id) = edges.\(Schema.LspCallEdges.calleeId) \
                 WHERE edges.\(side.column) = ?
                 """,
             arguments: [symbolID]
         )
         return try rows.map { row in
             CallEdgeRow(
-                caller: CallGraphNode(
-                    symbolID: row["caller_id"], name: row["caller_name"], filePath: row["caller_file_path"],
-                    startLine: row["caller_start_line"]),
-                callee: CallGraphNode(
-                    symbolID: row["callee_id"], name: row["callee_name"], filePath: row["callee_file_path"],
-                    startLine: row["callee_start_line"]),
+                caller: makeNode(from: row, of: callerAlias),
+                callee: makeNode(from: row, of: calleeAlias),
                 source: try parseCallEdgeSource(row["edge_source"]),
                 callSites: LayeredContext.parseFromRanges(row["edge_from_ranges"])
             )

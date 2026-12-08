@@ -48,6 +48,12 @@ comments:
     - No `EmptyTrash` rename: this package has no Trash.
     - A requirement that the OLD check adds on the tool side is not built during the hold. Record it as a known issue on ^jj4qjdh.
   timestamp: 2026-12-08T15:01:04.044165+00:00
+- actor: claude-code
+  id: 01m9be6r4dsf6cmhgptbyjkfqn
+  text: |-
+    ### Extras 99f06b8
+    A `.graph` group can state `countedFilters`. Read the Extras docs for what it means, and state it for the `code` group if `searchSymbols`' `filter` keys (for example `kind`) give exact counts.
+  timestamp: 2026-12-08T18:21:11.693337+00:00
 depends_on:
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD

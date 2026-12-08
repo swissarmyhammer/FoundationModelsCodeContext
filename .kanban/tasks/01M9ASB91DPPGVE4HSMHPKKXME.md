@@ -31,6 +31,15 @@ comments:
     ### Step 3 note (coordinator, 2026-12-08)
     The standard `search` field uses the registry's `searchPage` when the registry sends its id. `Page.init` is public (Extras c92d66f). If the registry id is not here when this card is built, build `searchSymbols` on the shared page with `unknownKeys`, and record the switch to `searchPage` as follow-up work.
   timestamp: 2026-12-08T15:01:05.554046+00:00
+- actor: claude-code
+  id: 01m9be6pw31p4p495kyekcz78z
+  text: |-
+    ### Extras "golden window" (Extras main 99f06b8), take it at the NEXT Extras pin, in ONE commit with the goldens
+    At the start of this task, run `swift package update FoundationModelsExtras` (root and IntegrationTests) to 99f06b8 or later. In the same commit:
+    1. Each page type gets `total: Int` (nullable). Our hand-built page is at `GraphQL/CodeContextGraphPaging.swift:35`. Give the number where it is free: symbol lookups, outline, references, implementations, grep (grep already knows the full count). Give null for `searchCode` and `duplicates` (ranked top-K, so a full count is costly). Re-record `Tests/FoundationModelsCodeContextTests/Goldens/codeContext.graphql`.
+    2. The model form of the tool's operations becomes the SHORT form for the tool's own noun. This is an Extras change. Re-record any tool-description golden that it moves, and change no operation.
+    3. The `code` group can state `countedFilters` (see ^qps3cwc).
+  timestamp: 2026-12-08T18:21:10.403647+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW

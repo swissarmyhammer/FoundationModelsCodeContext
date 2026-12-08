@@ -414,16 +414,16 @@ struct CodeContextGraphNavigationTests {
         CallGraphNode(symbolID: id, name: name, filePath: fixtureFile, startLine: 0)
     }
 
-    /// Indexes the fixture, makes the endpoint over the started context, and
-    /// gives the endpoint to `body`.
+    /// Gives the endpoint over this file's fixture to `body`, through
+    /// `CodeContextGraphTests.withGraph(source:file:embeddingDimension:_:)`.
     ///
     /// - Parameter body: The test body.
     /// - Throws: The error of the setup or of `body`.
     private static func withGraph(_ body: (CodeContextGraph) async throws -> Void) async throws {
-        try await ToolTest.withStartedContext(
+        try await CodeContextGraphTests.withGraph(
             source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension
-        ) { context in
-            try await body(try CodeContextGraph(context: context))
+        ) { graph, _ in
+            try await body(graph)
         }
     }
 
