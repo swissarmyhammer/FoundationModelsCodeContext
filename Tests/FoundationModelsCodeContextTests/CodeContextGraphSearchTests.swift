@@ -63,8 +63,11 @@ struct CodeContextGraphSearchTests {
     /// The second file of the duplicates fixture.
     private static let secondCopyFile = "Second.swift"
 
-    /// The dimension of the fake embedding vectors of the duplicates fixture.
-    private static let embeddingDimension = 8
+    /// The duplicates fixture: two files that hold ``copiedFunction``.
+    private static let copiesFiles = [
+        GraphFixtureFile(path: firstCopyFile, source: copiedFunction),
+        GraphFixtureFile(path: secondCopyFile, source: copiedFunction),
+    ]
 
     /// The file of the git fixture that calls `helper()` of the fixture of
     /// ``CodeContextGraphTests``. Its name sorts after the fixture file, thus
@@ -81,6 +84,13 @@ struct CodeContextGraphSearchTests {
             helper()
         }
         """
+
+    /// The git fixture: the fixture of ``CodeContextGraphTests`` and
+    /// ``callerFile``, which calls its `helper()`, committed.
+    private static let callerFiles = [
+        GraphFixtureFile(path: CodeContextGraphTests.fixtureFile, source: CodeContextGraphTests.fixtureSource),
+        GraphFixtureFile(path: callerFile, source: callerSource),
+    ]
 
     /// The tree-sitter query of the name of each function of a Swift file.
     private static let functionNameQuery = "(function_declaration name: (simple_identifier) @name)"
@@ -354,7 +364,7 @@ struct CodeContextGraphSearchTests {
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func duplicatesGivesEachPairOfCopiesOneTime() async throws {
-        try await Self.withCopiesGraph { graph in
+        try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, _, _ in
             let page = try await Self.page(
                 "duplicates { items { a { path } b { path } } }", field: "duplicates", on: graph)
 
@@ -367,7 +377,7 @@ struct CodeContextGraphSearchTests {
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aDuplicateHasTheFileAndTheSymbolOfEachCopy() async throws {
-        try await Self.withCopiesGraph { graph in
+        try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, _, _ in
             let page = try await Self.page(
                 "duplicates { items { a { file { path } symbol { qualifiedName } } } }", field: "duplicates", on: graph)
 
@@ -378,7 +388,7 @@ struct CodeContextGraphSearchTests {
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func duplicatesGivesNoTotal() async throws {
-        try await Self.withCopiesGraph { graph in
+        try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, _, _ in
             let page = try await Self.page("duplicates { total }", field: "duplicates", on: graph)
 
             #expect(page["total"] is NSNull)
@@ -481,7 +491,7 @@ struct CodeContextGraphSearchTests {
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func blastRadiusOfAGlobGivesTheCallersInOtherFiles() async throws {
-        try await Self.withGitGraph { graph, _, _ in
+        try await CodeContextGraphTests.withGraph(files: Self.callerFiles, committed: true) { graph, _, _ in
             let radius = try await Self.blastRadius(
                 "blastRadius(paths: [\"Gree*.swift\"]) { symbols { qualifiedName } }", on: graph)
 
@@ -492,8 +502,10 @@ struct CodeContextGraphSearchTests {
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func blastRadiusOfTheWorkingScopeGivesTheCallersOfAChangedFile() async throws {
-        try await Self.withGitGraph { graph, root, _ in
-            try write(CodeContextGraphTests.fixtureSource + "\n// changed\n", to: CodeContextGraphTests.fixtureFile, in: root)
+        try await CodeContextGraphTests.withGraph(files: Self.callerFiles, committed: true) { graph, _, workspace in
+            try write(
+                CodeContextGraphTests.fixtureSource + "\n// changed\n", to: CodeContextGraphTests.fixtureFile,
+                in: workspace.root)
 
             let radius = try await Self.blastRadius(
                 "blastRadius(scope: \"working\") { symbols { qualifiedName } }", on: graph)
@@ -505,9 +517,12 @@ struct CodeContextGraphSearchTests {
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func blastRadiusOfACommitScopeGivesTheCallersOfAFileThatTheCommitChanged() async throws {
-        try await Self.withGitGraph { graph, root, firstCommit in
-            try write(CodeContextGraphTests.fixtureSource + "\n// changed\n", to: CodeContextGraphTests.fixtureFile, in: root)
-            _ = try GitFixture.commitAll(in: root, message: "change")
+        try await CodeContextGraphTests.withGraph(files: Self.callerFiles, committed: true) { graph, _, workspace in
+            let firstCommit = try #require(workspace.commit)
+            try write(
+                CodeContextGraphTests.fixtureSource + "\n// changed\n", to: CodeContextGraphTests.fixtureFile,
+                in: workspace.root)
+            _ = try GitFixture.commitAll(in: workspace.root, message: "change")
 
             let radius = try await Self.blastRadius(
                 "blastRadius(scope: \"\(firstCommit)\") { symbols { qualifiedName } }", on: graph)
@@ -568,39 +583,6 @@ struct CodeContextGraphSearchTests {
     }
 
     // MARK: - Helpers
-
-    /// Indexes two files that hold the same free function, and gives the
-    /// endpoint to `body`.
-    ///
-    /// - Parameter body: The test body.
-    /// - Throws: The error of the setup or of `body`.
-    private static func withCopiesGraph(_ body: (CodeContextGraph) async throws -> Void) async throws {
-        try await withTemporaryWorkspace { root in
-            try write(copiedFunction, to: firstCopyFile, in: root)
-            try write(copiedFunction, to: secondCopyFile, in: root)
-            try await ToolTest.withStartedContext(rootDirectory: root, embeddingDimension: embeddingDimension) { context in
-                try await body(try CodeContextGraph(context: context))
-            }
-        }
-    }
-
-    /// Commits the fixture of ``CodeContextGraphTests`` and ``callerFile``,
-    /// which calls its `helper()`, in a new git repository, indexes them, and
-    /// gives the endpoint, the folder and the commit to `body`.
-    ///
-    /// - Parameter body: The test body.
-    /// - Throws: The error of the setup or of `body`.
-    private static func withGitGraph(_ body: (CodeContextGraph, URL, String) async throws -> Void) async throws {
-        try await withTemporaryWorkspace { root in
-            try write(CodeContextGraphTests.fixtureSource, to: CodeContextGraphTests.fixtureFile, in: root)
-            try write(callerSource, to: callerFile, in: root)
-            try GitFixture.initRepo(at: root)
-            let commit = try GitFixture.commitAll(in: root, message: "fixture")
-            try await ToolTest.withStartedContext(rootDirectory: root, embeddingDimension: embeddingDimension) { context in
-                try await body(try CodeContextGraph(context: context), root, commit)
-            }
-        }
-    }
 
     /// Runs one root field and reads its object.
     ///

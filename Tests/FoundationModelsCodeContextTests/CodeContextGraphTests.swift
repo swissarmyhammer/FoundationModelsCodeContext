@@ -21,6 +21,9 @@ struct CodeContextGraphTests {
     /// The dimension of the fake embedding vectors.
     private static let embeddingDimension = 8
 
+    /// The message of the commit of a committed fixture.
+    private static let fixtureCommitMessage = "fixture"
+
     /// A fixture with three symbols: `Greeter.greet()` calls the free
     /// function `helper()`.
     static let fixtureSource = """
@@ -284,11 +287,54 @@ struct CodeContextGraphTests {
         source: String, file: String, embeddingDimension: Int,
         _ body: (CodeContextGraph, CodeContext<FakeLanguageServerConnection>) async throws -> Void
     ) async throws {
-        try await ToolTest.withStartedContext(
-            source: source, file: file, embeddingDimension: embeddingDimension
-        ) { context in
-            try await body(try CodeContextGraph(context: context), context)
+        try await withGraph(
+            files: [GraphFixtureFile(path: file, source: source)], embeddingDimension: embeddingDimension
+        ) { graph, context, _ in
+            try await body(graph, context)
         }
+    }
+
+    /// Writes the files of a fixture to a new workspace, commits them in a
+    /// new git repository when `committed` is true, indexes them, makes the
+    /// endpoint over the started context, and gives the endpoint, the context
+    /// and the workspace to `body`.
+    ///
+    /// This is the one setup of each graph test; a test keeps only its
+    /// fixture data.
+    ///
+    /// - Parameters:
+    ///   - files: The files of the fixture, written in this order.
+    ///   - committed: Whether the files are committed in a new git
+    ///     repository before the index pass.
+    ///   - embeddingDimension: The dimension of the fake embedder.
+    ///   - body: The test body.
+    /// - Throws: The error of the setup or of `body`.
+    static func withGraph(
+        files: [GraphFixtureFile], committed: Bool = false,
+        embeddingDimension: Int = CodeContextGraphTests.embeddingDimension,
+        _ body: (CodeContextGraph, CodeContext<FakeLanguageServerConnection>, GraphWorkspace) async throws -> Void
+    ) async throws {
+        try await withTemporaryWorkspace { root in
+            for file in files {
+                try write(file.source, to: file.path, in: root)
+            }
+            let commit = committed ? try commitFixture(in: root) : nil
+            let workspace = GraphWorkspace(root: root, commit: commit)
+            try await ToolTest.withStartedContext(rootDirectory: root, embeddingDimension: embeddingDimension) {
+                context in
+                try await body(try CodeContextGraph(context: context), context, workspace)
+            }
+        }
+    }
+
+    /// Makes a git repository in a workspace and commits each file of it.
+    ///
+    /// - Parameter root: The workspace root.
+    /// - Returns: The commit.
+    /// - Throws: An error of git.
+    private static func commitFixture(in root: URL) throws -> String {
+        try GitFixture.initRepo(at: root)
+        return try GitFixture.commitAll(in: root, message: fixtureCommitMessage)
     }
 
     /// Makes the probe of the alias ``changesAlias`` of the `changes`
@@ -359,4 +405,25 @@ struct CodeContextGraphTests {
         let errors = try object(response)["errors"] as? [[String: Any]] ?? []
         return errors.compactMap { error in (error["extensions"] as? [String: Any])?["code"] as? String }
     }
+}
+
+/// One file of a graph fixture.
+struct GraphFixtureFile: Sendable {
+    /// The path of the file, relative to the workspace root.
+    let path: String
+
+    /// The text of the file.
+    let source: String
+}
+
+/// The workspace of a graph fixture, as
+/// ``CodeContextGraphTests/withGraph(files:committed:embeddingDimension:_:)``
+/// made it.
+struct GraphWorkspace: Sendable {
+    /// The workspace root.
+    let root: URL
+
+    /// The commit of the fixture files, or `nil` when the fixture is not
+    /// committed.
+    let commit: String?
 }

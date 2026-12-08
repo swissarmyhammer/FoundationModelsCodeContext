@@ -47,7 +47,7 @@ struct CodeContextGraphCatalogSymbol: SearchableMetadata {
     ///
     /// - Parameter block: The output of ``renderBlock()``.
     /// - Returns: `nil`.
-    func renderBody(from _: String) -> String? {
+    func renderBody(from block: String) -> String? {
         nil
     }
 

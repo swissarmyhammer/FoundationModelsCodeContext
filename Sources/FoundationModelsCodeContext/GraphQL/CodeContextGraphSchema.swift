@@ -134,7 +134,7 @@ extension SymbolMatch: CodeContextGraphIndexedSymbol {}
 
 /// The `Symbol` object: one symbol of a file, with the edges to its file, its
 /// source, and the navigation edges at its name.
-struct CodeContextGraphSymbol: Sendable {
+struct CodeContextGraphSymbol: CodeContextGraphFileEdge {
     /// The stable id: the path, the qualified name and the 1-based first
     /// line, as `<path>#<qualifiedName>@<startLine>`.
     let id: ToolkitID
@@ -189,13 +189,6 @@ struct CodeContextGraphSymbol: Sendable {
     ///   first line.
     static func stableID(of symbol: some CodeContextGraphIndexedSymbol) -> ToolkitID {
         ToolkitID("\(symbol.filePath)#\(symbol.qualifiedPath)@\(ToolCoordinates.oneBased(line: symbol.startLine))")
-    }
-
-    /// Resolves `Symbol.file`.
-    ///
-    /// - Returns: The file of the symbol.
-    func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
-        CodeContextGraphFile(path: path, resolver: resolver)
     }
 
     /// Resolves `Symbol.source`.
@@ -427,7 +420,7 @@ struct CodeContextGraphPositionNode: Sendable {
 
 /// The `CallEdge` object: one symbol of a walk of calls, the hop at which the
 /// walk reached it, and the call.
-struct CodeContextGraphCallEdge: Sendable {
+struct CodeContextGraphCallEdge: CodeContextGraphFileEdge {
     /// The symbol that the walk reached: a caller, or a callee.
     let symbol: CodeContextGraphSymbol
 
@@ -437,11 +430,14 @@ struct CodeContextGraphCallEdge: Sendable {
     /// The call that makes the edge, in the file of the caller.
     let location: CodeContextGraphLocation
 
-    /// Resolves `CallEdge.file`.
-    ///
-    /// - Returns: The file that holds the call.
-    func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
-        CodeContextGraphFile(path: location.path, resolver: location.resolver)
+    /// The path of the file that holds the call, for the `file` edge.
+    var path: String {
+        location.path
+    }
+
+    /// The resolver of the edges.
+    var resolver: CodeContextGraphResolver {
+        location.resolver
     }
 }
 

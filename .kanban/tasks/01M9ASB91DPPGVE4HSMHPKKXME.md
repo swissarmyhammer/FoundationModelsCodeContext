@@ -109,6 +109,38 @@ comments:
     - files: new GraphQL/CodeContextGraphSymbolCatalog.swift; GraphQL/CodeContextGraphResolver+Search.swift, CodeContextGraphSchema.swift (resolver `symbolCatalog`, `CodeContextGraphSymbol.stableID(of:)`), CodeContextGraphSearchSchema.swift, CodeContextGraphSearchTypes.swift (`listParts` gone), CodeContextGraphError.swift, CodeContextGraph.swift (docs); Ops/SymbolOps.swift (`allSymbols(store:)`, shared `location(of:)`); CodeContext.swift (`allSymbols()`); Tools/CodeContextOperating.swift; ARCHITECTURE.md; Tests/CodeContextGraphSearchTests.swift; Goldens/codeContext.graphql (two descriptions of `searchSymbols` only).
     - next: /review
   timestamp: 2026-12-08T20:16:39.680885+00:00
+- actor: claude-code
+  id: 01m9bnesg06d3bxqs7apmmmgrv
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (efae9ef); 3 findings (3 confirmed, 1 refuted, 21 attempted, 0 failed) — Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphSearchTypes.swift:230, Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphSymbolCatalog.swift:48, Tests/FoundationModelsCodeContextTests/CodeContextGraphSearchTests.swift:577. `code-hygiene/dead-code-swift` unavailable (known tool fault, escalated by coordinator); engine fell back to the AI `dead-code` rule.
+    - next: implement the 3 open items in the 2026-12-08 14:20 Review Findings section; task stays in review.
+  timestamp: 2026-12-08T20:27:55.264111+00:00
+- actor: claude-code
+  id: 01m9bnf8awa4s2q2ezabjq6z8c
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 20 files (7 queries, total on pages, registry dep, then registry 25afcc9 + searchSymbols on searchPage with a long-lived catalog)
+    - test: green — remote swift test 1283 passed; remote IntegrationTests 23 passed, 0 skipped; lint clean; local build --build-tests ok
+    - commit: efae9ef
+    - review: findings — GraphQL/CodeContextGraphSearchTypes.swift:230, GraphQL/CodeContextGraphSymbolCatalog.swift:48, CodeContextGraphSearchTests.swift:577
+  timestamp: 2026-12-08T20:28:10.460697+00:00
+- actor: claude-code
+  id: 01m9bnmjccvygkxy9vtkrxn4qh
+  text: |-
+    ### Review findings 2026-12-08 14:20 — work (implement)
+    - File edge: SEVEN object types have a `file: File!` edge (Location, Symbol, CallEdge, CodeMatch, GrepMatch, AstMatch, BlastRadiusFile), and three of them (Symbol, CallEdge, BlastRadiusFile) each had their own `file(context:arguments:)` body. New protocol `CodeContextGraphFileEdge` (path + resolver) in CodeContextGraphSearchTypes.swift holds the one body; `CodeContextGraphPlace` refines it (adds only `anchorLine`); Symbol, CallEdge (computed `path`/`resolver` from its `location`) and BlastRadiusFile conform. No schema change: Graphiti binds the same `Type.file` method.
+    - Doc: `renderBody(from block: String)`; the other doc keys of CodeContextGraphSymbolCatalog.swift (`symbol`, `cursor`, `symbols`) already match internal names.
+    - Tests: one shared setup `CodeContextGraphTests.withGraph(files:committed:embeddingDimension:_:)` (new `GraphFixtureFile`, `GraphWorkspace { root, commit }`); `withGraph(source:file:...)` calls it. `withCopiesGraph` and `withGitGraph` are deleted; the search tests pass fixture data (`copiesFiles`, `callerFiles`) to the shared helper. The search file's own `embeddingDimension` constant is gone (the shared default is the same 8).
+  timestamp: 2026-12-08T20:31:04.588456+00:00
+- actor: claude-code
+  id: 01m9bp35gfd0g5cjpnqh702hc8
+  text: |-
+    ### implement — changed
+    - evidence: `/tmp/sah-build-remote swift test`: 1283 tests in 107 suites passed, only the allowed mlx "missing creator" warning. `/tmp/sah-build-remote swift test --package-path IntegrationTests`: cold run 23 tests in 16 suites passed, but printed 117 mlx Metal -Wc++17-extensions warnings (^jds1j1k) and no other warning; warm rerun 23 tests in 16 suites passed, only the allowed warning. `swift format lint -s -r Sources Tests`: clean. Local `/tmp/sah-build swift build --build-tests`: Build complete, only the allowed warning. Schema golden unchanged; no model-tool operation added.
+    - files: Sources/FoundationModelsCodeContext/GraphQL/{CodeContextGraphSearchTypes, CodeContextGraphSchema, CodeContextGraphSymbolCatalog}.swift; Tests/FoundationModelsCodeContextTests/{CodeContextGraphTests, CodeContextGraphSearchTests}.swift. All 3 findings of 2026-12-08 14:20 checked.
+    - next: /review
+  timestamp: 2026-12-08T20:39:02.927304+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -126,3 +158,18 @@ Part of ^qyba2gf. Build after the File and Symbol nodes task (it gives the page 
 - [x] `queryAst(language:query:path:first:after:)` → `AstMatchPage` (`captures: JSON!`).
 - [x] `blastRadius(paths:symbol:scope:maxHops:)` → `BlastRadius { files symbols }`.
 - [x] Tests through the endpoint; update the schema golden (additive only). #tools
+
+## Review Findings (2026-12-08 14:20)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 18 file(s) reviewed, 8 not reviewed.
+
+> 6 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 6 file(s)
+
+> 2 file(s) not reviewed — no validator matched:
+> - `ARCHITECTURE.md` — no validator matches this file
+> - `Tests/FoundationModelsCodeContextTests/Goldens/codeContext.graphql` — no validator matches this file
+
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphSearchTypes.swift:230` `reuse/reuse` — `CodeContextGraphBlastRadiusFile.file(context:arguments:)` reimplements the `file` edge that `CodeContextGraphPlace` already provides. Both build `CodeContextGraphFile(path:resolver:)` from the same two fields. The two copies can drift apart, for example if the edge later gains a check or a cache. `BlastRadiusFile` does not conform to `CodeContextGraphPlace` only because it has no `anchorLine`, so the shared body is not reachable from it. Move the file edge into a small shared helper, for example a `CodeContextGraphFileEdge` protocol with only `path` and `resolver` requirements. Have `CodeContextGraphPlace` and `CodeContextGraphBlastRadiusFile` both conform to it, so `file(context:arguments:)` is written once. Alternatively, add a static `CodeContextGraphFile.edge(path:resolver:)` factory that all three call sites use.
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphSymbolCatalog.swift:48` `swift/doc-parameter-naming` — The doc entry `- Parameter block:` names a parameter that `renderBody(from _: String)` does not have. The external label is `from` and the internal name is `_`, so `block` matches neither. The doc key is therefore unresolvable by DocC and Xcode, and the stale name is the defect this rule flags. Give the parameter an internal name and keep the doc key that matches it: `func renderBody(from block: String) -> String?`. The `- Parameter block:` entry then resolves against the internal name, and the `from` label stays at the call site.
+- [x] `Tests/FoundationModelsCodeContextTests/CodeContextGraphSearchTests.swift:577` `reuse/reuse` — `withCopiesGraph` repeats the temporary-workspace, write, `ToolTest.withStartedContext` and `CodeContextGraph(context:)` setup that `withGitGraph` (line 593) already performs, and that `CodeContextGraphTests.withGraph` performs. The only difference is the git fixture. Instead of extending the shared setup with a parameter, it is written out again. Give `withGitGraph` (or a shared helper) a parameter for the files to write and a flag for git setup, and have `withCopiesGraph` call it. The helper then holds the setup once, and each test keeps only its fixture data.

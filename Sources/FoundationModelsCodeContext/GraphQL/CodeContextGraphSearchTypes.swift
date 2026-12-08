@@ -8,29 +8,37 @@ import Graphiti
 
 // MARK: - The edges of a place in the code
 
-/// A place in the code that the graph gives, with the edges to its file and
-/// to the symbol that holds it, so the graph does not dead-end: a `Location`,
-/// a `CodeMatch`, a `GrepMatch` and an `AstMatch`.
-protocol CodeContextGraphPlace: Sendable {
+/// An object of the graph with a `file` edge: the one body of that edge for
+/// each object that has it, so the edge cannot differ between two objects.
+/// A `Symbol`, a `CallEdge`, a `BlastRadiusFile` and each
+/// ``CodeContextGraphPlace`` have it.
+protocol CodeContextGraphFileEdge: Sendable {
     /// The path of the file, relative to the session folder.
     var path: String { get }
-
-    /// The 1-based line that the `symbol` edge looks up: the first line of
-    /// the place.
-    var anchorLine: Int { get }
 
     /// The resolver of the edges.
     var resolver: CodeContextGraphResolver { get }
 }
 
-extension CodeContextGraphPlace {
+extension CodeContextGraphFileEdge {
     /// Resolves the `file` edge.
     ///
-    /// - Returns: The file of the place.
+    /// - Returns: The file at ``path``.
     func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
         CodeContextGraphFile(path: path, resolver: resolver)
     }
+}
 
+/// A place in the code that the graph gives, with the edges to its file and
+/// to the symbol that holds it, so the graph does not dead-end: a `Location`,
+/// a `CodeMatch`, a `GrepMatch` and an `AstMatch`.
+protocol CodeContextGraphPlace: CodeContextGraphFileEdge {
+    /// The 1-based line that the `symbol` edge looks up: the first line of
+    /// the place.
+    var anchorLine: Int { get }
+}
+
+extension CodeContextGraphPlace {
     /// Resolves the `symbol` edge.
     ///
     /// - Returns: The narrowest symbol of the file that holds the first line
@@ -209,7 +217,7 @@ struct CodeContextGraphASTMatch: CodeContextGraphPlace {
 }
 
 /// The `BlastRadiusFile` object: one file that a change can affect.
-struct CodeContextGraphBlastRadiusFile: Sendable {
+struct CodeContextGraphBlastRadiusFile: CodeContextGraphFileEdge {
     /// The path of the file, relative to the session folder.
     let path: String
 
@@ -223,13 +231,6 @@ struct CodeContextGraphBlastRadiusFile: Sendable {
 
     /// The resolver of the edges.
     let resolver: CodeContextGraphResolver
-
-    /// Resolves `BlastRadiusFile.file`.
-    ///
-    /// - Returns: The file.
-    func file(context _: CodeContextGraphContext, arguments _: NoArguments) -> CodeContextGraphFile {
-        CodeContextGraphFile(path: path, resolver: resolver)
-    }
 }
 
 /// The `BlastRadius` object: the files and the symbols that a change can
