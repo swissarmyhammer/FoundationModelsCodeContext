@@ -146,13 +146,16 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         case notRunning
 
         /// The first pass runs. The payload holds each `waitForFirstIndexPass()` call that
-        /// waits for the pass.
-        case running(waiters: [CheckedContinuation<Void, Never>])
+        /// waits for the pass, by wait identifier.
+        case running(waiters: [Int: CheckedContinuation<Void, Never>])
     }
 
     /// The progress of the first index pass. `start()` sets `.running`, and the index loop sets
     /// `.notRunning` when the pass is complete, fails, or is cancelled.
     private var firstIndexPass = FirstIndexPass.notRunning
+
+    /// The wait identifier of the subsequent `waitForFirstIndexPass()` call.
+    private var nextFirstIndexPassWaiterID = 0
 
     /// The workspace's filesystem watcher, created and started in `start()`, `nil` before that and
     /// after `stop()`.
@@ -250,6 +253,8 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     ///   - connectionFactory: Spawns a fresh connection for every LSP daemon the supervisor
     ///     creates. Production code passes `LSPDaemon.processConnectionFactory()`; tests pass one
     ///     backed by `FakeLanguageServerConnection`.
+    ///   - embedCallTimeout: The longest time that one embed call waits for `embedder`. Defaults
+    ///     to `CodeContextTiming.embedCallTimeout`. See `BoundedEmbedder`.
     /// - Throws: `CodeContextError.storage` if the index store can't be opened or migrated.
     init(
         rootDirectory: URL,
@@ -263,10 +268,15 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         metrics: CodeContextMetrics = CodeContextMetrics(),
         tracer: (any Tracer)? = nil,
         serverSpecs: @escaping ServerSpecsForProjects = ProjectDetection.serverSpecs(for:),
-        connectionFactory: @escaping ConnectionFactory<Connection>
+        connectionFactory: @escaping ConnectionFactory<Connection>,
+        embedCallTimeout: Duration = CodeContextTiming.embedCallTimeout
     ) async throws {
         self.rootDirectory = rootDirectory
-        measuredEmbedder = embedder.map(MeasuredEmbedder.init(embedder:))
+        // The deadline sleeps on a clock of its own, not on `clock`: a test that drives `clock`
+        // counts the sleepers of the index loop and of the watcher on it.
+        measuredEmbedder = embedder.map { embedder in
+            MeasuredEmbedder(embedder: BoundedEmbedder(embedder: embedder, timeout: embedCallTimeout, clock: ContinuousClock()))
+        }
         self.selection = selection
         self.clock = clock
         self.eventSource = eventSource
@@ -292,6 +302,10 @@ public actor CodeContext<Connection: LanguageServerConnection> {
 
     /// Cancels the index loop task, the index pass task and each LSP index task when a caller
     /// never calls `stop()`.
+    ///
+    /// None of those tasks holds the context while it waits: each one holds it only during one
+    /// pass or one iteration (see `weakReference`). Thus a context that no caller holds deinits,
+    /// at the latest after its current pass, and this `deinit` ends the tasks.
     ///
     /// An actor `deinit` cannot `await`, thus this does not stop the watcher, and it does not
     /// shut down an LSP daemon. A language server process stops only when the last reference to
@@ -396,28 +410,14 @@ public actor CodeContext<Connection: LanguageServerConnection> {
 
             watcher = await startWatcher()
 
-            firstIndexPass = .running(waiters: [])
-            indexLoopTask = Task { [weak self] in
-                await self?.runIndexLoop()
+            firstIndexPass = .running(waiters: [:])
+            let context = weakReference
+            indexLoopTask = Task { [clock] in
+                await Self.runIndexLoop(reference: context, clock: clock)
             }
 
             lspIndexTasks = specs.compactMap { spec in
-                let extensions = Self.extensions(forCommand: spec.command)
-                guard !extensions.isEmpty else { return nil }
-                return Task { [weak self] in
-                    guard let self else { return }
-                    try? await LSPIndexWorker<Connection>.run(
-                        store: self.store,
-                        rootDirectory: self.rootDirectory,
-                        pathFilter: self.pathFilter,
-                        extensions: extensions,
-                        sessionProvider: { [weak self] in
-                            await self?.supervisor.session(forFileExtension: extensions[0])
-                        },
-                        clock: self.clock,
-                        metrics: self.metrics
-                    )
-                }
+                makeLspIndexTask(extensions: Self.extensions(forCommand: spec.command))
             }
         } catch {
             // Nothing above spawns a task or starts the watcher until every throwing step has
@@ -429,6 +429,41 @@ public actor CodeContext<Connection: LanguageServerConnection> {
             await supervisor.shutdown()
             isStarted = false
             throw error
+        }
+    }
+
+    /// A function that gives this context while a caller holds it, and `nil` after it deinits.
+    ///
+    /// A task that runs for the life of this context keeps this function, not the context. It
+    /// holds the context only while one iteration runs, thus a context that a host drops with no
+    /// `stop()` deinits, and its `deinit` cancels the task.
+    private nonisolated var weakReference: @Sendable () -> CodeContext? {
+        { [weak self] in self }
+    }
+
+    /// Makes the LSP index task of one server spec: it runs `LSPIndexWorker.run(...)` until it is
+    /// cancelled.
+    ///
+    /// The task holds the parts of this context that the worker reads, and not the context
+    /// itself: the worker reads the session of the server through a weak reference at each
+    /// request. Thus the task does not keep a dropped context alive.
+    /// - Parameter extensions: The file extensions of the server.
+    /// - Returns: The task, or `nil` when the server has no file extension.
+    private func makeLspIndexTask(extensions: [String]) -> Task<Void, Never>? {
+        guard let firstExtension = extensions.first else { return nil }
+        let context = weakReference
+        return Task { [store, rootDirectory, pathFilter, clock, metrics] in
+            try? await LSPIndexWorker<Connection>.run(
+                store: store,
+                rootDirectory: rootDirectory,
+                pathFilter: pathFilter,
+                extensions: extensions,
+                sessionProvider: {
+                    await context()?.supervisor.session(forFileExtension: firstExtension)
+                },
+                clock: clock,
+                metrics: metrics
+            )
         }
     }
 
@@ -475,9 +510,13 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// request from this workspace is still running once this method returns.
     ///
     /// A call during an index pass cancels that pass. The pass looks for cancellation
-    /// before each file and before each embedding batch, thus this method waits for one
-    /// embedding batch at most. Each `waitForFirstIndexPass()` call that waits then returns, and
-    /// each `rebuildIndex(layer:)` call that waits throws `CancellationError`.
+    /// before each file and before each embedding batch, and an embed call in flight ends at the
+    /// cancel also when the embedder ignores the cancel (see `BoundedEmbedder`). Thus this method
+    /// does not wait for the embedder. Each `waitForFirstIndexPass()` call that waits then
+    /// returns, and each `rebuildIndex(layer:)` call that waits throws `CancellationError`.
+    ///
+    /// The method also ends the stream of each `changes(after:)` subscription of `indexChanges`,
+    /// with no error. The change log stays open: a later subscription gets a new stream.
     ///
     /// Does not close `store` itself: this facade's indexed ops (`getSymbol(...)`,
     /// `searchSymbol(...)`, etc.) remain queryable against the on-disk index after `stop()`, so
@@ -519,6 +558,8 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         watcher = nil
 
         await supervisor.shutdown()
+
+        await indexChanges.finishAll()
     }
 
     /// Waits until the first index pass after `start()` is complete.
@@ -528,25 +569,50 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// method after `start()`. A caller that can use a partial index does not call it.
     ///
     /// The method returns immediately when no first pass runs: before `start()`, after the pass
-    /// is complete, and after `stop()`. It also returns when the pass fails or when `stop()`
-    /// cancels the pass. Thus read `indexStatus()` to see how much of the index is complete.
-    /// LSP indexing is not part of this pass, because it continues in its own tasks.
+    /// is complete, and after `stop()`. It also returns when the pass fails, when `stop()`
+    /// cancels the pass, and when the task of the caller is cancelled. Thus read `indexStatus()`
+    /// to see how much of the index is complete. LSP indexing is not part of this pass, because
+    /// it continues in its own tasks.
     public func waitForFirstIndexPass() async {
         guard case .running = firstIndexPass else { return }
-        await withCheckedContinuation { continuation in
-            addFirstIndexPassWaiter(continuation)
+        let waiterID = nextFirstIndexPassWaiterID
+        nextFirstIndexPassWaiterID += 1
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                addFirstIndexPassWaiter(continuation, id: waiterID)
+            }
+        } onCancel: {
+            // The cancellation handler is synchronous, thus it needs a task to get into the actor.
+            Task { await self.cancelFirstIndexPassWaiter(id: waiterID) }
         }
     }
 
     /// Records one `waitForFirstIndexPass()` call that waits, or resumes it immediately when
-    /// the first pass does not run.
-    /// - Parameter continuation: The continuation of the call that waits.
-    private func addFirstIndexPassWaiter(_ continuation: CheckedContinuation<Void, Never>) {
-        guard case .running(let waiters) = firstIndexPass else {
+    /// the first pass does not run or the task of the call is already cancelled.
+    ///
+    /// The call does not wait when its task is already cancelled, because the cancellation
+    /// handler ran before this record and found no waiter.
+    /// - Parameters:
+    ///   - continuation: The continuation of the call that waits.
+    ///   - id: The wait identifier of the call.
+    private func addFirstIndexPassWaiter(_ continuation: CheckedContinuation<Void, Never>, id: Int) {
+        guard !Task.isCancelled, case .running(var waiters) = firstIndexPass else {
             continuation.resume()
             return
         }
-        firstIndexPass = .running(waiters: waiters + [continuation])
+        waiters[id] = continuation
+        firstIndexPass = .running(waiters: waiters)
+    }
+
+    /// Ends the wait of one `waitForFirstIndexPass()` call whose task is cancelled. A call for a
+    /// caller that does not wait is a no-op.
+    /// - Parameter id: The wait identifier of the call.
+    private func cancelFirstIndexPassWaiter(id: Int) {
+        guard case .running(var waiters) = firstIndexPass, let continuation = waiters.removeValue(forKey: id) else {
+            return
+        }
+        firstIndexPass = .running(waiters: waiters)
+        continuation.resume()
     }
 
     /// Marks the first index pass as not running and resumes each call that waits for it.
@@ -554,7 +620,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     private func finishFirstIndexPass() {
         guard case .running(let waiters) = firstIndexPass else { return }
         firstIndexPass = .notRunning
-        for waiter in waiters {
+        for waiter in waiters.values {
             waiter.resume()
         }
     }
@@ -1032,22 +1098,34 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// A sleep with no pass still republishes `state.indexing`. Each `LSPIndexWorker` indexes its
     /// files outside a pass, thus this refresh is the one that shows its progress, and that makes
     /// `state.isReady` `true` when the last LSP file is indexed.
-    private func runIndexLoop() async {
-        await runFirstIndexPass()
+    ///
+    /// The loop holds the context only during the first pass and during one iteration, not during
+    /// its sleep. Thus a context that a host drops with no `stop()` deinits, and the loop ends.
+    /// - Parameters:
+    ///   - reference: Gives the context, or `nil` after it deinits.
+    ///   - clock: The clock of the idle sleep.
+    private static func runIndexLoop(reference: @Sendable () -> CodeContext?, clock: any Clock<Duration>) async {
+        await reference()?.runFirstIndexPass()
         while !Task.isCancelled {
             do {
-                try await clock.sleep(for: Self.indexLoopIdleSleep)
+                try await clock.sleep(for: indexLoopIdleSleep)
             } catch {
                 return
             }
-            guard !Task.isCancelled else { return }
-            if await hasIndexPassWork() {
-                try? await requestIndexPassAndWait()
-            } else {
-                await publishIndexingStatus()
-            }
-            await publishServersStatus()
+            guard !Task.isCancelled, let context = reference() else { return }
+            await context.runIndexLoopIteration()
         }
+    }
+
+    /// Runs one iteration of the index loop after its sleep: a pass when the store has work for
+    /// a pass, else a refresh of `state.indexing`, and then a refresh of `state.servers`.
+    private func runIndexLoopIteration() async {
+        if await hasIndexPassWork() {
+            try? await requestIndexPassAndWait()
+        } else {
+            await publishIndexingStatus()
+        }
+        await publishServersStatus()
     }
 
     /// Tells if an index pass has work: a file waits for the tree-sitter layer, a file waits for
@@ -1117,8 +1195,9 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     private func requestIndexPass() -> Int {
         requestedIndexPassCount += 1
         if indexPassTask == nil {
-            indexPassTask = Task { [weak self] in
-                await self?.runRequestedIndexPasses()
+            let context = weakReference
+            indexPassTask = Task {
+                await Self.runRequestedIndexPasses(reference: context)
             }
         }
         return requestedIndexPassCount
@@ -1187,15 +1266,29 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// stays does not make a loop without end, and the index loop tries again after its sleep.
     /// When `stop()` cancels the task, each caller that continues to wait gets
     /// `CancellationError`.
-    private func runRequestedIndexPasses() async {
-        while servedIndexPassCount < requestedIndexPassCount, !Task.isCancelled {
-            let request = requestedIndexPassCount
-            let result = await indexPassResult()
-            servedIndexPassCount = request
-            resumeIndexPassWaiters(upTo: request, with: result)
+    ///
+    /// The task holds the context only during one pass, thus a context that a host drops with no
+    /// `stop()` deinits after its current pass.
+    /// - Parameter reference: Gives the context, or `nil` after it deinits.
+    private static func runRequestedIndexPasses(reference: @Sendable () -> CodeContext?) async {
+        while let context = reference(), await context.runNextRequestedIndexPass() {}
+    }
+
+    /// Runs one pass for the requests that wait, or ends the pass task when no request waits or
+    /// the task is cancelled.
+    /// - Returns: `true` when a pass ran, thus the pass task looks for a request again; `false`
+    ///   when the pass task ends.
+    private func runNextRequestedIndexPass() async -> Bool {
+        guard servedIndexPassCount < requestedIndexPassCount, !Task.isCancelled else {
+            indexPassTask = nil
+            resumeIndexPassWaiters(upTo: requestedIndexPassCount, with: .failure(CancellationError()))
+            return false
         }
-        indexPassTask = nil
-        resumeIndexPassWaiters(upTo: requestedIndexPassCount, with: .failure(CancellationError()))
+        let request = requestedIndexPassCount
+        let result = await indexPassResult()
+        servedIndexPassCount = request
+        resumeIndexPassWaiters(upTo: request, with: result)
+        return true
     }
 
     /// Cancels the pass task and waits until it is complete, for `stop()`.
@@ -1363,6 +1456,21 @@ public actor CodeContext<Connection: LanguageServerConnection> {
 internal enum CodeContextTiming {
     /// The number of milliseconds in the idle sleep of the index loop between two passes.
     static let indexLoopIdleSleepMilliseconds = 300
+
+    /// The number of minutes in `embedCallTimeout`.
+    static let embedCallTimeoutMinutes = 10
+
+    /// The longest time that one embed call of a context waits for the embedder of the host.
+    ///
+    /// The deadline is long on purpose. One call embeds one batch of
+    /// `TreeSitterWorker.defaultEmbeddingBatchSize` texts, and the first call of an embedder can
+    /// load, or download, its model. A slow call that times out is not lost: the pass skips its
+    /// files, and a later pass embeds them again. The deadline is for an embedder that does not
+    /// answer at all; `stop()` does not wait for it, because each call also ends at a cancel.
+    static let embedCallTimeout: Duration = .seconds(embedCallTimeoutMinutes * secondsPerMinute)
+
+    /// The number of seconds in a minute.
+    private static let secondsPerMinute = 60
 }
 
 extension CodeContext where Connection == ProcessLanguageServerConnection {

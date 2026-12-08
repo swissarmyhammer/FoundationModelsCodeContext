@@ -770,4 +770,60 @@ struct CodeContextStartTests {
             }
         }
     }
+
+    // MARK: - A context that the host drops
+
+    /// The longest real time that a test waits for a dropped context to deinit, or for a stream
+    /// that `stop()` ends to end. Each of them occurs in some milliseconds.
+    private static let endTimeout: Duration = .seconds(10)
+
+    /// Starts a context that manages one Rust server, waits for its first index pass, and drops it
+    /// with no `stop()`.
+    /// - Parameters:
+    ///   - root: The workspace root of the context.
+    ///   - binaryDirectory: The directory that gets the fake binary of the Rust server.
+    /// - Returns: A weak reference to the dropped context.
+    private static func startAndDropRustContext(root: URL, binaryDirectory: URL) async throws -> WeakContext {
+        let context = try await makeRustContext(root: root, binaryDirectory: binaryDirectory)
+        try await context.start()
+        await context.waitForFirstIndexPass()
+        return WeakContext(context)
+    }
+
+    /// The LSP index task of a context does not hold the context, thus a context that the host
+    /// drops with no `stop()` deinits, and its `deinit` cancels the task.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aContextWithALanguageServerDroppedWithoutStopDeinits() async throws {
+        try await withTemporaryWorkspace { root in
+            try await withTemporaryWorkspace { binaryDirectory in
+                let dropped = try await Self.startAndDropRustContext(root: root, binaryDirectory: binaryDirectory)
+
+                let didDeinit = try await waitUntil(timeout: Self.endTimeout) { dropped.context == nil }
+
+                #expect(didDeinit, "a context with an LSP index task must deinit when no caller holds it")
+            }
+        }
+    }
+
+    /// `stop()` ends each `changes(after:)` subscription of the index change log, thus a
+    /// subscriber of a stopped context does not wait for all time.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func stopEndsEachChangesSubscription() async throws {
+        try await withTemporaryWorkspace { root in
+            let context = try await Self.makeCodeContext(rootDirectory: root, embedder: nil)
+            try await context.start()
+            let changes = await context.indexChanges.changes(after: nil)
+            let endFlag = TaskEndFlag()
+            let reader = Task {
+                defer { endFlag.markEnded() }
+                for try await _ in changes {}
+            }
+
+            await context.stop()
+            let ended = try await waitUntil(timeout: Self.endTimeout) { endFlag.hasEnded }
+            reader.cancel()
+
+            #expect(ended, "stop() must end each changes(after:) subscription")
+        }
+    }
 }

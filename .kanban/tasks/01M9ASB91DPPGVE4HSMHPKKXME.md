@@ -141,11 +141,27 @@ comments:
     - files: Sources/FoundationModelsCodeContext/GraphQL/{CodeContextGraphSearchTypes, CodeContextGraphSchema, CodeContextGraphSymbolCatalog}.swift; Tests/FoundationModelsCodeContextTests/{CodeContextGraphTests, CodeContextGraphSearchTests}.swift. All 3 findings of 2026-12-08 14:20 checked.
     - next: /review
   timestamp: 2026-12-08T20:39:02.927304+00:00
+- actor: claude-code
+  id: 01m9br2hkqyqyg83nb7s64hk5x
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (8847eed) — 0 findings (confirmed 0, refuted 0, attempted 7, failed 0, skipped 0); 5 files reviewed, 2 .kanban/ files excluded by .reviewignore. All 3 prior findings (2026-12-08 14:20) are checked. code-hygiene/dead-code-swift is unavailable (known tool fault); the engine falls back to the AI dead-code rule.
+    - next: task moved to done
+  timestamp: 2026-12-08T21:13:39.703320+00:00
+- actor: claude-code
+  id: 01m9br2y3dk2cprpmcpx7dvawc
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 5 files (CodeContextGraphFileEdge for every place type, renderBody doc name, one withGraph(files:committed:) setup)
+    - test: green — remote swift test 1283 passed; remote IntegrationTests 23 passed, 0 skipped; lint clean; local build ok
+    - commit: 8847eed
+    - review: clean — 0 findings (dead-code-swift unavailable, the known tool fault)
+  timestamp: 2026-12-08T21:13:52.493142+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
-position_column: doing
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ff9980
 title: 'Code graph: the search and analysis queries (searchCode, searchSymbols, workspaceSymbols, grep, duplicates, queryAst, blastRadius)'
 ---
 Part of ^qyba2gf. Build after the File and Symbol nodes task (it gives the page shape and `Symbol`) and the SDL design ^v652405. Additive to the `codeContext` endpoint.

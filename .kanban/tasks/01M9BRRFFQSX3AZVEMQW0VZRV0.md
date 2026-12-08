@@ -1,0 +1,22 @@
+---
+assignees:
+- claude-code
+depends_on:
+- 01M9BR8Y15KR95MRG1BC33N4D2
+position_column: todo
+position_ordinal: 8d80
+title: 'The `code` noun tool: one OperationTool with search code, search symbols, detect projects'
+---
+Decision of the coordinator (swissarmyhammer-f0), 2026-12-08. Part of ^qyba2gf. Do it after the stop() hang fix ^c33n4d2.
+
+The user's tool table has a noun tool `code` with three tool operations: `search code`, `search symbols`, `detect projects`. Everything else of code is GraphQL only. Multitool began to build `code`, then stopped: this package already declares those three as `@Operation` types (`search code` and `search symbol` in the internal tool `code_search`, `detect projects` in `code_index`), and a second copy would be wrong. THIS package owns the `code` noun tool.
+
+- [ ] ONE `code` OperationTool (a public type; give its name to Multitool) with exactly those three operations, at tool exposure. Reuse the existing `@Operation` types; do not copy them.
+- [ ] The op name is `search symbols` (plural, as in the table). The noun table may keep `symbol` as the singular, with the plural resolved, so `search symbol` stays an alias.
+- [ ] Standard pages (`first`/`after`, the shared page shape) and the shared error codes.
+- [ ] `operationDescriptor(for:)`, so the host can look an operation up.
+- [ ] The short model form. Say what `ModelOperationName` gives for each op. The rule: `code({ op: "search code" })` keeps its noun where the noun is not the tool's noun. Write down the model form of `search symbols` and `detect projects`.
+- [ ] NOT mounted now. `CodeContextTools.make` keeps its three hand-written tools until step 5 (^jj4qjdh). Multitool mounts `code` at the mount step, so there is no host break.
+- [ ] The other operations (navigation, index, analysis) are GraphQL only. Their `exposure:` is the branch work of ^yye7mrt, not this card.
+- [ ] Tests: the tool's `op` choices are exactly the three; each op runs; the descriptor lookup works; the model form is as stated.
+- [ ] Send foundationmodelsmultitool-29 and swissarmyhammer-f0 the commit id and the type name to mount. #cross-repo #tools

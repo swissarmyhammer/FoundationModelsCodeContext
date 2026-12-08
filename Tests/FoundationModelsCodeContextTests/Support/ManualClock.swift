@@ -67,6 +67,17 @@ final class ManualClock: Clock, @unchecked Sendable {
         return waiters.count
     }
 
+    /// The number of `sleep(until:tolerance:)` calls up to now, the calls that already returned
+    /// included.
+    ///
+    /// A loop that sleeps on this clock between its iterations makes one call per iteration. A test
+    /// reads it to show that such a loop stopped: the count does not grow when the clock advances.
+    var sleepCallCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return nextWaiterToken
+    }
+
     /// The smallest duration this clock can represent; effectively unlimited precision.
     var minimumResolution: Duration { .nanoseconds(1) }
 
