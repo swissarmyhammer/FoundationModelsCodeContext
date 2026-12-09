@@ -95,10 +95,27 @@ comments:
     - evidence: /tmp/sah-build swift test 1369/118 passed, 0 failed, 0 skipped (implement step's full run on this tree); swift format lint -s -r Sources Tests IntegrationTests Package.swift exit 0. IntegrationTests not re-run: only unit-test files changed, which that package does not compile; it was 23/23 on 877949f with the same Sources.
     - next: commit, review HEAD~1..HEAD
   timestamp: 2026-12-09T21:45:41.235942+00:00
+- actor: claude-code
+  id: 01m9ecc4jfyxzp20jnehqd50xa
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (9c18f33) — 0 findings, 0 confirmed, 0 refuted (7 attempted, 0 failed); 3 files reviewed, 2 .kanban files ignored. Prior findings CodeContextGraphGateTests.swift:137 and SkillDocumentsTests.swift:119 are both checked and resolved: ToolContext wrapping now lives only in CodeContextGraphTests.run(_:on:in:) and runAsModelRun(_:on:).
+    - next: orchestrator merges to main and sends the id to Extras, foundationmodelsacpagent-76 and the coordinator (last subtask).
+  timestamp: 2026-12-09T21:46:54.415478+00:00
+- actor: claude-code
+  id: 01m9eccef603ryr7tmjpjjanh9
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 3 test files (one run-context helper)
+    - test: green — swift test 1369/118, 0 skipped; lint clean; IntegrationTests not re-run (test-only change; 23/23 on 877949f)
+    - commit: 9c18f33 (branch gate-required)
+    - review: clean — 0 findings; both prior findings resolved
+    - merge: to main now.
+  timestamp: 2026-12-09T21:47:04.550743+00:00
 depends_on:
 - 01M9E3W1C8B9SHKQF6ZACYEQWT
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffa980
 title: Extras `GraphQLGate.check` requires `refusesUnknownCaller:` — update CodeContextGraphFieldMarksTests
 ---
 Asked by Extras (foundationmodelsextras-4c, 2026-12-09). Extras main 2dc506a makes `refusesUnknownCaller: Bool` a REQUIRED argument of `GraphQLGate.check`.
