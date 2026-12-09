@@ -31,10 +31,26 @@ comments:
     - For Extras (fit questions, not check failures): (1) the full check needs a `NounAliasTable`, but a `.graph` group with no noun (`code`) has none, so the package picks the noun of its search (`symbol`). Should Extras give `problems(group:tool:…)` a no-noun form for a graph group, as `problems(graphGroup:)` uses `placeholderNoun`? (2) `toolGuidance` for a no-noun group writes "Code are managed through GraphQL" (items = the group name). The grammar fails for `code`. (3) The open flag from ^qps3cwc: `countedFiltersLine` says "The total of list", but a `.graph` group has no `list`.
     - next: /review
   timestamp: 2026-12-09T06:19:43.894825+00:00
+- actor: claude-code
+  id: 01m9cqk5rh4sb480gez49qv8aj
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (5f18496) — 0 findings (7 attempted, 0 confirmed, 1 refuted, 0 failed); 1 file reviewed, 4 .kanban/ files excluded by .reviewignore. Validator rule code-hygiene/dead-code-swift is unavailable (code-hygiene has no dead-code-swift rule; only dart/go/python/rust/typescript variants plus generic dead-code).
+    - next: none — task moved to done.
+  timestamp: 2026-12-09T06:24:30.481500+00:00
+- actor: claude-code
+  id: 01m9cqkczjykxhzgsbm78shejt
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — 1 test file (theGroupAndItsToolConform beside theEndpointConforms); branch parts split to ^8jz0csk
+    - test: green — sah-build-first swift test 1348 passed; IntegrationTests 23 passed; lint clean; build ok
+    - commit: 5f18496
+    - review: clean — 0 findings
+  timestamp: 2026-12-09T06:24:37.874996+00:00
 depends_on:
 - 01M9ASBMECZD6TWXQ65QPS3CWC
-position_column: doing
-position_ordinal: '8380'
+position_column: done
+position_ordinal: ffa080
 title: 'Step 3 (HELD): move the endpoint test to the Extras group check'
 ---
 RELEASED (coordinator, step 3 first half). Part of ^qyba2gf. On `main` the catalog test runs the Extras group check beside the old check. The parts that can hold only on the `code-tool` branch, or at step 5 (exposure on each op, the check against `CodeTool` with its model view, the GraphQL-only guidance lines), moved to a card of their own: "Group check on the `code-tool` branch".
