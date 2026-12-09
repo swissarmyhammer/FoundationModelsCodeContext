@@ -193,8 +193,7 @@ struct CodeContextGraphGateTests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
     func theStreamOfADenialEndsAfterOneResponse(denied: DeniedDocument) async throws {
         let graph = try Self.graph(over: StopSpyOperating())
-        let stream = try await graph.subscribe(
-            query: denied.document, variables: [:], operationName: nil, viewer: denied.viewer)
+        let stream = try await Self.subscribeStream(of: denied, on: graph)
 
         var responses = 0
         for try await _ in stream {
@@ -243,6 +242,20 @@ struct CodeContextGraphGateTests {
         return try #require(denial).responseJSON()
     }
 
+    /// Sends a denied document to `subscribe`, from its caller.
+    ///
+    /// - Parameters:
+    ///   - denied: The denied document.
+    ///   - graph: The endpoint.
+    /// - Returns: The stream of JSON responses.
+    /// - Throws: A fault of the endpoint.
+    private static func subscribeStream(
+        of denied: DeniedDocument, on graph: CodeContextGraph
+    ) async throws -> AsyncThrowingStream<String, Error> {
+        try await graph.subscribe(
+            query: denied.document, variables: [:], operationName: nil, viewer: denied.viewer)
+    }
+
     /// Gives the first response of a denied document that its caller sends
     /// to `subscribe`.
     ///
@@ -255,8 +268,7 @@ struct CodeContextGraphGateTests {
     private static func firstSubscribeResponse(
         of denied: DeniedDocument, on graph: CodeContextGraph
     ) async throws -> String {
-        let stream = try await graph.subscribe(
-            query: denied.document, variables: [:], operationName: nil, viewer: denied.viewer)
+        let stream = try await subscribeStream(of: denied, on: graph)
         var iterator = stream.makeAsyncIterator()
         return try #require(try await iterator.next())
     }

@@ -36,6 +36,36 @@ comments:
     - evidence: /tmp/sah-build swift test 1373/118 passed, 0 failed, 0 skipped; IntegrationTests (venv on PATH) 25/18 passed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift clean; only the allowed mlx warning
     - next: commit, review
   timestamp: 2026-12-09T22:41:02.218332+00:00
+- actor: claude-code
+  id: 01m9efjh9f03m1z1mt3gy6ffd1
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (53fe8ce): 1 finding (1 confirmed, 1 refuted, 7 attempted, 0 failed) — Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift:196 reuse/reuse. Driver checks of the asks: execute and subscribe both return `denial.responseJSON()` for any non-nil `GraphQLGate.check` result and reach `api.respond` / `api.subscribe` only on nil, so no code is passed on to the engine; the table tests assert `spy.calls.value == 0` through execute and subscribe for unparsed, wrongFieldName and unknownCaller; the three folded unknown-caller tests were not weakened (stops == 0 became calls == 0, the code check stays through execute, subscribe now asserts byte equality with the gate's own denial).
+    - next: implementer extracts one subscribe-stream helper used by both `firstSubscribeResponse` and `theStreamOfADenialEndsAfterOneResponse`; then re-review.
+  timestamp: 2026-12-09T22:42:49.775629+00:00
+- actor: claude-code
+  id: 01m9efjzf8eq63j2955wam4zhz
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 3 files (gate gets nameHints; denial tests with a resolver-call count)
+    - test: green — swift test 1373/118, 0 skipped; IntegrationTests 25/18, 0 skipped; lint clean
+    - commit: 53fe8ce (branch gate-final)
+    - review: findings — Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift:196 (subscribe call duplicated)
+  timestamp: 2026-12-09T22:43:04.296964+00:00
+- actor: claude-code
+  id: 01m9efp9sd0ztak6w1mz6qagwh
+  text: |-
+    ### implement — changed
+    - evidence: 1 file — Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift: new private helper `subscribeStream(of:on:)` holds the only `graph.subscribe(...)` call in the file; `firstSubscribeResponse` and `theStreamOfADenialEndsAfterOneResponse` both use it. Finding :196 reuse/reuse flipped to [x]. `/tmp/sah-build swift test --filter CodeContextGraphGate`: 8 tests in 1 suite passed; `/tmp/sah-build swift test`: 1373 tests in 118 suites passed, 0 failures; only the allowed mlx-swift_Cmlx "missing creator" warning; `swift format lint -s -r Tests` clean.
+    - next: /review (re-review of the finding), then the last subtask (merge to main, send the id).
+  timestamp: 2026-12-09T22:44:53.165096+00:00
+- actor: claude-code
+  id: 01m9efpjghhq5pvehpgnn16x9t
+  text: |-
+    ### test — green
+    - evidence: /tmp/sah-build swift test 1373/118 passed, 0 failed (implement step's full run on this tree); swift format lint clean. IntegrationTests not re-run: one unit-test file changed, which that package does not compile; 25/25 with 0 skipped on 53fe8ce with the same Sources.
+    - next: commit, review HEAD~1..HEAD
+  timestamp: 2026-12-09T22:45:02.097195+00:00
 depends_on:
 - 01M9E7CGC8MRCNN2F844DN9TR9
 position_column: doing
@@ -50,3 +80,12 @@ Our doors (CodeContextGraph.execute / subscribe, since ^tw8zb5y afe1557) return 
 - [x] Confirm no door passes a denied document on to the engine for ANY code (UNKNOWN_CALLER, CHILD_RUN, PERSON_ONLY, UNMARKED_MUTATION, GATE_CANNOT_CHECK, GRAPHQL_PARSE_FAILED, GRAPHQL_VALIDATION_FAILED).
 - [x] Tests: a document the gate denies reaches no resolver (a count of resolver calls is 0) — at least for a parse failure, a validation failure (wrong field name) and UNKNOWN_CALLER, through `execute`; and `subscribe` returns the denial for them. Existing tests that expected the engine's own error for a bad document now see the gate's response: adapt them to the gate's codes and `extensions.correction`.
 - [ ] Full run, review, merge to main, send the id to the coordinator, foundationmodelsacpagent-76 and Extras. #cross-repo
+
+## Review Findings (2026-12-09 16:41)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 3 file(s) reviewed, 4 not reviewed.
+
+> 4 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 4 file(s)
+
+- [x] `Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift:196` `reuse/reuse` — The test `theStreamOfADenialEndsAfterOneResponse` re-inlines the `graph.subscribe(query:variables:operationName:viewer:)` call that the helper `firstSubscribeResponse` already makes with the same arguments. Two copies of the same call setup in one file will drift apart if the subscribe signature or the denied-document arguments change, and only one of them gets fixed. Have `theStreamOfADenialEndsAfterOneResponse` obtain its stream from a shared helper (e.g. extract `subscribeStream(of:on:)` from `firstSubscribeResponse` and call it from both), so the subscribe call lives in one place.
