@@ -10,12 +10,22 @@ import Testing
 /// directly does not go around the gate of the composed endpoint.
 ///
 /// Each test runs the `stopLanguageServers` mutation on an endpoint over
-/// ``StopSpyOperating``, whose count of stops tells if the mutation ran.
+/// ``StopSpyOperating``, whose count of stops tells if the mutation ran, and
+/// whose count of calls tells if any resolver ran. A denial of the gate is
+/// final at the door: for each code, the door gives the response of the gate
+/// and passes no denied document on to the engine.
 struct CodeContextGraphGateTests {
     // MARK: - Constants
 
+    /// The field of a server that the mutation of each test selects.
+    private static let realFieldName = "command"
+
+    /// A wrong name of ``realFieldName``, in the document of
+    /// ``DeniedDocument/wrongFieldName``.
+    private static let wrongFieldName = "commnd"
+
     /// The mutation of each test.
-    private static let stopDocument = "mutation { stopLanguageServers { command } }"
+    private static let stopDocument = "mutation { stopLanguageServers { \(realFieldName) } }"
 
     // MARK: - Origins
 
@@ -51,45 +61,147 @@ struct CodeContextGraphGateTests {
         #expect(await spy.stops.value == 1)
     }
 
-    /// An unknown caller (no viewer, no `ToolContext`, not a child run) gets
-    /// `UNKNOWN_CALLER`.
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func anUnknownCallerGetsUnknownCaller() async throws {
-        let graph = try Self.graph(over: StopSpyOperating())
+    // MARK: - Denied documents
 
-        let response = try await graph.execute(
-            query: Self.stopDocument, variables: [:], operationName: nil, viewer: nil)
+    /// A document that the gate of the direct doors denies: the denial is
+    /// final at the door, so no resolver runs, and the response is the one of
+    /// the gate, never an error of the engine.
+    enum DeniedDocument: String, CaseIterable, CustomTestStringConvertible {
+        /// A document that does not parse, sent by a person.
+        case unparsed
 
-        #expect(try CodeContextGraphTests.codes(of: response) == [GraphQLFieldDenial.unknownCallerCode])
+        /// A document with a wrong field name, sent by a person.
+        case wrongFieldName
+
+        /// The mutation, sent by an unknown caller: no viewer, no
+        /// `ToolContext`, not a child run.
+        case unknownCaller
+
+        /// The document.
+        var document: String {
+            switch self {
+            case .unparsed:
+                "mutation { stopLanguageServers { \(CodeContextGraphGateTests.realFieldName) }"
+            case .wrongFieldName:
+                "mutation { stopLanguageServers { \(CodeContextGraphGateTests.wrongFieldName) } }"
+            case .unknownCaller:
+                CodeContextGraphGateTests.stopDocument
+            }
+        }
+
+        /// The viewer of the call: a person, so that the unknown-caller rule
+        /// is not the denial of a bad document, or `nil` for the unknown
+        /// caller.
+        var viewer: GraphQLViewer? {
+            switch self {
+            case .unparsed, .wrongFieldName:
+                CodeContextGraphTests.person
+            case .unknownCaller:
+                nil
+            }
+        }
+
+        /// The code of the denial.
+        var code: String {
+            switch self {
+            case .unparsed:
+                GraphQLToolkitError.graphQLParseFailed(detail: "").code
+            case .wrongFieldName:
+                GraphQLToolkitError.graphQLValidationFailed(detail: "").code
+            case .unknownCaller:
+                GraphQLFieldDenial.unknownCallerCode
+            }
+        }
+
+        /// The name of the document in the test report.
+        var testDescription: String {
+            rawValue
+        }
     }
 
-    /// The mutation of an unknown caller applies nothing: the stop is never
-    /// called.
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func theMutationOfAnUnknownCallerAppliesNothing() async throws {
+    /// A denied document reaches no resolver through `execute`: no operation
+    /// of the fake is called.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
+    func aDeniedDocumentReachesNoResolver(denied: DeniedDocument) async throws {
         let spy = StopSpyOperating()
         let graph = try Self.graph(over: spy)
 
-        _ = try await graph.execute(query: Self.stopDocument, variables: [:], operationName: nil, viewer: nil)
+        _ = try await Self.execute(denied, on: graph)
 
-        #expect(await spy.stops.value == 0)
+        #expect(await spy.calls.value == 0)
+    }
+
+    /// `execute` gives the code of the denial of the gate.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
+    func executeGivesTheCodeOfTheDenial(denied: DeniedDocument) async throws {
+        let graph = try Self.graph(over: StopSpyOperating())
+
+        let response = try await Self.execute(denied, on: graph)
+
+        #expect(try CodeContextGraphTests.codes(of: response) == [denied.code])
+    }
+
+    /// `execute` gives the response of the gate itself, never the error of
+    /// the engine for the same document.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
+    func executeGivesTheResponseOfTheGate(denied: DeniedDocument) async throws {
+        let graph = try Self.graph(over: StopSpyOperating())
+
+        let response = try await Self.execute(denied, on: graph)
+
+        #expect(response == (try await Self.gateResponse(of: denied, on: graph)))
+    }
+
+    /// The denial of a wrong field name corrects it: its
+    /// `extensions.correction` names the real field.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func theDenialOfAWrongFieldNameNamesTheRealField() async throws {
+        let graph = try Self.graph(over: StopSpyOperating())
+
+        let response = try await Self.execute(.wrongFieldName, on: graph)
+
+        #expect(try CodeContextGraphTests.corrections(of: response).first?.contains("\"\(Self.realFieldName)\"") == true)
     }
 
     // MARK: - subscribe
 
-    /// The gate runs on `subscribe` too. A feed changes nothing, so the
-    /// unknown-caller rule lets a subscription pass, and the marks of this
-    /// endpoint refuse no subscription: each mark allows an external viewer,
-    /// and none is person-only or parent-only. A mutation document sent to
-    /// this door is the call that the gate refuses: the stream gives one
-    /// response with `UNKNOWN_CALLER`.
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func anUnknownCallerGetsUnknownCallerThroughSubscribe() async throws {
+    /// A denied document reaches no resolver through `subscribe`. A feed
+    /// changes nothing, so the unknown-caller rule lets a subscription pass;
+    /// a mutation document sent to this door is the call that the gate
+    /// refuses.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
+    func aDeniedDocumentReachesNoResolverThroughSubscribe(denied: DeniedDocument) async throws {
+        let spy = StopSpyOperating()
+        let graph = try Self.graph(over: spy)
+
+        _ = try await Self.firstSubscribeResponse(of: denied, on: graph)
+
+        #expect(await spy.calls.value == 0)
+    }
+
+    /// The first response of `subscribe` is the response of the gate itself.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
+    func subscribeGivesTheResponseOfTheGate(denied: DeniedDocument) async throws {
         let graph = try Self.graph(over: StopSpyOperating())
 
-        let response = try await Self.firstSubscribeResponse(of: Self.stopDocument, on: graph)
+        let response = try await Self.firstSubscribeResponse(of: denied, on: graph)
 
-        #expect(try CodeContextGraphTests.codes(of: response) == [GraphQLFieldDenial.unknownCallerCode])
+        #expect(response == (try await Self.gateResponse(of: denied, on: graph)))
+    }
+
+    /// The stream of a denial of `subscribe` ends after its one response.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
+    func theStreamOfADenialEndsAfterOneResponse(denied: DeniedDocument) async throws {
+        let graph = try Self.graph(over: StopSpyOperating())
+        let stream = try await graph.subscribe(
+            query: denied.document, variables: [:], operationName: nil, viewer: denied.viewer)
+
+        var responses = 0
+        for try await _ in stream {
+            responses += 1
+        }
+
+        #expect(responses == 1)
     }
 
     // MARK: - Helpers
@@ -104,17 +216,47 @@ struct CodeContextGraphGateTests {
             operating: operating, rootDirectory: FileManager.default.temporaryDirectory, changeLog: ChangeLog())
     }
 
-    /// Gives the first response of a document that an unknown caller sends
+    /// Runs a denied document through `execute`, from its caller.
+    ///
+    /// - Parameters:
+    ///   - denied: The denied document.
+    ///   - graph: The endpoint.
+    /// - Returns: The JSON text of the response.
+    /// - Throws: A fault of the endpoint.
+    private static func execute(_ denied: DeniedDocument, on graph: CodeContextGraph) async throws -> String {
+        try await graph.execute(query: denied.document, variables: [:], operationName: nil, viewer: denied.viewer)
+    }
+
+    /// Gives the response of the gate itself for a denied document: the
+    /// denial of `GraphQLGate.check` as the direct doors run it, as JSON.
+    ///
+    /// - Parameters:
+    ///   - denied: The denied document.
+    ///   - graph: The endpoint.
+    /// - Returns: The JSON text of the denial.
+    /// - Throws: A failure of `#require` when the gate does not deny the
+    ///   document, or an error of the JSON encoder.
+    private static func gateResponse(of denied: DeniedDocument, on graph: CodeContextGraph) async throws -> String {
+        let denial = await GraphQLGate.check(
+            query: denied.document, variables: [:], operationName: nil, endpoint: graph, viewer: denied.viewer,
+            checks: [], refusesUnknownCaller: true, nameHints: CodeContextGraph.nameHints)
+        return try #require(denial).responseJSON()
+    }
+
+    /// Gives the first response of a denied document that its caller sends
     /// to `subscribe`.
     ///
     /// - Parameters:
-    ///   - document: The document.
+    ///   - denied: The denied document.
     ///   - graph: The endpoint.
     /// - Returns: The JSON text of the first response.
     /// - Throws: A fault of the endpoint, or a failure of `#require` when the
     ///   stream ends with no response.
-    private static func firstSubscribeResponse(of document: String, on graph: CodeContextGraph) async throws -> String {
-        let stream = try await graph.subscribe(query: document, variables: [:], operationName: nil, viewer: nil)
+    private static func firstSubscribeResponse(
+        of denied: DeniedDocument, on graph: CodeContextGraph
+    ) async throws -> String {
+        let stream = try await graph.subscribe(
+            query: denied.document, variables: [:], operationName: nil, viewer: denied.viewer)
         var iterator = stream.makeAsyncIterator()
         return try #require(try await iterator.next())
     }

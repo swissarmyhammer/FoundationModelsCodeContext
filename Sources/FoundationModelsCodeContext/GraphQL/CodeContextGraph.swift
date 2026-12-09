@@ -227,7 +227,13 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// that calls this endpoint directly does not go around the gate of the
     /// composed endpoint. The gate fails closed for what it cannot resolve:
     /// a mutation of a call with no viewer, no `ToolContext.current` and no
-    /// child run gives `UNKNOWN_CALLER`.
+    /// child run gives `UNKNOWN_CALLER`, and a document that the gate cannot
+    /// examine gets a denial too: `GRAPHQL_PARSE_FAILED`,
+    /// `GRAPHQL_VALIDATION_FAILED` or `GATE_CANNOT_CHECK`. A denial is final
+    /// at the door, for each code: the door gives it and runs no field.
+    ///
+    /// The gate, not the engine, corrects a wrong name, so it gets the name
+    /// hints of the endpoint (``nameHints``) for the correction.
     ///
     /// The call is a child run when its `ToolContext` has a parent session,
     /// as for the hosts of the child runs.
@@ -244,7 +250,7 @@ public struct CodeContextGraph: GraphQLEndpoint {
         await GraphQLGate.check(
             query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
             checks: Self.fieldChecks, isChildRun: ToolContext.current?.parentSessionID != nil,
-            refusesUnknownCaller: true)
+            refusesUnknownCaller: true, nameHints: Self.nameHints)
     }
 }
 
