@@ -59,9 +59,14 @@ struct CodeContextGraphTests {
     /// Each wrong name of an argument that a name hint of the endpoint
     /// corrects: the root field, the wrong argument, and the real argument.
     /// No word of the wrong name is in the real name, thus only a hint gives
-    /// the real name.
+    /// the real name. One entry stands for each key of
+    /// `CodeContextGraph.nameHints`; ``eachNameHintHasAHintedArgument()``
+    /// holds the two lists together.
     static let hintedArguments: [(field: String, wrong: String, real: String)] = [
         ("hover", "file", "path"),
+        ("definition", "file", "path"),
+        ("symbols", "file", "path"),
+        ("hover", "character", "column"),
         ("definition", "character", "column"),
     ]
 
@@ -274,6 +279,19 @@ struct CodeContextGraphTests {
 
             #expect(try Self.corrections(of: response).first?.contains("\"hover\"") == true)
         }
+    }
+
+    /// Each name hint of the endpoint has one entry in ``hintedArguments``
+    /// with its real name, thus the tests of each hint reach every key, and a
+    /// new or misspelled key fails.
+    @Test
+    func eachNameHintHasAHintedArgument() {
+        let tested = Dictionary(
+            uniqueKeysWithValues: Self.hintedArguments.map { argument in
+                ("Query.\(argument.field).\(argument.wrong)", argument.real)
+            })
+
+        #expect(tested == CodeContextGraph.nameHints)
     }
 
     /// The correction of a wrong argument that shares no word with its real
