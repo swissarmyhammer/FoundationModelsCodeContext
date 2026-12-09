@@ -313,38 +313,15 @@ struct CodeContextGraphManagementTests {
 
     // MARK: - Setup
 
-    /// Writes ``rustFixtureFile`` and a Cargo manifest to a new workspace,
-    /// starts a context whose Rust server runs on the fake connection, waits
-    /// for the first index pass, and gives the endpoint and the liveness of
-    /// the fake server process to `body`.
+    /// Gives the endpoint over ``rustFixtureFile``, with a Rust server on the
+    /// fake connection, and the liveness of the fake server process to
+    /// `body`, through `CodeContextGraphTests.withRustGraph(source:file:configureConnection:_:)`.
     ///
     /// - Parameter body: The test body.
     /// - Throws: The error of the setup or of `body`.
     private static func withRustGraph(
         _ body: (CodeContextGraph, ProcessState) async throws -> Void
     ) async throws {
-        try await withTemporaryWorkspace { root in
-            try await withTemporaryWorkspace { binaryDirectory in
-                try write(rustFixtureSource, to: rustFixtureFile, in: root)
-                try FakeRustServer.writeWorkspace(root: root, binaryDirectory: binaryDirectory)
-                let processState = ProcessState()
-                let context = try await CodeContext<FakeLanguageServerConnection>(
-                    rootDirectory: root,
-                    embedder: nil,
-                    selection: selectingEveryCandidateFactory(),
-                    eventSource: FakeFileEventSource(),
-                    autoInstall: LspAutoInstall(isEnabled: false),
-                    serverSpecs: FakeRustServer.serverSpecs(searching: binaryDirectory),
-                    connectionFactory: fakeConnectionFactory(pid: FakeRustServer.pid, processState: processState)
-                )
-                try await context.start()
-                await context.waitForFirstIndexPass()
-                try await withAsyncCleanup {
-                    try await body(try CodeContextGraph(context: context), processState)
-                } cleanup: {
-                    await context.stop()
-                }
-            }
-        }
+        try await CodeContextGraphTests.withRustGraph(source: rustFixtureSource, file: rustFixtureFile, body)
     }
 }

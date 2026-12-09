@@ -69,8 +69,16 @@ extension CodeContextGraph {
 
     /// The fields below a root field that give content and run an operation
     /// of their own, each as `Type.field`, with the op string of the
-    /// operation: the source text of a symbol, which any root field can reach.
-    static let contentFieldOperations = ["Symbol.source": GetSymbolOperation.opString]
+    /// operation: the source text of a symbol, the diagnostics of a file, and
+    /// the code actions and the rename edits of a position, which any root
+    /// field can reach. Each operation only reads: `get rename_edits` gives
+    /// the edits and writes no file.
+    static let contentFieldOperations = [
+        "Symbol.source": GetSymbolOperation.opString,
+        "File.diagnostics": GetDiagnosticsOperation.opString,
+        "Position.codeActions": GetCodeActionsOperation.opString,
+        "Position.renameEdits": GetRenameEditsOperation.opString,
+    ]
 
     /// The tools whose operations do the work of the fields, each with the
     /// descriptors of its operations, which hold the declared facts.

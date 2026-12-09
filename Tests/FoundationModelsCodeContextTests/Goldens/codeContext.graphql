@@ -153,6 +153,11 @@ type File {
 
   """The outline of the file: each symbol, in source order."""
   symbols: [Symbol!]!
+
+  """
+  Each error and warning that a live language server reports on the file, empty when no server reports on it.
+  """
+  diagnostics: [Diagnostic!]!
 }
 
 """One page of a list of Symbol items."""
@@ -252,6 +257,29 @@ type Position {
   The symbols that call the symbol at the position, at the first hop. Nest symbol { callers } to inspect the next hop.
   """
   callers: [CallEdge!]!
+
+  """
+  The code actions of the range from the position to the end, for example a quick fix or a refactor, empty when no live language server answers. Gives INVALID_POSITION.
+  """
+  codeActions(
+    """
+    The line of the end of the range. The first line is 1. Omit it for the line of the position.
+    """
+    endLine: Int
+
+    """
+    The UTF-16 column of the end of the range. The first column is 1. Omit it for the column of the position.
+    """
+    endColumn: Int
+  ): [CodeAction!]!
+
+  """
+  The edits of a rename of the symbol at the position, empty when the symbol cannot be renamed. It writes no file: apply the edits to rename.
+  """
+  renameEdits(
+    """The new name of the symbol at the position."""
+    newName: String!
+  ): [FileEdit!]!
 }
 
 """
@@ -291,6 +319,117 @@ type CodeContextChange {
 
   """The paths of the files that left the index, relative to the folder."""
   removed: [ID!]!
+}
+
+"""The severity of a diagnostic."""
+enum DiagnosticSeverity {
+  """An error."""
+  ERROR
+
+  """A warning."""
+  WARNING
+
+  """An information."""
+  INFORMATION
+
+  """A hint."""
+  HINT
+}
+
+"""
+One error, warning, information or hint that a language server reports on a range of a file.
+"""
+type Diagnostic {
+  """The path of the file, relative to the session folder."""
+  path: String!
+
+  """The line of the start of the diagnostic. The first line is 1."""
+  line: Int!
+
+  """
+  The UTF-16 column of the start of the diagnostic. The first column is 1.
+  """
+  column: Int!
+
+  """The line of the end of the diagnostic. The first line is 1."""
+  endLine: Int!
+
+  """
+  The UTF-16 column after the last character of the diagnostic. The first column is 1.
+  """
+  endColumn: Int!
+
+  """The severity of the diagnostic."""
+  severity: DiagnosticSeverity!
+
+  """The message of the diagnostic."""
+  message: String!
+
+  """The tool that reports the diagnostic, for example rustc, or null."""
+  source: String
+
+  """The code of the diagnostic, for example E0308, or null."""
+  code: String
+
+  """The file of the place."""
+  file: File!
+
+  """
+  The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
+  """
+  symbol: Symbol
+}
+
+"""
+One replacement of the text of a range of a file. The endpoint gives it and writes nothing.
+"""
+type FileEdit {
+  """
+  The path of the file, relative to the session folder, or absolute when the file is not in the folder.
+  """
+  path: String!
+
+  """The line of the start of the range. The first line is 1."""
+  startLine: Int!
+
+  """The UTF-16 column of the start of the range. The first column is 1."""
+  startColumn: Int!
+
+  """The line of the end of the range. The first line is 1."""
+  endLine: Int!
+
+  """
+  The UTF-16 column after the last character of the range. The first column is 1.
+  """
+  endColumn: Int!
+
+  """The text that replaces the range."""
+  newText: String!
+
+  """The file of the place."""
+  file: File!
+
+  """
+  The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
+  """
+  symbol: Symbol
+}
+
+"""One code action of a range, for example a quick fix or a refactor."""
+type CodeAction {
+  """The title of the action."""
+  title: String!
+
+  """The kind of the action, for example quickfix, or null."""
+  kind: String
+
+  """Whether the language server prefers the action."""
+  isPreferred: Boolean!
+
+  """
+  Each edit of the action, empty for an action that only runs a command of the server.
+  """
+  edits: [FileEdit!]!
 }
 
 """One chunk of code. It has no score: its place in the list is its rank."""

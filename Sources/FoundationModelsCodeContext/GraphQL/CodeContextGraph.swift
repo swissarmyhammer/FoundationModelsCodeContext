@@ -35,6 +35,13 @@ import Graphiti
 ///   and shallowest hop, as a `CallEdge` with its `symbol`, `depth`,
 ///   `location` and `file`. The root `hover` and `definition` share the code
 ///   of these edges.
+/// - A live language server answers `File.diagnostics` (the tool operation
+///   `get diagnostics`), `Position.codeActions(endLine:endColumn:)`
+///   (`get code_actions`) and `Position.renameEdits(newName:)`
+///   (`get rename_edits`). Each one only reads: `renameEdits` gives the edits
+///   and writes no file. A `Diagnostic` and a `FileEdit` have their `file`
+///   and their `symbol`, and a `CodeAction` has its `edits`. The endpoint has
+///   no root `diagnostics`.
 /// - `Query.searchSymbols(query:filter:first:after:)` is the standard search
 ///   of the `code` group: the hits of the one search of
 ///   FoundationModelsMetadataRegistry (`searchPage`) over the symbols of the
@@ -322,6 +329,10 @@ struct CodeContextGraphAPI: API {
                         .description("The language of the file, for example swift, or null for an extension that no language reads.")
                     Field("symbols", at: CodeContextGraphFile.symbols)
                         .description("The outline of the file: each symbol, in source order.")
+                    Field("diagnostics", at: CodeContextGraphFile.diagnostics)
+                        .description(
+                            "Each error and warning that a live language server reports on the file, empty when no "
+                                + "server reports on it.")
                 }
                 .description("One file of the session folder.")
                 CodeContextGraphPaging.filteredPageType(of: CodeContextGraphSymbol.self, named: "Symbol")
@@ -357,6 +368,23 @@ struct CodeContextGraphAPI: API {
                         .description(
                             "The symbols that call the symbol at the position, at the first hop. Nest "
                                 + "symbol { callers } to inspect the next hop.")
+                    Field("codeActions", at: CodeContextGraphPositionNode.codeActions) {
+                        Argument("endLine", at: \.endLine)
+                            .description("The line of the end of the range. The first line is 1. Omit it for the line of the position.")
+                        Argument("endColumn", at: \.endColumn)
+                            .description(
+                                "The UTF-16 column of the end of the range. The first column is 1. Omit it for the "
+                                    + "column of the position.")
+                    }
+                    .description(
+                        "The code actions of the range from the position to the end, for example a quick fix or a "
+                            + "refactor, empty when no live language server answers. Gives INVALID_POSITION.")
+                    Field("renameEdits", at: CodeContextGraphPositionNode.renameEdits) {
+                        Argument("newName", at: \.newName).description("The new name of the symbol at the position.")
+                    }
+                    .description(
+                        "The edits of a rename of the symbol at the position, empty when the symbol cannot be "
+                            + "renamed. It writes no file: apply the edits to rename.")
                 }
                 .description("One position of a file, with the navigation edges at it.")
                 Type(CodeContextGraphCallEdge.self, as: "CallEdge") {
@@ -425,6 +453,7 @@ struct CodeContextGraphAPI: API {
                     "A position of a file of the index, or null when the index does not know the path. "
                         + "Gives INVALID_PATH or INVALID_POSITION.")
             }
+            .add(CodeContextGraphEditSchema.types)
             .add(CodeContextGraphSearchSchema.types)
             .addQuery(CodeContextGraphSearchSchema.queryFields)
             .add(CodeContextGraphManagementSchema.types)

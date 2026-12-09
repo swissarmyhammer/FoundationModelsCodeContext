@@ -15,10 +15,10 @@ enum CodeContextGraphSearchSchema {
     private static let pathDescription = "The path of the file, relative to the session folder."
 
     /// The description of the `file` edge of a place in the code.
-    private static let fileDescription = "The file of the place."
+    static let fileDescription = "The file of the place."
 
     /// The description of the `symbol` edge of a place in the code.
-    private static let symbolDescription =
+    static let symbolDescription =
         "The narrowest symbol that holds the first line of the place, or null when no symbol holds it."
 
     /// The description of the `path` argument of a field that reads one

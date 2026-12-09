@@ -317,6 +317,54 @@ struct CodeContextGraphTests {
         }
     }
 
+    /// Writes one Rust file and a Cargo manifest to a new workspace, starts a
+    /// context whose Rust server runs on the fake connection, waits for the
+    /// first index pass, and gives the endpoint and the liveness of the fake
+    /// server process to `body`.
+    ///
+    /// This is the one setup of each graph test that needs a live language
+    /// server (``FakeRustServer``).
+    ///
+    /// - Parameters:
+    ///   - source: The source text of the Rust file.
+    ///   - file: The path of the Rust file, relative to the session folder.
+    ///   - configureConnection: Scripts each fake connection that the
+    ///     context makes, with the workspace root.
+    ///   - body: The test body.
+    /// - Throws: The error of the setup or of `body`.
+    static func withRustGraph(
+        source: String, file: String,
+        configureConnection: @escaping @Sendable (FakeLanguageServerConnection, URL) async -> Void = { _, _ in },
+        _ body: (CodeContextGraph, ProcessState) async throws -> Void
+    ) async throws {
+        try await withTemporaryWorkspace { root in
+            try await withTemporaryWorkspace { binaryDirectory in
+                try write(source, to: file, in: root)
+                try FakeRustServer.writeWorkspace(root: root, binaryDirectory: binaryDirectory)
+                let processState = ProcessState()
+                let context = try await CodeContext<FakeLanguageServerConnection>(
+                    rootDirectory: root,
+                    embedder: nil,
+                    selection: selectingEveryCandidateFactory(),
+                    eventSource: FakeFileEventSource(),
+                    autoInstall: LspAutoInstall(isEnabled: false),
+                    serverSpecs: FakeRustServer.serverSpecs(searching: binaryDirectory),
+                    connectionFactory: fakeConnectionFactory(pid: FakeRustServer.pid, processState: processState) {
+                        connection in
+                        await configureConnection(connection, root)
+                    }
+                )
+                try await context.start()
+                await context.waitForFirstIndexPass()
+                try await withAsyncCleanup {
+                    try await body(try CodeContextGraph(context: context), processState)
+                } cleanup: {
+                    await context.stop()
+                }
+            }
+        }
+    }
+
     /// Makes a git repository in a workspace and commits each file of it.
     ///
     /// - Parameter root: The workspace root.

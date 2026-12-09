@@ -309,6 +309,17 @@ struct CodeContextGraphFile: Sendable {
     func symbols(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> [CodeContextGraphSymbol] {
         try await resolver.outline(of: path)
     }
+
+    /// Resolves `File.diagnostics`.
+    ///
+    /// - Returns: Each diagnostic of the file, empty when no live language
+    ///   server reports on it.
+    /// - Throws: The error of the operation.
+    func diagnostics(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> [CodeContextGraphDiagnostic] {
+        try await resolver.diagnostics(ofFile: path)
+    }
 }
 
 /// The `Position` object: one position of a file, with the navigation edges
@@ -415,6 +426,29 @@ struct CodeContextGraphPositionNode: Sendable {
         context _: CodeContextGraphContext, arguments _: NoArguments
     ) async throws -> [CodeContextGraphCallEdge] {
         try await resolver.inboundCallEdges(at: position)
+    }
+
+    /// Resolves `Position.codeActions`.
+    ///
+    /// - Parameter arguments: The 1-based end of the range from the position.
+    /// - Returns: Each code action of the range.
+    /// - Throws: `CodeContextGraphError.invalidPosition` for an end less than
+    ///   1, and the error of the operation.
+    func codeActions(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphCodeActionsArguments
+    ) async throws -> [CodeContextGraphCodeAction] {
+        try await resolver.codeActions(from: self, arguments: arguments)
+    }
+
+    /// Resolves `Position.renameEdits`. It writes no file.
+    ///
+    /// - Parameter arguments: The new name.
+    /// - Returns: Each edit of the rename of the symbol at the position.
+    /// - Throws: The error of the operation.
+    func renameEdits(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphRenameEditsArguments
+    ) async throws -> [CodeContextGraphFileEdit] {
+        try await resolver.renameEdits(at: position, newName: arguments.newName)
     }
 }
 
