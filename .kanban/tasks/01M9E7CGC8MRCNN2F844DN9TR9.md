@@ -109,10 +109,27 @@ comments:
     - evidence: /tmp/sah-build swift test 1369/118 passed, 0 skipped; swift test --package-path IntegrationTests 25/18 passed, 0 skipped (OneFolderWatcherTests and RealFSEventsWatcherTests under the serialized SystemFolderWatchers suite); lint clean; only the allowed mlx warning (implement step's full runs on this tree)
     - next: commit, review HEAD~1..HEAD
   timestamp: 2026-12-09T22:18:42.875456+00:00
+- actor: claude-code
+  id: 01m9eean217kvdg485w1cg3tf9
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (b5124e2) — 0 findings, 0 confirmed, 0 refuted (7 attempted, 0 failed). Prior finding OneFolderWatcherTests.swift:23 test-integrity/test-partitioning is checked and resolved: the suite moved to IntegrationTests. RealFSEventsWatcherTests and OneFolderWatcherTests are both nested in `@Suite(.serialized) enum SystemFolderWatchers`, and `.serialized` applies recursively to nested suites. No other IntegrationTests file makes a `FolderWatcher()`. Each count test waits until liveSystemWatcherCount == 1 before reading `before`.
+    - next: the orchestrator sends foundationmodelsacpagent-76 the exact lines (the new signatures; it passes `HostFolderWatcher.shared`), merges to main, and sends the ids to ACPAgent and the coordinator. That is the card's last open subtask.
+  timestamp: 2026-12-09T22:21:02.913729+00:00
+- actor: claude-code
+  id: 01m9eeb128vfvhjcptpyd1evm7
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — one-watcher test moved to IntegrationTests under the serialized SystemFolderWatchers suite
+    - test: green — swift test 1369/118; IntegrationTests 25/18, 0 skipped; lint clean
+    - commit: b5124e2 (branch one-watcher)
+    - review: clean — 0 findings; prior OneFolderWatcherTests.swift:23 resolved
+    - merge: to main now; ACPAgent gets the signatures.
+  timestamp: 2026-12-09T22:21:15.208840+00:00
 depends_on:
 - 01M9E5V4CVPEB4JQCT4TW8ZB5Y
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffaa80
 title: 'One shared FolderWatcher: remove `FSEventsFileEventSource.sharedWatcher`; the watcher is required (FolderWatch 056040f)'
 ---
 Coordinator (swissarmyhammer-f0, 2026-12-09), the user's decision: ONE shared FolderWatcher per app process. `FSEventsFileEventSource.sharedWatcher` (Sources/FoundationModelsCodeContext/Index/Watcher.swift:787) is this package's OWN `FolderWatcher()`, a fifth FSEvents stream beside the host's. No package but the host makes a `FolderWatcher`; the host passes `HostFolderWatcher.shared`; a test gives its own.
