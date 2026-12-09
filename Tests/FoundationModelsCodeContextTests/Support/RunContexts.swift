@@ -1,0 +1,82 @@
+import FoundationModels
+import FoundationModelsExtras
+import Synchronization
+import Testing
+
+/// The `ToolContext` of each kind of model run, for a test of a call whose
+/// origin the gate of an endpoint reads (`GraphQLGate.check`).
+enum RunContexts {
+    /// The tool of the context of a model run.
+    private static let modelRunTool = "graphql"
+
+    /// The op of the context of a model run.
+    private static let modelRunOp = "run graphql"
+
+    /// Makes the context of a root model run: a session with no parent.
+    ///
+    /// - Returns: The context.
+    static func modelRun() -> ToolContext {
+        ToolContext(
+            sessionID: .init(), runPlane: RunPlane(), sink: DiscardingEventSink(), tool: modelRunTool,
+            op: modelRunOp, completionToken: RunPlane.makeCompletionToken(), isCancelled: { false })
+    }
+
+    /// Makes the context of a child agent run: the context of a real call
+    /// that the site of a child session of a model run mounts, thus its
+    /// `parentSessionID` is the session of the model run.
+    ///
+    /// - Returns: The context.
+    /// - Throws: When the mounted call reads no context.
+    static func childRun() async throws -> ToolContext {
+        let site = modelRun().childSite(sessionID: .init(), runPlane: RunPlane(), sink: DiscardingEventSink())
+        let capture = ContextCaptureTool()
+        let mounted = try #require(
+            ToolMounting.makeWrapped(tool: capture, site: site, configuration: .synchronous)
+                as? any Tool<ContextCaptureTool.Arguments, String>)
+        _ = try await mounted.call(arguments: ContextCaptureTool.Arguments(note: ""))
+        return try #require(capture.context, "the call in the child session read no context")
+    }
+}
+
+/// A sink that drops each event, for a context whose events no test reads.
+private struct DiscardingEventSink: OperationEventSink {
+    /// Drops `event`.
+    ///
+    /// - Parameter event: The event to drop.
+    func post(event: OperationEvent) async {}
+}
+
+/// A tool that keeps the `ToolContext` of its call, so that a test can run
+/// code in the context of a call that a mount site makes.
+private final class ContextCaptureTool: Tool, Sendable {
+    /// The arguments of the tool: one note that the tool ignores.
+    @Generable
+    struct Arguments {
+        /// A note that the tool ignores.
+        let note: String
+    }
+
+    /// The name of the tool.
+    let name = "context_capture"
+
+    /// The description of the tool.
+    let description = "Keeps the context of its call."
+
+    /// The context of the last call, or `nil` before a call.
+    private let captured = Mutex<ToolContext?>(nil)
+
+    /// The context of the last call, or `nil` before a call.
+    var context: ToolContext? {
+        captured.withLock { $0 }
+    }
+
+    /// Keeps the context of the call.
+    ///
+    /// - Parameter arguments: The arguments, which the tool ignores.
+    /// - Returns: A short text.
+    func call(arguments: Arguments) async throws -> String {
+        let current = ToolContext.current
+        captured.withLock { $0 = current }
+        return "kept"
+    }
+}

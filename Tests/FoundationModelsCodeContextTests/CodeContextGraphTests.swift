@@ -469,15 +469,22 @@ struct CodeContextGraphTests {
         return try GitFixture.commitAll(in: root, message: fixtureCommitMessage)
     }
 
-    /// Runs one document with no viewer.
+    /// The viewer of a person: the caller of a test of a mutation. A mutation
+    /// of a call with no viewer, no `ToolContext` and no child run gives
+    /// `UNKNOWN_CALLER`.
+    static let person = GraphQLViewer(clientId: "graph-test-device")
+
+    /// Runs one document.
     ///
     /// - Parameters:
     ///   - query: The document.
     ///   - graph: The endpoint.
+    ///   - viewer: The viewer of the call. The default is `nil`: a query
+    ///     needs no known caller.
     /// - Returns: The JSON text of the response.
     /// - Throws: A fault of the endpoint.
-    static func run(_ query: String, on graph: CodeContextGraph) async throws -> String {
-        try await graph.execute(query: query, variables: [:], operationName: nil, viewer: nil)
+    static func run(_ query: String, on graph: CodeContextGraph, as viewer: GraphQLViewer? = nil) async throws -> String {
+        try await graph.execute(query: query, variables: [:], operationName: nil, viewer: viewer)
     }
 
     /// Runs one document and reads the `data` object of its response.
@@ -485,11 +492,15 @@ struct CodeContextGraphTests {
     /// - Parameters:
     ///   - query: The document.
     ///   - graph: The endpoint.
+    ///   - viewer: The viewer of the call. The default is `nil`: a query
+    ///     needs no known caller.
     /// - Returns: The `data` object.
     /// - Throws: A fault of the endpoint, or a failure of `#require` when the
     ///   response has no `data` object.
-    static func data(of query: String, on graph: CodeContextGraph) async throws -> [String: Any] {
-        try #require(try object(await run(query, on: graph))["data"] as? [String: Any])
+    static func data(
+        of query: String, on graph: CodeContextGraph, as viewer: GraphQLViewer? = nil
+    ) async throws -> [String: Any] {
+        try #require(try object(await run(query, on: graph, as: viewer))["data"] as? [String: Any])
     }
 
     /// Reads the JSON text of one response as a JSON object.

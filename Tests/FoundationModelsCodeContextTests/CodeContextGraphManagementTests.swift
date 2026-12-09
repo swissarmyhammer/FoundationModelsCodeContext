@@ -238,7 +238,8 @@ struct CodeContextGraphManagementTests {
     func stopLanguageServersStopsEachServer() async throws {
         try await Self.withRustGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { stopLanguageServers { command state pid } }", on: graph)
+                of: "mutation { stopLanguageServers { command state pid } }", on: graph,
+                as: CodeContextGraphTests.person)
 
             let servers = try #require(data["stopLanguageServers"] as? [[String: Any]])
             #expect(servers.map { $0["command"] as? String } == [FakeRustServer.command])
@@ -250,12 +251,13 @@ struct CodeContextGraphManagementTests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func startLanguageServersStartsEachServerAgainAfterAStop() async throws {
         try await Self.withRustGraph { graph, processState in
-            _ = try await CodeContextGraphTests.data(of: "mutation { stopLanguageServers { command } }", on: graph)
+            _ = try await CodeContextGraphTests.data(
+                of: "mutation { stopLanguageServers { command } }", on: graph, as: CodeContextGraphTests.person)
             // A graceful stop makes the fake process exit. The new start gets a new process.
             await processState.setAlive(true)
 
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { startLanguageServers { command state } }", on: graph)
+                of: "mutation { startLanguageServers { command state } }", on: graph, as: CodeContextGraphTests.person)
 
             let servers = try #require(data["startLanguageServers"] as? [[String: Any]])
             #expect(servers.map { $0["state"] as? String } == ["RUNNING"])
@@ -266,7 +268,8 @@ struct CodeContextGraphManagementTests {
     func theServerMutationsGiveAnEmptyListForAFolderWithNoMarker() async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { stopLanguageServers { command } startLanguageServers { command } }", on: graph)
+                of: "mutation { stopLanguageServers { command } startLanguageServers { command } }", on: graph,
+                as: CodeContextGraphTests.person)
 
             #expect((data["stopLanguageServers"] as? [Any])?.isEmpty == true)
             #expect((data["startLanguageServers"] as? [Any])?.isEmpty == true)
@@ -278,7 +281,7 @@ struct CodeContextGraphManagementTests {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
                 of: "mutation { rebuildIndex(input: { layer: TREE_SITTER }) { filesWalked filesParsed isDrained } }",
-                on: graph)
+                on: graph, as: CodeContextGraphTests.person)
 
             let status = try #require(data["rebuildIndex"] as? [String: Any])
             #expect(status["filesWalked"] as? Int == Self.fixtureFileCount)
@@ -295,7 +298,7 @@ struct CodeContextGraphManagementTests {
             let before = try await CodeContextGraphTests.data(of: "{ cursor }", on: graph)["cursor"] as? String
 
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { rebuildIndex(input: {}) { filesEmbedded } }", on: graph)
+                of: "mutation { rebuildIndex(input: {}) { filesEmbedded } }", on: graph, as: CodeContextGraphTests.person)
             let after = try await CodeContextGraphTests.data(of: "{ cursor }", on: graph)["cursor"] as? String
 
             let status = try #require(data["rebuildIndex"] as? [String: Any])

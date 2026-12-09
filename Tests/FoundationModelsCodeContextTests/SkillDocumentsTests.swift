@@ -109,12 +109,17 @@ struct SkillDocumentsTests {
 
     /// Each document runs on the endpoint that the group `code` delegates to,
     /// with no error, and its data has the shape of its selection and a value.
+    /// A model runs a document of a skill text, so each document runs in the
+    /// context of a root model run: a mutation of a caller with no known
+    /// origin gives `UNKNOWN_CALLER`.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: documents)
     func eachDocumentRunsWithTheShapeOfItsSelection(document: SkillDocument) async throws {
         try await Self.withFixture { graph, _ in
             let delegate = try GroupDocument(text: document.text, group: graph.catalogGroup)
-            let response = try CodeContextGraphTests.object(
-                await CodeContextGraphTests.run(delegate.endpointText, on: graph))
+            let text = try await ToolContext.$current.withValue(RunContexts.modelRun()) {
+                try await CodeContextGraphTests.run(delegate.endpointText, on: graph)
+            }
+            let response = try CodeContextGraphTests.object(text)
 
             #expect(ResponseShape.problems(of: response, selecting: delegate.selectionSet) == [])
         }

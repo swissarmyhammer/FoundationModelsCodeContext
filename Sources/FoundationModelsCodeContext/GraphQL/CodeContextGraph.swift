@@ -10,8 +10,11 @@ import Graphiti
 ///
 /// The endpoint has the session folder scope: one `CodeContext` serves one
 /// folder. A host keeps one endpoint for each folder, and checks the folder
-/// of each call itself. A valid call has full access: each client can call
-/// each query and each mutation.
+/// of each call itself. Each direct door (`execute` and `subscribe`) runs
+/// `GraphQLGate.check` with the unknown-caller rule before it runs a
+/// document: a mutation of a caller with no viewer, no `ToolContext` and no
+/// child run gives `UNKNOWN_CALLER`, and the marks decide what an external
+/// viewer can select.
 ///
 /// - `Query.hover(path:line:column:)` gives the hover text at a position, or
 ///   `null` when no layer has data.
@@ -153,44 +156,95 @@ public struct CodeContextGraph: GraphQLEndpoint {
         api.sdl
     }
 
-    /// Runs one GraphQL document.
+    /// Runs one GraphQL document, after the gate (``gateDenial(query:variables:operationName:viewer:)``).
     ///
     /// - Parameters:
     ///   - query: The GraphQL document.
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document to run, or `nil`.
     ///   - viewer: The client that makes the call, or `nil` for the agent.
-    ///     Each client sees the same data: the host checks the folder of the
-    ///     call before it reaches the endpoint of that folder.
-    /// - Returns: The GraphQL response as JSON text.
+    ///     The host checks the folder of the call before it reaches the
+    ///     endpoint of that folder.
+    /// - Returns: The GraphQL response as JSON text: the denial of the gate,
+    ///   with no field run, or the response of the document.
     /// - Throws: A fault that is not a GraphQL error.
     public func execute(
-        query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
+        query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> String {
-        try await api.respond(
+        if let denial = await gateDenial(
+            query: query, variables: variables, operationName: operationName, viewer: viewer)
+        {
+            return try denial.responseJSON()
+        }
+        return try await api.respond(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: CodeContextGraphContext())
     }
 
-    /// Starts one GraphQL subscription.
+    /// Starts one GraphQL subscription, after the gate
+    /// (``gateDenial(query:variables:operationName:viewer:)``).
     ///
     /// `changes(after:)` gives one response for each change after the
     /// cursor. A cursor that the change log cannot resume after gives one
-    /// final response with `RESYNC_REQUIRED`, and the stream then ends.
+    /// final response with `RESYNC_REQUIRED`, and the stream then ends. A
+    /// feed changes nothing, so the unknown-caller rule of the gate lets it
+    /// pass; a mutation document sent to this door gets the same denial as
+    /// through ``execute(query:variables:operationName:viewer:)``.
     ///
     /// - Parameters:
     ///   - query: The subscription document.
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document to run, or `nil`.
     ///   - viewer: The client that makes the call, or `nil` for the agent.
-    /// - Returns: The GraphQL response of each event as JSON text.
+    /// - Returns: The GraphQL response of each event as JSON text. A denial of
+    ///   the gate gives a stream of one response with the denial, and the
+    ///   stream then ends.
     /// - Throws: A fault that is not a GraphQL error.
     public func subscribe(
-        query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
+        query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async throws -> AsyncThrowingStream<String, Error> {
-        try await api.subscribe(
+        if let denial = await gateDenial(
+            query: query, variables: variables, operationName: operationName, viewer: viewer)
+        {
+            let response = try denial.responseJSON()
+            return AsyncThrowingStream { continuation in
+                continuation.yield(response)
+                continuation.finish()
+            }
+        }
+        return try await api.subscribe(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: CodeContextGraphContext())
+    }
+
+    /// The checks of each field that the gate of a direct door runs. The
+    /// endpoint has none of its own: the deny rules and the hooks are the
+    /// checks of a host, which its own gate runs before it calls the
+    /// endpoint.
+    private static let fieldChecks: [any GraphQLFieldCheck] = []
+
+    /// Runs `GraphQLGate.check` on a call of a direct door, so that a host
+    /// that calls this endpoint directly does not go around the gate of the
+    /// composed endpoint. The gate fails closed for what it cannot resolve:
+    /// a mutation of a call with no viewer, no `ToolContext.current` and no
+    /// child run gives `UNKNOWN_CALLER`.
+    ///
+    /// The call is a child run when its `ToolContext` has a parent session,
+    /// as for the hosts of the child runs.
+    ///
+    /// - Parameters:
+    ///   - query: The document.
+    ///   - variables: The values of the variables of the document.
+    ///   - operationName: The operation of the document to run, or `nil`.
+    ///   - viewer: The client that makes the call, or `nil` for the agent.
+    /// - Returns: The first denial, or `nil` when the call can run.
+    private func gateDenial(
+        query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
+    ) async -> GraphQLFieldDenial? {
+        await GraphQLGate.check(
+            query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
+            checks: Self.fieldChecks, isChildRun: ToolContext.current?.parentSessionID != nil,
+            refusesUnknownCaller: true)
     }
 }
 
