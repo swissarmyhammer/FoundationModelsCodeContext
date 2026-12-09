@@ -35,8 +35,24 @@ comments:
     - Runs (each one time): remote m3u1 `swift test --package-path IntegrationTests`: 23 tests in 16 suites passed, exit 0. RealFSEventsWatcherTests passed after 15.3 s. Local IntegrationTests: 23/16 passed, exit 0, RealFSEventsWatcherTests in 0.639 s. Root `swift test`: 1353 tests in 117 suites passed. `swift build --build-tests`: complete. `swift format lint -s -r` on Sources, Tests, IntegrationTests/Tests and IntegrationTests/Package.swift: clean. The only warning was the allowed mlx-swift_Cmlx "missing creator" one; no Metal warnings.
     - next: /review
   timestamp: 2026-12-09T07:24:16.889773+00:00
-position_column: doing
-position_ordinal: '8380'
+- actor: claude-code
+  id: 01m9cvgsqg2chayztb91t3qdwn
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (e6b62e1) — 0 findings, 0 confirmed, 0 refuted; 7 validator runs attempted, 0 failed; 2 source files reviewed (2 .kanban files excluded by .reviewignore). No prior Review Findings sections. Note: validator rule code-hygiene/dead-code-swift is not available (code-hygiene ships dead-code, dead-code-dart/go/python/rust/typescript only).
+    - next: task moved to done
+  timestamp: 2026-12-09T07:33:06.928440+00:00
+- actor: claude-code
+  id: 01m9cvh2agch1vax672m31tcqw
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — RealFSEventsWatcherTests waits for its own FolderWatcher to be live; liveBudget 40 s, deliveryBudget 110 s (2× the 2026-12-09 measurement on m3u1); IntegrationTests names FolderWatch; Extras 7b5649c
+    - test: green — sah-build-first swift test 1353 passed; IntegrationTests 23 passed locally AND on the loaded remote; lint clean; build ok
+    - commit: e6b62e1
+    - review: clean — 0 findings
+  timestamp: 2026-12-09T07:33:15.728376+00:00
+position_column: done
+position_ordinal: ffa280
 title: 'RealFSEventsWatcherTests: wait for the watch to be live, not a 500 ms guess; give the event wait a sourced bound'
 ---
 Found during ^72y971r (2026-12-08). Two tests in `IntegrationTests/Tests/FoundationModelsCodeContextIntegrationTests/RealFSEventsWatcherTests.swift` failed on a loaded remote Mac (m3u1, load 74 on 32 cores). That Mac's fseventsd took 14–16 s to send a new stream's first event, and more than 30 s in the failing run. They pass in 0.945 s on this Mac. The old FolderWatch pin (6473c56) was just as slow there, so the cause is not FolderWatch and not the repo code. A deterministic burst test (fake FSEvents and a fake clock) showed no missed first event.
