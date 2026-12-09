@@ -63,8 +63,8 @@ comments:
   timestamp: 2026-12-09T04:35:54.100174+00:00
 depends_on:
 - 01M9ASBCGS25SABA2DY72Y971R
-position_column: doing
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ff9d80
 title: 'Field marks: every root field of the codeContext endpoint carries its declared operation facts'
 ---
 PRIORITY (coordinator, 2026-12-08). ACPAgent's lane K, the `graphql` mount, cannot merge without it. Do it right after ^72y971r, which adds the endpoint's first mutations.

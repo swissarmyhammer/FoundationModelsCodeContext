@@ -1,11 +1,18 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9ckxr3df146kt42k1yzhvgb
+  text: |-
+    ### Parked on `main` (board note)
+    This card is DONE on branch `code-tool` (882b74e, 7c03445, b971899; reviewed clean; pushed). The branch's own board shows its full history and the clean review. On `main` it is parked in `doing`, so /finish does not redo it. It merges to main at step 5, with Multitool's binding update (the mounted `code_context` names and shapes change). The type `CodeTool` and the branch id were sent to foundationmodelsmultitool-29 and swissarmyhammer-f0.
+  timestamp: 2026-12-09T05:20:22.637213+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
-position_column: todo
-position_ordinal: 8d80
+position_column: doing
+position_ordinal: '8280'
 title: 'The `code` noun tool: one OperationTool with search code, search symbols, detect projects'
 ---
 Decision of the coordinator (swissarmyhammer-f0), 2026-12-08. Part of ^qyba2gf. Do it after the stop() hang fix ^c33n4d2.
