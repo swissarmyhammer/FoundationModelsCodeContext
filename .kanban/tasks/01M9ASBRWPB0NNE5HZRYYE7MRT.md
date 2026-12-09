@@ -91,6 +91,23 @@ comments:
     - evidence: /tmp/sah-build swift test — 1359 tests in 117 suites passed, 0 failed, 0 skipped; swift test --package-path IntegrationTests — 23 tests in 16 suites passed, 0 failed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Package.swift — exit 0, no findings. Only warning in either build is the mlx "missing creator" one that CLAUDE.md allows. No code changes were needed.
     - next: review
   timestamp: 2026-12-09T17:40:25.262179+00:00
+- actor: claude-code
+  id: 01m9dyfk2m8kcf2yeeqwn4vj29
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (17fe10b) — 0 findings, 7 validators attempted, 0 failed, 20 files reviewed; `review file Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolsOperation.swift` — 0 findings, 7 validators attempted, 0 failed (the five Swift code-hygiene validators that skipped it in d5c109e now ran). Prior finding GetSymbolOperation.swift `duplication/duplication` resolved: GetSymbol, SearchCode and SearchSymbols all use `ParameterGuide.query`. All prior review items checked.
+    - next: done. Part 4 (removing the hand-written tools) is still unchecked; the coordinator holds it for step 5, so it is not a review finding.
+  timestamp: 2026-12-09T17:44:07.508307+00:00
+- actor: claude-code
+  id: 01m9dygek62g4et3tqzmm24wzy
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 20 files (ParameterGuide shared @Guide texts, 29 sites)
+    - test: green — swift test 1359/117; IntegrationTests 23/16; swift format lint exit 0
+    - commit: 17fe10b (branch step3-exposure)
+    - review: clean — commit 0 findings; SearchSymbolsOperation.swift in full 0 findings; prior GetSymbolOperation.swift:21 fixed
+    - part 4 (remove hand-written tools) stays with step 5 (^jj4qjdh).
+  timestamp: 2026-12-09T17:44:35.686856+00:00
 depends_on:
 - 01M9ASC6WRKFSHSF3QSH4H2VMH
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -98,8 +115,8 @@ depends_on:
 - 01M9ASB562D41NH0NTK09D8371
 - 01M9ASB91DPPGVE4HSMHPKKXME
 - 01M9ASBCGS25SABA2DY72Y971R
-position_column: doing
-position_ordinal: '8480'
+position_column: done
+position_ordinal: ffa680
 title: 'Step 3 (HELD): state `exposure:` on each of the 25 operations and make the field marks from the field view'
 ---
 HELD until the coordinator releases step 3 for this package. Needs the Extras step 1 ids: the `exposure:` argument of `@Operation`, `OperationDescriptor.exposure`, the model view and the field view (Extras `docs/SHARED-SURFACES.md` 035050d, part 1). Part of ^qyba2gf.
