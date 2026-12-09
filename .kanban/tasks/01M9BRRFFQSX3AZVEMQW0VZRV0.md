@@ -95,12 +95,18 @@ comments:
     - Note: the first unit run failed to compile, because `#expect` cannot hold a `try` inside its comparison. The fix moved `toolArray` out to its own line.
     - next: review
   timestamp: 2026-12-09T05:14:48.343061+00:00
+- actor: claude-code
+  id: 01m9ckwp9kkhvrnc5ya6mw90a8
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (7c03445) — 0 findings, 0 confirmed, 0 refuted; 7 attempted, 0 failed; 8 files reviewed, 2 .kanban files excluded by .reviewignore. All 11 prior findings checked. Note: validator rule `code-hygiene/dead-code-swift` is unavailable (code-hygiene has dead-code, -dart, -go, -python, -rust, -typescript only).
+    - next: orchestrator sends foundationmodelsmultitool-29 and swissarmyhammer-f0 the commit id and type name after the branch is pushed (the one unchecked subtask).
+  timestamp: 2026-12-09T05:19:48.019321+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
-- 01M9ASC815NC2BN75KW8A7XMG0
-position_column: todo
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ff9e80
 title: 'The `code` noun tool: one OperationTool with search code, search symbols, detect projects'
 ---
 Decision of the coordinator (swissarmyhammer-f0), 2026-12-08. Part of ^qyba2gf. Do it after the stop() hang fix ^c33n4d2.
