@@ -102,14 +102,30 @@ comments:
     - evidence: `/tmp/sah-build-first swift test` 1347 tests / 115 suites passed; IntegrationTests 23 tests / 16 suites passed; `swift format lint -s -r Sources Tests` clean; `swift build --build-tests` ok. Only warning: the allowed mlx-swift_Cmlx one.
     - next: /review
   timestamp: 2026-12-09T06:09:37.881581+00:00
+- actor: claude-code
+  id: 01m9cpydsgf1sywjbgfyp3z80s
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (e05e03a) — 0 findings (attempted 7, failed 0, skipped 0); the prior finding was already checked. Note: the code-hygiene/dead-code-swift rule is not loaded (code-hygiene has only dead-code, dead-code-dart/-go/-python/-rust/-typescript).
+    - next: none; task moved to done
+  timestamp: 2026-12-09T06:13:10.576957+00:00
+- actor: claude-code
+  id: 01m9cpynmfz9sw5xqghwd1htm0
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 3 test files (one shared ToolGroups helper)
+    - test: green — sah-build-first swift test 1347 passed; IntegrationTests 23 passed; lint clean; build ok
+    - commit: e05e03a (on top of 0000e3e)
+    - review: clean — 0 findings
+  timestamp: 2026-12-09T06:13:18.607843+00:00
 depends_on:
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD
 - 01M9ASB562D41NH0NTK09D8371
 - 01M9ASB91DPPGVE4HSMHPKKXME
 - 01M9ASBCGS25SABA2DY72Y971R
-position_column: doing
-position_ordinal: '8380'
+position_column: done
+position_ordinal: ff9f80
 title: 'Step 3 (HELD): give the `code` group (GraphQLCatalogGroupProviding)'
 ---
 HELD until the coordinator releases step 3 for this package. Needs the Extras step 1 ids: `GraphQLCatalogGroup`, `GraphQLCatalogGroupProviding`, `GraphQLEndpointScope`, `toolGuidance` / `mapLine` (Extras `docs/SHARED-SURFACES.md` 035050d, parts 3, 5, 8, 9). Part of ^qyba2gf. Also needs the code graph tasks of this board, so the group has its fields.
