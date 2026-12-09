@@ -82,8 +82,8 @@ struct GroupDocument {
     }
 
     /// Gives the text of one field of the inner selection for the endpoint:
-    /// `<response key>: <root field>(<arguments>) <selection>`, printed from
-    /// the syntax tree of the group document.
+    /// `<response key>: <root field>(<arguments>) <selection>`, with the
+    /// arguments and the selection as the group document writes them.
     ///
     /// - Parameters:
     ///   - selection: The field of the group.
@@ -98,11 +98,76 @@ struct GroupDocument {
         guard let rootField = rootFields[field.name.value] else {
             throw GroupDocumentError.unknownField(field.name.value)
         }
+        guard let nameLocation = field.name.loc else {
+            throw GroupDocumentError.noLocation
+        }
         let key = field.alias?.value ?? field.name.value
-        let arguments = field.arguments.map { argument in print(ast: argument) }
-        let printedArguments = arguments.isEmpty ? "" : "(\(arguments.joined(separator: ", ")))"
-        let printedSelection = field.selectionSet.map { selectionSet in " " + print(ast: selectionSet) } ?? ""
-        return "\(key): \(rootField)\(printedArguments)\(printedSelection)"
+        var token = nameLocation.endToken.next
+        let source = nameLocation.source.body
+        let argumentsText = try bracketedText(
+            at: &token, opening: .openingParenthesis, closing: .closingParenthesis, in: source)
+        let selectionText = try bracketedText(
+            at: &token, opening: .openingBrace, closing: .closingBrace, in: source)
+        return "\(key): \(rootField)\(argumentsText)" + (selectionText.isEmpty ? "" : " " + selectionText)
+    }
+
+    /// Gives the source text of the brackets that open at `token`, through
+    /// the token that closes them, and moves `token` past that close.
+    ///
+    /// The text comes from the tokens, not from the location of a node: the
+    /// parser computes the end of an `Argument` or a `SelectionSet` before
+    /// it reads the node's own tokens, so that end is not the end of the
+    /// node.
+    ///
+    /// - Parameters:
+    ///   - token: The first token after a comment, if any; moved past the
+    ///     close when the brackets open here.
+    ///   - opening: The kind of the opening bracket.
+    ///   - closing: The kind of the closing bracket.
+    ///   - source: The text of the parsed document.
+    /// - Returns: The text of the brackets, or no text when `token` does not
+    ///   open them.
+    /// - Throws: ``GroupDocumentError/unbalanced`` when no token closes the
+    ///   brackets.
+    private static func bracketedText(
+        at token: inout Token?, opening: Token.Kind, closing: Token.Kind, in source: String
+    ) throws -> String {
+        while let comment = token, comment.kind == .comment {
+            token = comment.next
+        }
+        guard let open = token, open.kind == opening else {
+            return ""
+        }
+        var depth = 0
+        var current: Token? = open
+        while let scanned = current {
+            if scanned.kind == opening {
+                depth += 1
+            } else if scanned.kind == closing {
+                depth -= 1
+            }
+            if depth == 0 {
+                token = scanned.next
+                return text(of: source, from: open.start, to: scanned.end)
+            }
+            current = scanned.next
+        }
+        throw GroupDocumentError.unbalanced
+    }
+
+    /// Gives the part of a text between two UTF-8 offsets, as the tokens of
+    /// the parser count them.
+    ///
+    /// - Parameters:
+    ///   - source: The text.
+    ///   - start: The UTF-8 offset of the first byte.
+    ///   - end: The UTF-8 offset after the last byte.
+    /// - Returns: The part of the text.
+    private static func text(of source: String, from start: Int, to end: Int) -> String {
+        let bytes = source.utf8
+        let first = bytes.index(bytes.startIndex, offsetBy: start)
+        let last = bytes.index(bytes.startIndex, offsetBy: end)
+        return String(decoding: bytes[first..<last], as: UTF8.self)
     }
 }
 
@@ -123,4 +188,11 @@ enum GroupDocumentError: Error, Equatable {
 
     /// The group has no field of this name.
     case unknownField(String)
+
+    /// A node of the parsed document has no location in its source.
+    case noLocation
+
+    /// No token closes the brackets of the arguments or the selection of a
+    /// field.
+    case unbalanced
 }

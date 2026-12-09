@@ -1,6 +1,13 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9cs7c1hhxnqd6rxx2tx1gnp
+  text: |-
+    ### Also take at this card: the Extras pin 48e91db (repo pin 7b5649c)
+    It fixes two texts of a `.graph` group. The guidance now reads "Code is reached through GraphQL, in the group code.", and `countedFiltersLine` names `search` for a group that has search and no `list`. Run `swift package update FoundationModelsExtras` at the root and in IntegrationTests, directly. Then re-record any golden or test that holds the old text, in the same commit, and say which ones changed.
+  timestamp: 2026-12-09T06:53:00.849639+00:00
 position_column: todo
 position_ordinal: 8f80
 title: 'RealFSEventsWatcherTests: wait for the watch to be live, not a 500 ms guess; give the event wait a sourced bound'

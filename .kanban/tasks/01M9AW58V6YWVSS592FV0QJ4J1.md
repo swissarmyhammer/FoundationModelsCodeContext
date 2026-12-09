@@ -27,6 +27,39 @@ comments:
     - Not done here: the card's "Commit, push, and send the commit id" (the dispatcher said do not commit; that is the commit step). New top-level folder `Documentation/` (docs only, no module), so ARCHITECTURE.md needs no change.
     - next: /review
   timestamp: 2026-12-09T06:44:57.959469+00:00
+- actor: claude-code
+  id: 01m9cs3pcfe9y1bs687hnfd6f9
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (f9c574c) — 2 findings (2 confirmed, 0 refuted): Tests/FoundationModelsCodeContextTests/Support/GroupDocument.swift:102, Tests/FoundationModelsCodeContextTests/Support/GroupDocument.swift:104 (code-hygiene/disallowed-constructs-swift, no_direct_standard_out_logs). The 4 Documentation/skills/*.md files had no matching validator. Rule code-hygiene/dead-code-swift is not available in the code-hygiene validator (only the generic dead-code rule exists for Swift).
+    - next: fix both findings (remove the cause in the whole file), re-test, commit, then re-review.
+  timestamp: 2026-12-09T06:51:00.367708+00:00
+- actor: claude-code
+  id: 01m9cs41g7pd5t15e6zrzksh00
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 8 files (4 skill texts, SkillDocumentsTests and 3 support files)
+    - test: green — sah-build-first swift test 1352 passed; IntegrationTests 23 passed; lint clean; build ok
+    - commit: f9c574c
+    - review: findings — Tests/.../Support/GroupDocument.swift:102, :104 (no_direct_standard_out_logs)
+  timestamp: 2026-12-09T06:51:11.751236+00:00
+- actor: claude-code
+  id: 01m9csn7fk1ket4vmq55s0wmwc
+  text: |-
+    Fix of the 2 no_direct_standard_out_logs findings (GroupDocument.swift):
+    - The two calls were GraphQL's `print(ast:)` (the AST printer, it builds a string; it does not write to standard out). They built text, so they are now no print at all: the endpoint field takes the arguments and the selection as the group document writes them, sliced from the source text.
+    - Dead end, for the next agent: slicing by `node.loc.start/end` CRASHES (Range requires lowerBound <= upperBound). GraphQL Swift's parser computes the `loc` of `Argument`, `SelectionSet` and `Field` BEFORE it parses the node's own tokens (`loc:` is the first init argument), so `loc.end` is the end of the token before the node. Only `Name.loc` is right. The fix walks the token list from `field.name.loc.endToken.next` and takes the balanced `( … )` and `{ … }` by token depth (comment tokens skipped), then slices the UTF-8 offsets.
+    - `print(ast:)` also reformatted a selection over several lines; the endpoint text now keeps the source text. New unit test `GroupDocumentTests.theEndpointDocumentKeepsTheSourceTextOfTheField` (RED seen: the printer gave a multi-line selection).
+    - New `GroupDocumentError` cases: `noLocation`, `unbalanced`.
+    - Grep of all files the card added (SkillDocumentsTests, Support/SkillTexts, Support/GroupDocument, Support/ResponseShape, plus the new GroupDocumentTests) for print/debugPrint/dump/_printChanges: none left. No line silenced.
+  timestamp: 2026-12-09T07:00:34.931711+00:00
+- actor: claude-code
+  id: 01m9csn9tx0z7hkwdndmexcfs7
+  text: |-
+    ### implement — changed
+    - evidence: 2 files — Tests/FoundationModelsCodeContextTests/Support/GroupDocument.swift, Tests/FoundationModelsCodeContextTests/GroupDocumentTests.swift (new). `/tmp/sah-build-first swift test` 1353 tests / 117 suites passed; IntegrationTests 23 tests / 16 suites passed; `swift format lint -s -r Sources Tests` clean; `swift build --build-tests` ok. Only warning: the allowed mlx-swift_Cmlx "missing creator", once per run. Both findings checked.
+    - next: /review (task left in doing; the "Commit, push, send the commit id" item is the commit step)
+  timestamp: 2026-12-09T07:00:37.341593+00:00
 depends_on:
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD
@@ -46,3 +79,19 @@ The repository `skills` (`/Users/wballard/github/swissarmyhammer/skills`) has a 
 - [x] Each GraphQL document in the text is RUN against this package's `codeContext` endpoint, with its result checked: `SkillDocumentsTests` reads every fenced `graphql` block (29), and checks no errors, the full shape and a real value.
 - [x] The documents use the group form `{ code { … } }`. The test strips the wrapper, runs the inner selection against `codeContext`, and says that the group delegates to it.
 - [ ] Commit, push, and send the commit id to swissarmyhammer-f0. #cross-repo #docs #tools
+
+## Review Findings (2026-12-09 00:49)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 4 file(s) reviewed, 6 not reviewed.
+
+> 2 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 2 file(s)
+
+> 4 file(s) not reviewed — no validator matched:
+> - `Documentation/skills/code-analyzing/SKILL.md` — no validator matches this file
+> - `Documentation/skills/code-analyzing/references/rust.md` — no validator matches this file
+> - `Documentation/skills/code-map/SKILL.md` — no validator matches this file
+> - `Documentation/skills/code-test/SKILL.md` — no validator matches this file
+
+- [x] `Tests/FoundationModelsCodeContextTests/Support/GroupDocument.swift:102` `code-hygiene/disallowed-constructs-swift` — no_direct_standard_out_logs: Do not commit print(…), debugPrint(…), dump(…) or _printChanges(), which write to standard out in release. Log to a dedicated logging system, or silence one debug-only line with // swiftlint:disable:next no_direct_standard_out_logs and the reason after it.
+- [x] `Tests/FoundationModelsCodeContextTests/Support/GroupDocument.swift:104` `code-hygiene/disallowed-constructs-swift` — no_direct_standard_out_logs: Do not commit print(…), debugPrint(…), dump(…) or _printChanges(), which write to standard out in release. Log to a dedicated logging system, or silence one debug-only line with // swiftlint:disable:next no_direct_standard_out_logs and the reason after it.
