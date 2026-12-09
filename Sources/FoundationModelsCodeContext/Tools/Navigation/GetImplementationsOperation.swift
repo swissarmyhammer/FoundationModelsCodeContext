@@ -8,7 +8,8 @@ import Operations
 @Operation(
     verb: "get",
     noun: "implementations",
-    description: "Find each implementation of the symbol at a position in a file."
+    description: "Find each implementation of the symbol at a position in a file.",
+    isReadOnly: true
 )
 internal struct GetImplementationsOperation {
     /// The file that holds the position.

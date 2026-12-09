@@ -8,7 +8,8 @@ import Operations
 @Operation(
     verb: "get",
     noun: "definition",
-    description: "Find the place where the program declares the symbol at a position in a file."
+    description: "Find the place where the program declares the symbol at a position in a file.",
+    isReadOnly: true
 )
 internal struct GetDefinitionOperation {
     /// The file that holds the position.

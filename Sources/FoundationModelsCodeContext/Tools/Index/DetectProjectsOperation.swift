@@ -9,7 +9,8 @@ import Operations
 @Operation(
     verb: "detect",
     noun: "projects",
-    description: "Find the marker file of each language in the workspace, for example Package.swift, and give one project for each language."
+    description: "Find the marker file of each language in the workspace, for example Package.swift, and give one project for each language.",
+    isReadOnly: true
 )
 internal struct DetectProjectsOperation {}
 

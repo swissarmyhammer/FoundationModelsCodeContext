@@ -103,10 +103,27 @@ comments:
     - evidence: 4 files. `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphManagementTypes.swift` (`CodeContextGraphServerState` is now an enum with `running(pid: Int)` and `failed(error: String, attempts: Int)`; it computes `state`, `pid`, `error` and `attempts` from the case, and the private init that took any combination is gone). `Tests/FoundationModelsCodeContextTests/Support/FakeRustServer.swift` (new `writeWorkspace(root:binaryDirectory:)`; `writeProjectMarker` and `writeBinary` are private). `CodeContextStartTests.swift` (`makeRustContext` and the failed-install test call the helper). `CodeContextGraphManagementTests.swift` (`withRustGraph` calls the helper; 2 new tests, `aFailedDaemonGivesTheFailedCaseWithItsReasonAndItsAttempts` and `aRunningDaemonGivesTheRunningCaseWithItsPid`, which failed to compile first because the cases did not exist yet). The golden is byte-identical (`git diff` on Goldens is empty). Runs: `/tmp/sah-build-remote swift test`: 1315 tests in 110 suites passed. IntegrationTests run locally through /tmp/sah-build: 23 tests in 16 suites passed. `swift format lint -s -r Sources Tests` is clean. `/tmp/sah-build swift build --build-tests`: Build complete. The only warning is the allowed mlx-swift_Cmlx missing creator one.
     - next: /review
   timestamp: 2026-12-09T02:51:07.324508+00:00
+- actor: claude-code
+  id: 01m9cdnf1qg150pcz4be242k0e
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (7a35854) — 0 findings (attempted 7, confirmed 0, refuted 0, failed 0); 4 files reviewed, 4 .kanban/ files excluded by .reviewignore; all prior Review Findings items checked. Note: validator rule `code-hygiene/dead-code-swift` is unavailable (code-hygiene has only the generic `dead-code` rule plus dart/go/python/rust/typescript variants).
+    - next: none — task moved to done
+  timestamp: 2026-12-09T03:30:59.767967+00:00
+- actor: claude-code
+  id: 01m9cdnw11vf56haztavfe8nqs
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 4 files (state enum with payloads, one writeWorkspace fixture helper)
+    - test: green — remote swift test 1315 passed; IntegrationTests 23 passed locally; lint clean; build ok
+    - commit: 7a35854 (on top of b7a3e58)
+    - review: clean — 0 findings
+    - push: HELD on purpose. b7a3e58 adds three mutations without operation marks, and Extras c66f7ba denies unmarked mutations (`UNMARKED_MUTATION`). Dependents track our `main` by branch, so b7a3e58 and 7a35854 are pushed together with ^fgfb1t1, which marks every root field.
+  timestamp: 2026-12-09T03:31:13.057497+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
-position_column: doing
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ff9c80
 title: 'Code graph: projects, index status, language servers, and the management mutations'
 ---
 Part of ^qyba2gf. Build after the SDL design ^v652405. Additive to the `codeContext` endpoint.

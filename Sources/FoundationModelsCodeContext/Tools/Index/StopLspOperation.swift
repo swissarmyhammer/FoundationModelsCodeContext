@@ -9,7 +9,8 @@ import Operations
 @Operation(
     verb: "stop",
     noun: "lsp",
-    description: "Stop each language server of the workspace, so that it releases its file locks, for example before a build cleanup. The index continues to answer. Use `start lsp` to start the servers again."
+    description: "Stop each language server of the workspace, so that it releases its file locks, for example before a build cleanup. The index continues to answer. Use `start lsp` to start the servers again.",
+    facts: [.change]
 )
 internal struct StopLspOperation {}
 

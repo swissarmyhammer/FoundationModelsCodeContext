@@ -8,7 +8,8 @@ import Operations
 @Operation(
     verb: "get",
     noun: "inbound_calls",
-    description: "Find each function that calls the symbol at a position in a file."
+    description: "Find each function that calls the symbol at a position in a file.",
+    isReadOnly: true
 )
 internal struct GetInboundCallsOperation {
     /// The file that holds the position.

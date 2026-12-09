@@ -9,7 +9,8 @@ import Operations
 @Operation(
     verb: "rebuild",
     noun: "index",
-    description: "Mark the files of one index layer dirty, so that the workspace indexes them again."
+    description: "Mark the files of one index layer dirty, so that the workspace indexes them again.",
+    facts: [.change, .delete]
 )
 internal struct RebuildIndexOperation {
     /// The name of the layer to rebuild.

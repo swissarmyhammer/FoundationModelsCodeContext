@@ -8,7 +8,8 @@ import Operations
 @Operation(
     verb: "list",
     noun: "symbol",
-    description: "Give each symbol of one file, with its location, in the order of the file, as `{ file, symbols }`."
+    description: "Give each symbol of one file, with its location, in the order of the file, as `{ file, symbols }`.",
+    isReadOnly: true
 )
 internal struct ListSymbolOperation {
     /// The file whose symbols to give.

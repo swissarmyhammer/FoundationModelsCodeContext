@@ -9,7 +9,8 @@ import Operations
 @Operation(
     verb: "search",
     noun: "code",
-    description: "Find the code chunks that are near a free-text query. The rank uses the words of the text and the meaning of the text."
+    description: "Find the code chunks that are near a free-text query. The rank uses the words of the text and the meaning of the text.",
+    isReadOnly: true
 )
 internal struct SearchCodeOperation {
     /// The text to search for.

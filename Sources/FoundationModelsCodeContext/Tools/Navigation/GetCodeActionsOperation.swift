@@ -13,7 +13,8 @@ import Operations
 @Operation(
     verb: "get",
     noun: "code_actions",
-    description: "Find the code actions of a range in a file, for example a quick fix or a refactor."
+    description: "Find the code actions of a range in a file, for example a quick fix or a refactor.",
+    isReadOnly: true
 )
 internal struct GetCodeActionsOperation {
     /// The file that holds the range.

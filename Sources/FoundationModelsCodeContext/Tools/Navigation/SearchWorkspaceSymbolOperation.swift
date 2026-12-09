@@ -10,7 +10,8 @@ import Operations
 @Operation(
     verb: "search",
     noun: "workspace_symbol",
-    description: "Find the symbols of the workspace whose name matches the query."
+    description: "Find the symbols of the workspace whose name matches the query.",
+    isReadOnly: true
 )
 internal struct SearchWorkspaceSymbolOperation {
     /// The text to search for.

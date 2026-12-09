@@ -9,7 +9,8 @@ import Operations
 @Operation(
     verb: "search",
     noun: "symbol",
-    description: "Find the symbols whose name is near the query, with a fuzzy match. You can keep only one kind of symbol."
+    description: "Find the symbols whose name is near the query, with a fuzzy match. You can keep only one kind of symbol.",
+    isReadOnly: true
 )
 internal struct SearchSymbolOperation {
     /// The text to search for.

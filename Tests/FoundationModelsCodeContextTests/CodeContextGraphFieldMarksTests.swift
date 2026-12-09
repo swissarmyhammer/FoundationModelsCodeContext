@@ -1,0 +1,156 @@
+import FoundationModelsExtras
+import GraphQL
+import Testing
+
+@testable import FoundationModelsCodeContext
+
+/// Tests for the marks of the fields of the `codeContext` endpoint: each root
+/// field has a mark with the declared facts of the operation that does its
+/// work, so that the gate of a host checks each field by its declared work.
+struct CodeContextGraphFieldMarksTests {
+    // MARK: - Constants
+
+    /// The root types of the endpoint whose fields each need a mark.
+    private static let rootTypes = ["Query", "Mutation", "Subscription"]
+
+    /// A document of each mutation of the endpoint, by its coordinate.
+    private static let mutationDocuments = [
+        "Mutation.startLanguageServers": "mutation { startLanguageServers { command } }",
+        "Mutation.stopLanguageServers": "mutation { stopLanguageServers { command } }",
+        "Mutation.rebuildIndex": "mutation { rebuildIndex(input: { layer: ALL }) { filesWalked } }",
+    ]
+
+    /// The mutations that change only local state: they stop local
+    /// processes or change the local index, and reach no network.
+    private static let localMutations = ["Mutation.rebuildIndex", "Mutation.stopLanguageServers"]
+
+    /// The mutation that can reach the network: a start of the language
+    /// servers can install a missing server with a package manager.
+    private static let networkMutation = "Mutation.startLanguageServers"
+
+    /// The facts that a local mutation never has.
+    private static let localForbiddenFacts: Set<OperationFact> = [.network, .send]
+
+    /// The fields that give content, each with the op string of the read
+    /// operation that gives it.
+    private static let contentFields = [
+        "Query.symbol": "get symbol",
+        "Query.searchCode": "search code",
+        "Query.grep": "grep code",
+        "Query.queryAst": "query ast",
+        "Query.duplicates": "find duplicates",
+        "Symbol.source": "get symbol",
+    ]
+
+    // MARK: - Group check
+
+    /// The group check of the `code` group reports no problem, thus no query
+    /// field of the group is without a mark.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func theGroupCheckReportsNoProblem() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let problems = await GraphQLCatalogGroupConformance.problems(graphGroup: graph.catalogGroup)
+
+            #expect(problems == [])
+        }
+    }
+
+    // MARK: - Root fields
+
+    /// Each root field of each root type has a mark: each query, each
+    /// mutation and the `changes` feed.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func eachRootFieldHasAMark() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let schema = try buildSchema(source: graph.schema)
+            let coordinates = try Self.rootTypes.flatMap { typeName in
+                let type = try #require(schema.getType(name: typeName) as? GraphQLObjectType)
+                return try type.fields().keys.map { field in "\(typeName).\(field)" }
+            }
+
+            #expect(coordinates.filter { coordinate in graph.fieldMarks[coordinate] == nil }.sorted() == [])
+        }
+    }
+
+    // MARK: - Mutations
+
+    /// The gate lets each mutation of the endpoint run: it does not refuse it
+    /// with `UNMARKED_MUTATION`.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: mutationDocuments.keys.sorted())
+    func theGateAllowsTheMutation(coordinate: String) async throws {
+        let document = try #require(Self.mutationDocuments[coordinate])
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let denial = await GraphQLGate.check(
+                query: document, variables: [:], operationName: nil, endpoint: graph, viewer: nil, checks: [])
+
+            #expect(denial == nil)
+        }
+    }
+
+    /// The mark of each local mutation has `change`, and has neither
+    /// `network` nor `send`.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: localMutations)
+    func theLocalMutationMarkChangesAndUsesNoNetwork(coordinate: String) async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let facts = Self.facts(of: graph.fieldMarks[coordinate])
+
+            #expect(facts.contains(.change) && facts.isDisjoint(with: Self.localForbiddenFacts))
+        }
+    }
+
+    /// The mark of `startLanguageServers` has `change` and `network`, and
+    /// no `send`: the auto install of a missing server runs a package
+    /// manager.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func theStartMarkChangesAndUsesTheNetwork() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let facts = Self.facts(of: graph.fieldMarks[Self.networkMutation])
+
+            #expect(facts.isSuperset(of: [.change, .network]) && !facts.contains(.send))
+        }
+    }
+
+    /// `rebuildIndex` has `delete`: the index pass that it waits for drops
+    /// the old chunk rows of each file, and the row of a file that is gone.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func theRebuildIndexMarkDeletes() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            #expect(Self.facts(of: graph.fieldMarks["Mutation.rebuildIndex"]).contains(.delete))
+        }
+    }
+
+    // MARK: - Reads
+
+    /// A field that gives content has its read operation.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: contentFields.keys.sorted())
+    func theContentFieldHasItsReadOperation(coordinate: String) async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let operation = graph.fieldMarks[coordinate]?.operation
+
+            #expect(operation?.op == Self.contentFields[coordinate] && operation?.isReadOnly == true)
+        }
+    }
+
+    /// No query field has an action fact: each operation of a query only
+    /// reads.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func noQueryFieldHasAnActionFact() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let acting = graph.fieldMarks.coordinates.filter { coordinate in
+                coordinate.hasPrefix("Query.") && !Self.facts(of: graph.fieldMarks[coordinate]).isSubset(of: [.read])
+            }
+
+            #expect(acting == [])
+        }
+    }
+
+    // MARK: - Helpers
+
+    /// Gives the facts of each operation of a mark.
+    ///
+    /// - Parameter mark: The mark, or `nil`.
+    /// - Returns: The facts, empty for no mark.
+    private static func facts(of mark: GraphQLFieldMark?) -> Set<OperationFact> {
+        Set((mark?.operations ?? []).flatMap(\.facts))
+    }
+}

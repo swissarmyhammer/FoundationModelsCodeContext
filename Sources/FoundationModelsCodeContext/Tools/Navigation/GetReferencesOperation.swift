@@ -8,7 +8,8 @@ import Operations
 @Operation(
     verb: "get",
     noun: "references",
-    description: "Find each place that uses the symbol at a position in a file."
+    description: "Find each place that uses the symbol at a position in a file.",
+    isReadOnly: true
 )
 internal struct GetReferencesOperation {
     /// The file that holds the position.

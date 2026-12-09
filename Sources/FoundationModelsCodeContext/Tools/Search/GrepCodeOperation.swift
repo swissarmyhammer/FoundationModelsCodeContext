@@ -13,7 +13,8 @@ import Operations
 @Operation(
     verb: "grep",
     noun: "code",
-    description: "Find the indexed code chunks whose text matches a regular expression. Each match is answered with the innermost indexed symbol that holds its start, for example the method and not its class. You can limit the search by language or by file glob. The search does not wait for the index. When unindexedFiles is more than zero, the index is partial and the answer can miss matches."
+    description: "Find the indexed code chunks whose text matches a regular expression. Each match is answered with the innermost indexed symbol that holds its start, for example the method and not its class. You can limit the search by language or by file glob. The search does not wait for the index. When unindexedFiles is more than zero, the index is partial and the answer can miss matches.",
+    isReadOnly: true
 )
 internal struct GrepCodeOperation {
     /// The regular expression to search for, in ICU syntax.

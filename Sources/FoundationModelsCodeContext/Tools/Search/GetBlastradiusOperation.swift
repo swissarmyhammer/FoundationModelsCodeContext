@@ -11,7 +11,8 @@ import Operations
     verb: "get",
     noun: "blastradius",
     description:
-        "Find the symbols and the files that a change can affect. The scope is file (one file, or one symbol of that file, or the files of a glob), working (each file that the working tree changes), or sha (the files that a commit changes)."
+        "Find the symbols and the files that a change can affect. The scope is file (one file, or one symbol of that file, or the files of a glob), working (each file that the working tree changes), or sha (the files that a commit changes).",
+    isReadOnly: true
 )
 internal struct GetBlastradiusOperation {
     /// The name of the scope, or `nil` for the scope `file`.

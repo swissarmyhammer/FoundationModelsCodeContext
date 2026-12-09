@@ -113,6 +113,11 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// The Graphiti engine of the endpoint.
     private let api: CodeContextGraphAPI
 
+    /// The marks of the root fields: the operation of a tool that does the
+    /// work of each field, with its declared facts, so that the gate of a
+    /// host checks each field by its declared work.
+    public private(set) var fieldMarks: GraphQLFieldMarks
+
     /// Makes the endpoint over a `CodeContext`.
     ///
     /// The endpoint reads the change log of the index of the context, thus
@@ -136,6 +141,8 @@ public struct CodeContextGraph: GraphQLEndpoint {
         api = try CodeContextGraphAPI(
             resolver: CodeContextGraphResolver(
                 operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
+        fieldMarks = .none
+        fieldMarks = Self.marks(of: group(marks: .none))
     }
 
     /// The schema of the endpoint in SDL.

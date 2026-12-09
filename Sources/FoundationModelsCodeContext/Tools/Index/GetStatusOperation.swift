@@ -9,7 +9,8 @@ import Operations
 @Operation(
     verb: "get",
     noun: "status",
-    description: "Give the progress of the index of the workspace: the number of files that the walk found, and the number of files that each layer indexed."
+    description: "Give the progress of the index of the workspace: the number of files that the walk found, and the number of files that each layer indexed.",
+    isReadOnly: true
 )
 internal struct GetStatusOperation {}
 
