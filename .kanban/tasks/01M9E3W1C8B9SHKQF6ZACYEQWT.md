@@ -56,10 +56,27 @@ comments:
     - evidence: /tmp/sah-build swift test — 1365 tests in 117 suites passed; swift test --package-path IntegrationTests (pylsp on PATH) — 23 tests in 16 suites passed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Package.swift clean; only warning is the CLAUDE.md allowed mlx missing creator
     - next: review/commit
   timestamp: 2026-12-09T19:59:00.663371+00:00
+- actor: claude-code
+  id: 01m9e6arp2jm8a57b1frnwz5ke
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (98d4095) — counts findings 0, confirmed 0, refuted 0, attempted 7, failed 0; 10 files in the diff with validators run; .kanban/ ignored; SKILL.md and Goldens/codeContext.graphql had no matching validator (golden renames CodeDiagnostic/CodeDiagnosticSeverity/File rename agreed with Agents and ACPAgent)
+    - next: orchestrator merges to main, sends the id to foundationmodelsacpagent-76, foundationmodelsagents-8f and the coordinator, then rebases code-tool
+  timestamp: 2026-12-09T20:01:18.018358+00:00
+- actor: claude-code
+  id: 01m9e6b37r7702p8vegxjp2gzq
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — 12 files; renames Diagnostic→CodeDiagnostic, DiagnosticSeverity→CodeDiagnosticSeverity, File→CodeFile (32 type names checked against every composed group; DateTime and JSON shared and identical)
+    - test: green — swift test 1365/117; IntegrationTests 23/16, 0 skipped; lint clean
+    - commit: 98d4095 (branch code-diagnostic)
+    - review: clean — 0 findings
+    - merge: to main now.
+  timestamp: 2026-12-09T20:01:28.824219+00:00
 depends_on:
 - 01M9DY2638KT228P9D32CC51AQ
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffa880
 title: Rename the code graph's `Diagnostic` / `DiagnosticSeverity` to `CodeDiagnostic` / `CodeDiagnosticSeverity` (composition clash with Agents)
 ---
 Reported by ACPAgent (foundationmodelsacpagent-76, 2026-12-09): with the public `code` group in a session's `sah`, the composed schema fails: "GRAPHQL_COMPOSITION_FAILED: The GraphQL catalog groups agents and code give two different definitions of the type DiagnosticSeverity." Agents (foundationmodelsagents-8f) agreed: CodeContext renames; Agents keeps `Diagnostic` / `DiagnosticSeverity` (catalog-load findings, ERROR/WARNING/ADVISORY, shared by its agents and schedules groups). Ours are language-server diagnostics on a range, so no shared type.
