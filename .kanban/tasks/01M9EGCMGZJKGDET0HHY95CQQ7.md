@@ -1,0 +1,60 @@
+---
+assignees:
+- claude-code
+comments:
+- actor: claude-code
+  id: 01m9egdbjvw2mayagv99r949ga
+  text: |-
+    ### source of personOnly / parentOnly — asked (2026-12-09)
+    - Extras: docs/SHARED-SURFACES.md states personOnly only for `answer` (lines 964-966); no per-noun mutation table. The values are the owner's statement with a reason.
+    - Asked the coordinator with a recommendation: personOnly false for all 3; parentOnly false for startLanguageServers, true for stopLanguageServers and rebuildIndex (shared session state). Waiting for the answer; it becomes the source.
+  timestamp: 2026-12-09T22:57:28.667447+00:00
+- actor: claude-code
+  id: 01m9ege7bpcbvtf67bsvrd5gws
+  text: |-
+    ### source recorded — /tmp/sah-shared/model-change-table.md (coordinator's ruling, 2026-12-09)
+    - startLanguageServers: personOnly false / parentOnly false; stopLanguageServers: false / true; rebuildIndex: false / true.
+    - Condition for start: with a model as the caller it installs a server ONLY when the person's `tools.codeContext.autoInstall` setting is on.
+    - What holds today: an install happens only in LspSupervisor.triggerAutoInstallIfNeeded (Sources/FoundationModelsCodeContext/LSP/LspSupervisor.swift:314: `guard autoInstall.isEnabled, spec.installer != nil`). The policy is per context, given by the host; the caller (model or person) is not looked at. BUT it has defaults that turn installs ON when a host omits it: `LspAutoInstall.init(isEnabled: Bool = true)` (LSP/ServerInstaller.swift:180) and `autoInstall: LspAutoInstall = LspAutoInstall()` on CodeContext.init (CodeContext.swift:266, :1499), CodeContextManager.init (CodeContextManager.swift:155, :512) and LspSupervisor.init (LspSupervisor.swift:165, :695).
+    - Added to this card: make `autoInstall` REQUIRED (no default) on those inits and `isEnabled` without default, so the host states it from the person's setting; ACPAgent passes `tools.codeContext.autoInstall`. A named break for ACPAgent.
+  timestamp: 2026-12-09T22:57:57.110847+00:00
+- actor: claude-code
+  id: 01m9egh4248aabgrx1r56d22w2
+  text: |-
+    ### rule from Extras (2026-12-09), /tmp/sah-shared/model-change-table.md
+    - `personOnly: true` and `parentOnly: true` are the DEFAULT for a mutation; `false` only with a one-line reason in the code.
+    - Person only: a mutation that grants a capability, touches a secret, changes a setting or rule, or adds or removes a server, marketplace, agent, skill or schedule.
+    - Before the merge: paste the output of `GraphQLCatalogGroupConformance.modelChanges(of:)` beside our three rows in that file.
+    - Open question to the coordinator: startLanguageServers may INSTALL a language server (auto-install) — does "adds a server" cover it? The ruling says personOnly false, gated by the person's autoInstall setting.
+    - Extras `safety-required` is now 19dcc69 (docs only).
+  timestamp: 2026-12-09T22:59:32.036071+00:00
+- actor: claude-code
+  id: 01m9eghx2zbb57rjh26jfcsvm4
+  text: |-
+    ### corrected ruling for startLanguageServers (coordinator, 2026-12-09; row 12 of /tmp/sah-shared/model-change-table.md, already updated by the coordinator)
+    An install from the network is the grant of a capability. startLanguageServers stays personOnly false / parentOnly false, BUT:
+    - [ ] When the caller is a model (no viewer), start NEVER installs a missing server: it answers which server is not installed, with a correction (a person can install it, or it installs at the next session start when the person's `autoInstall` setting is on).
+    - [ ] An install happens only (a) at the session's start by the host under the person's `autoInstall` setting, or (b) when a PERSON (a viewer) runs start.
+    - [ ] Tests: a model's start with a missing server calls the installer 0 times and names the server; a person's start installs when the setting is on (and not when it is off).
+    Facts found: a missing server is told from a stopped one today — the daemon state `.notFound` (LSP/LspSupervisor.swift:315). The viewer does NOT reach the resolver today: `CodeContextGraph.execute(..., viewer _:)` ignores it and makes an empty `CodeContextGraphContext()`; the viewer (or "is a person") must be threaded into the context and on to the start operation / supervisor.
+  timestamp: 2026-12-09T22:59:57.663039+00:00
+- actor: claude-code
+  id: 01m9egjb3at2mpg8xrfh5ekb8w
+  text: The start/install rule and the autoInstall defaults are split out to ^a1tsvzd (no Extras dependency; it goes before the window). This card keeps the marks (personOnly/parentOnly with one-line reasons), the other required values, and the modelChanges(of:) paste.
+  timestamp: 2026-12-09T23:00:12.010018+00:00
+depends_on:
+- 01M9EER4W7VGCSX08SKBMZ1W43
+position_column: todo
+position_ordinal: 8f80
+title: 'Extras safety-required (deb1c52): state every safety value — RunPlane userPresence, isChildRun, nameHints, mutation marks personOnly/parentOnly'
+---
+Asked by Extras (foundationmodelsextras-4c, 2026-12-09), the coordinator's safety audit. Extras branch `safety-required` deb1c52 (after the window 213c738) removes the defaults of: `RunPlane(userPresence:)`, `GraphQLGate.check(isChildRun:)`, `GraphQLTool.init(checks:)`, Extras `API.respond/subscribe(nameHints:)`, `CatalogTags.write/untag(check:)`; a MUTATION mark states `personOnly:` and `parentOnly:`; `derivedFieldMarks` needs `personOnly:` / `parentOnly:` sets. List: /tmp/sah-shared/extras-safety-breaks.md (a search; the compiler is final). Our lines (origin/main search):
+- Tests/.../Support/RunContexts.swift:20, :31 — `RunPlane(userPresence:)`: state .interactive or .headless (a model run in a test: say which and why).
+- Sources/.../GraphQL/CodeContextGraph.swift:250 — `GraphQLGate.check(isChildRun:)` is already passed (ToolContext.current?.parentSessionID != nil); check the call compiles.
+- Tests/.../CodeContextGraphFieldMarksTests.swift:95 and CodeContextGraphGateTests.swift:239 — gate calls: state isChildRun / nameHints.
+- Sources/.../GraphQL/CodeContextGraph+Group.swift:112, :127, :130, :150 — `derivedFieldMarks` and the mutation marks: state `personOnly:` / `parentOnly:` for each mutation (startLanguageServers, stopLanguageServers, rebuildIndex).
+- Every `api.respond` / `api.subscribe` (CodeContextGraph.execute/subscribe) — `nameHints:` already passed; check.
+
+- [ ] Decide personOnly / parentOnly for each of our 3 mutations FROM A SOURCE: the contract table (Extras docs/SHARED-SURFACES.md) or the coordinator; do not guess. Record the source on the card.
+- [ ] Build on Extras main once it has deb1c52 (the coordinator's window); fix every compile error; tests for the marks (a person-only mutation refused for a model run, etc., if any are person-only).
+- [ ] Full run, review, merge, ids to Extras and the coordinator. #cross-repo
