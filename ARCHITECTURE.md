@@ -45,6 +45,12 @@ Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPagi
 
 The package does not mount the endpoint. A host makes `CodeContextGraph(context:)` and serves it.
 
+## A field of the endpoint that is a tool operation
+
+The management fields of the endpoint are the operations of the `code_index` tool: `projects` is `detect projects`, `status` is `get status`, `languageServers` is `get lsp_status`, and the mutations `startLanguageServers`, `stopLanguageServers` and `rebuildIndex` are `start lsp`, `stop lsp` and `rebuild index`. Each such operation has a static `run`, which makes its engine call. The tool operation and the resolver of its field both call that `run`, so the field and the operation are one action, and the marks of the operation map one to one onto the field. Do not call the engine from such a resolver directly.
+
+The endpoint has no trust check: a valid call has full access to each query and each mutation.
+
 ## Retrieval and selection
 
 `searchCode` retrieves candidates, and then a language model selects from them. The host supplies both models. This package ships no model.

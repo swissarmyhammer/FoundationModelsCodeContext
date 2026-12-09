@@ -483,6 +483,121 @@ type BlastRadius {
   symbols: [Symbol!]!
 }
 
+"""The lifecycle state of a language server."""
+enum LanguageServerState {
+  """The server never started, or a stop ended it."""
+  NOT_STARTED
+
+  """The binary of the server is on no search path."""
+  NOT_FOUND
+
+  """The install of the missing binary runs."""
+  INSTALLING
+
+  """The process started, and the handshake runs."""
+  STARTING
+
+  """The server runs and passed its handshake."""
+  RUNNING
+
+  """The server exited, did not spawn, or failed its handshake."""
+  FAILED
+
+  """A graceful shutdown runs."""
+  SHUTTING_DOWN
+}
+
+"""One language server that the workspace manages."""
+type LanguageServer {
+  """The command of the server, for example rust-analyzer."""
+  command: String!
+
+  """The names of the languages that the server reads."""
+  languages: [String!]!
+
+  """The lifecycle state of the server."""
+  state: LanguageServerState!
+
+  """The process id of a running server, or null."""
+  pid: Int
+
+  """The reason of the last failure of a failed server, or null."""
+  error: String
+
+  """The number of failures in a row of a failed server, or null."""
+  attempts: Int
+
+  """Each detected project of a language of the server."""
+  projects: [Project!]!
+}
+
+"""
+One project of the session folder: a folder with the marker file of a language.
+"""
+type Project {
+  """The name of the language of the project, for example swift."""
+  language: String!
+
+  """
+  The folder of the marker file of the project, relative to the session folder, or . for the session folder itself.
+  """
+  path: String!
+
+  """
+  The language server of the language of the project, or null when the language has no server or the workspace does not manage it.
+  """
+  languageServer: LanguageServer
+}
+
+"""The progress of the index of the session folder."""
+type IndexStatus {
+  """The number of files that the walk of the folder found."""
+  filesWalked: Int!
+
+  """The number of files that the tree-sitter layer indexed."""
+  filesParsed: Int!
+
+  """The number of files that the embedding layer indexed."""
+  filesEmbedded: Int!
+
+  """The number of files that the language-server layer indexed."""
+  filesLspIndexed: Int!
+
+  """
+  The number of files that the language-server layer did not index and that no running server can index now.
+  """
+  filesLspUnavailable: Int!
+
+  """
+  Whether the embedding layer is on. When it is off, filesEmbedded does not grow.
+  """
+  isEmbeddingEnabled: Boolean!
+
+  """Whether each layer that is on caught up with the walk."""
+  isDrained: Boolean!
+}
+
+"""A layer of the index that rebuildIndex marks dirty."""
+enum RebuildLayer {
+  """The tree-sitter layer."""
+  TREE_SITTER
+
+  """The language-server layer."""
+  LSP
+
+  """The embedding layer."""
+  EMBEDDING
+
+  """Each layer."""
+  ALL
+}
+
+"""The fields of rebuildIndex."""
+input RebuildIndexInput {
+  """The layer to rebuild."""
+  layer: RebuildLayer! = ALL
+}
+
 type Query {
   """The cursor of the newest change of the index, for changes(after:)."""
   cursor: String!
@@ -707,6 +822,39 @@ type Query {
     """The most hops of call edges from the changed symbols."""
     maxHops: Int = 3
   ): BlastRadius!
+
+  """
+  Each project of the session folder: each folder with the marker file of a language, for example Package.swift.
+  """
+  projects: [Project!]!
+
+  """
+  The progress of the index: the files that the walk found, and the files of each layer.
+  """
+  status: IndexStatus!
+
+  """Each language server that the workspace manages, as its state is now."""
+  languageServers: [LanguageServer!]!
+}
+
+type Mutation {
+  """
+  Starts the language servers again after stopLanguageServers. The workspace detects its projects again. Gives each server after the start.
+  """
+  startLanguageServers: [LanguageServer!]!
+
+  """
+  Stops each language server, so that it releases its file locks. The index continues to answer. Gives each server after the stop.
+  """
+  stopLanguageServers: [LanguageServer!]!
+
+  """
+  Marks the files of a layer dirty and waits for the index pass that indexes them again. Gives the progress of the index after the pass.
+  """
+  rebuildIndex(
+    """The layer to rebuild."""
+    input: RebuildIndexInput!
+  ): IndexStatus!
 }
 
 type Subscription {

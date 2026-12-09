@@ -14,7 +14,17 @@ import Operations
 internal struct GetStatusOperation {}
 
 extension GetStatusOperation {
-    /// Calls `indexStatus()`.
+    /// The engine call of the operation. The `status` query of the
+    /// `codeContext` endpoint makes the same call, thus the field and the
+    /// operation are one action.
+    ///
+    /// - Parameter operating: The operations of the workspace.
+    /// - Returns: The progress of the index.
+    static func run(on operating: any CodeContextOperating) async -> IndexProgress {
+        await operating.indexStatus()
+    }
+
+    /// Calls `run(on:)`: `indexStatus()`.
     ///
     /// The operation has no parameters, because the engine call has none.
     ///
@@ -23,7 +33,7 @@ extension GetStatusOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<IndexProgress> {
         try await ToolSupport.outcome {
-            await context.operating.indexStatus()
+            await Self.run(on: context.operating)
         }
     }
 }

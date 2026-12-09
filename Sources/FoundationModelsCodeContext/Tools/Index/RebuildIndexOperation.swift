@@ -22,6 +22,20 @@ internal struct RebuildIndexOperation {
 }
 
 extension RebuildIndexOperation {
+    /// The engine call of the operation. The `rebuildIndex` mutation of the
+    /// `codeContext` endpoint makes the same call, thus the field and the
+    /// operation are one action.
+    ///
+    /// - Parameters:
+    ///   - layer: The layer to rebuild.
+    ///   - operating: The operations of the workspace.
+    /// - Returns: The layer and the number of files that the rebuild marked.
+    /// - Throws: The storage error of the rebuild, and `CancellationError`.
+    @discardableResult
+    static func run(layer: RebuildLayer, on operating: any CodeContextOperating) async throws -> RebuildIndexResult {
+        try await operating.rebuildIndex(layer: layer)
+    }
+
     /// The allowed names of `layer`, and the layer of each name.
     ///
     /// The raw value of each `RebuildLayer` case is the name of that case, so
@@ -29,7 +43,7 @@ extension RebuildIndexOperation {
     /// match ignores `_`, thus `tree_sitter` also finds `treesitter`.
     private static let layerChoices = ToolSupport.choiceTable(for: RebuildLayer.self)
 
-    /// Calls `rebuildIndex(layer:)`.
+    /// Calls `run(layer:on:)`: `rebuildIndex(layer:)`.
     ///
     /// The operation parses `layer`. A name that the table does not hold gives
     /// a corrective message, and the engine call does not run.
@@ -40,7 +54,7 @@ extension RebuildIndexOperation {
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<RebuildIndexResult> {
         let parse = ToolSupport.parseChoice(layer, choices: Self.layerChoices, parameter: "layer")
         return try await ToolSupport.outcome(after: parse) { rebuildLayer in
-            try await context.operating.rebuildIndex(layer: rebuildLayer)
+            try await Self.run(layer: rebuildLayer, on: context.operating)
         }
     }
 }

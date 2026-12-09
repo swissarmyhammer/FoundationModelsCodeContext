@@ -13,7 +13,18 @@ import Operations
 internal struct StartLspOperation {}
 
 extension StartLspOperation {
-    /// Calls `startLanguageServers()`.
+    /// The engine call of the operation. The `startLanguageServers` mutation
+    /// of the `codeContext` endpoint makes the same call, thus the field and
+    /// the operation are one action.
+    ///
+    /// - Parameter operating: The operations of the workspace.
+    /// - Returns: The statuses of the servers after the start.
+    /// - Throws: The project detection error of the start.
+    static func run(on operating: any CodeContextOperating) async throws -> [ServerStatus] {
+        try await operating.startLanguageServers()
+    }
+
+    /// Calls `run(on:)`: `startLanguageServers()`.
     ///
     /// The operation has no parameters, because the engine call has none.
     ///
@@ -22,7 +33,7 @@ extension StartLspOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<[ServerStatus]> {
         try await ToolSupport.outcome {
-            try await context.operating.startLanguageServers()
+            try await Self.run(on: context.operating)
         }
     }
 }

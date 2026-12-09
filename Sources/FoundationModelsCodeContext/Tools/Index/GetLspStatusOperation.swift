@@ -13,7 +13,17 @@ import Operations
 internal struct GetLspStatusOperation {}
 
 extension GetLspStatusOperation {
-    /// Calls `lspStatus()`.
+    /// The engine call of the operation. The `languageServers` query of the
+    /// `codeContext` endpoint makes the same call, thus the field and the
+    /// operation are one action.
+    ///
+    /// - Parameter operating: The operations of the workspace.
+    /// - Returns: The status of each managed server.
+    static func run(on operating: any CodeContextOperating) async -> [ServerStatus] {
+        await operating.lspStatus()
+    }
+
+    /// Calls `run(on:)`: `lspStatus()`.
     ///
     /// The operation has no parameters, because the engine call has none.
     ///
@@ -22,7 +32,7 @@ extension GetLspStatusOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<[ServerStatus]> {
         try await ToolSupport.outcome {
-            await context.operating.lspStatus()
+            await Self.run(on: context.operating)
         }
     }
 }

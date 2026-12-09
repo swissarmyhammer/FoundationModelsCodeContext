@@ -3,13 +3,15 @@ import FoundationModelsExtras
 import GraphQL
 import Graphiti
 
-/// The `codeContext` GraphQL endpoint: the read-only code intelligence of the
-/// files of one session folder, for the clients of a host, under the
-/// endpoint conventions of EXTRAS-9 (D115).
+/// The `codeContext` GraphQL endpoint: the code intelligence of the files of
+/// one session folder, and the management of its index and its language
+/// servers, for the clients of a host, under the endpoint conventions of
+/// EXTRAS-9 (D115).
 ///
 /// The endpoint has the session folder scope: one `CodeContext` serves one
 /// folder. A host keeps one endpoint for each folder, and checks the folder
-/// of each call itself. The endpoint has no `Mutation` type.
+/// of each call itself. A valid call has full access: each client can call
+/// each query and each mutation.
 ///
 /// - `Query.hover(path:line:column:)` gives the hover text at a position, or
 ///   `null` when no layer has data.
@@ -48,6 +50,17 @@ import Graphiti
 ///   gives the files and the symbols that a change can affect.
 /// - A `CodeMatch`, a `GrepMatch`, an `AstMatch` and a `BlastRadiusFile` have
 ///   their `file` and their `symbol`.
+/// - `Query.projects` gives each detected project (the tool operation
+///   `detect projects`), `Query.status` the progress of the index
+///   (`get status`), and `Query.languageServers` each managed language
+///   server (`get lsp_status`). A `Project` has its `languageServer`, and a
+///   `LanguageServer` has its `projects`.
+/// - `Mutation.startLanguageServers` (`start lsp`) and
+///   `Mutation.stopLanguageServers` (`stop lsp`) take no argument and give
+///   each server after the call. `Mutation.rebuildIndex(input:)`
+///   (`rebuild index`) takes a `RebuildLayer`, `ALL` by default, and gives
+///   the `IndexStatus` after the index pass. Each field makes the engine
+///   call of its tool operation, through the `run` of that operation.
 /// - Each list in pages has the one page shape of `CodeContextGraphPaging`:
 ///   `{ items nextCursor total }`, with `first` (the default is 10) and
 ///   `after`. `total` is null for the ranked top-K lists of `searchCode` and
@@ -407,6 +420,9 @@ struct CodeContextGraphAPI: API {
             }
             .add(CodeContextGraphSearchSchema.types)
             .addQuery(CodeContextGraphSearchSchema.queryFields)
+            .add(CodeContextGraphManagementSchema.types)
+            .addQuery(CodeContextGraphManagementSchema.queryFields)
+            .addMutation(CodeContextGraphManagementSchema.mutationFields)
             .addSubscription {
                 SubscriptionField(
                     "changes",

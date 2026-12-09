@@ -1,0 +1,105 @@
+import FoundationModelsExtras
+import Graphiti
+
+// The resolvers of the management part of the `codeContext` endpoint: the
+// queries `projects`, `status` and `languageServers`, and the mutations
+// `startLanguageServers`, `stopLanguageServers` and `rebuildIndex`. Each one
+// makes the engine call of its tool operation, through the `run` of that
+// operation, so that a field and its operation are one action.
+
+extension CodeContextGraphResolver {
+    /// Resolves `Query.projects`: the tool operation `detect projects`.
+    ///
+    /// - Returns: Each project that the detection finds.
+    /// - Throws: The error of the walk of the file tree.
+    func projects(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> [CodeContextGraphProject] {
+        try await detectedProjects()
+    }
+
+    /// Resolves `Query.status`: the tool operation `get status`.
+    ///
+    /// - Returns: The progress of the index.
+    func status(context _: CodeContextGraphContext, arguments _: NoArguments) async -> CodeContextGraphIndexStatus {
+        CodeContextGraphIndexStatus(await GetStatusOperation.run(on: operating))
+    }
+
+    /// Resolves `Query.languageServers`: the tool operation `get lsp_status`.
+    ///
+    /// - Returns: Each managed language server.
+    func languageServers(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async -> [CodeContextGraphLanguageServer] {
+        languageServers(of: await GetLspStatusOperation.run(on: operating))
+    }
+
+    /// Resolves `Mutation.startLanguageServers`: the tool operation
+    /// `start lsp`.
+    ///
+    /// - Returns: Each managed language server after the start.
+    /// - Throws: The project detection error of the start.
+    func startLanguageServers(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async throws -> [CodeContextGraphLanguageServer] {
+        languageServers(of: try await StartLspOperation.run(on: operating))
+    }
+
+    /// Resolves `Mutation.stopLanguageServers`: the tool operation
+    /// `stop lsp`.
+    ///
+    /// - Returns: Each managed language server after the stop.
+    func stopLanguageServers(
+        context _: CodeContextGraphContext, arguments _: NoArguments
+    ) async -> [CodeContextGraphLanguageServer] {
+        languageServers(of: await StopLspOperation.run(on: operating))
+    }
+
+    /// Resolves `Mutation.rebuildIndex`: the tool operation `rebuild index`.
+    ///
+    /// The rebuild waits for an index pass that started after it, thus the
+    /// status after it shows the files of the layer indexed again.
+    ///
+    /// - Parameter arguments: The layer to rebuild.
+    /// - Returns: The progress of the index after the rebuild.
+    /// - Throws: The storage error of the rebuild, and `CancellationError`.
+    func rebuildIndex(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphRebuildIndexArguments
+    ) async throws -> CodeContextGraphIndexStatus {
+        try await RebuildIndexOperation.run(layer: arguments.input.layer.layer, on: operating)
+        return CodeContextGraphIndexStatus(await GetStatusOperation.run(on: operating))
+    }
+
+    /// Gives each project that the detection finds, through the tool
+    /// operation `detect projects`.
+    ///
+    /// - Returns: The projects, in the order of the detection.
+    /// - Throws: The error of the walk of the file tree.
+    func detectedProjects() async throws -> [CodeContextGraphProject] {
+        try await DetectProjectsOperation.run(on: operating).map { project in
+            CodeContextGraphProject(project, resolver: self)
+        }
+    }
+
+    /// Gives the managed server of a language.
+    ///
+    /// - Parameter language: The name of the language, for example `rust`.
+    /// - Returns: The server whose command the module of the language names,
+    ///   or `nil` when the language has no server or the workspace does not
+    ///   manage it.
+    func languageServer(ofLanguage language: String) async -> CodeContextGraphLanguageServer? {
+        guard let command = Languages.all.first(where: { module in module.name == language })?.languageServer?.command
+        else {
+            return nil
+        }
+        return languageServers(of: await GetLspStatusOperation.run(on: operating)).first { server in
+            server.command == command
+        }
+    }
+
+    /// Gives the graph object of each server status.
+    ///
+    /// - Parameter statuses: The statuses of the servers.
+    /// - Returns: The servers, in the order of the statuses.
+    private func languageServers(of statuses: [ServerStatus]) -> [CodeContextGraphLanguageServer] {
+        statuses.map { status in CodeContextGraphLanguageServer(status, resolver: self) }
+    }
+}

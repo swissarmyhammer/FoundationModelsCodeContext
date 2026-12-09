@@ -114,16 +114,6 @@ struct CodeContextGraphTests {
         }
     }
 
-    /// The endpoint is read-only: the schema has no `Mutation` type.
-    @Test
-    func theSchemaHasNoMutation() async throws {
-        try await Self.withGraph { graph, _ in
-            let schema = try buildSchema(source: graph.schema)
-
-            #expect(schema.mutationType == nil)
-        }
-    }
-
     // MARK: - Symbols
 
     @Test

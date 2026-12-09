@@ -35,8 +35,25 @@ comments:
     - evidence: The 6 files listed in the earlier record. For this pass, Tests/FoundationModelsCodeContextTests/CodeContextStuckEmbedTests.swift changed: `noTickWait` was a 1 s literal. It is now `indexLoopIdleSleep * noTickWaitTickCount` = 2 × 300 ms = 600 ms. The comment beside it gives the source: the wait must be longer than one tick, so a live loop that wakes at the advance and sleeps again after one pass would add a sleep call. The gate subtask is ticked by the orchestrator's decision on B. `/tmp/sah-build-remote swift test --filter CodeContextStuckEmbedTests`: 5 tests in 1 suite passed in 0.656 s (C2 0.655 s). `swift format lint -s -r Sources Tests`: clean. `/tmp/sah-build swift build --build-tests`: Build complete. The only warning is the allowed mlx-swift_Cmlx "missing creator". No public API change. Not committed.
     - next: /review. Send the commit id after the commit step.
   timestamp: 2026-12-09T00:02:46.036512+00:00
-position_column: doing
-position_ordinal: '8280'
+- actor: claude-code
+  id: 01m9c28c6gzvbs00bvmms04hve
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (e412ebf) — 0 findings (confirmed 0, refuted 0, attempted 7, failed 0); 6 .kanban files excluded by .reviewignore. No prior Review Findings sections. Note: validator `code-hygiene` has no `dead-code-swift` rule loaded (only dart/go/python/rust/typescript dead-code rules) — the Swift dead-code check did not run (known tool fault).
+    - next: orchestrator sends the commit id to swissarmyhammer-f0 and foundationmodelsacpagent-76 (open subtask, not a code finding).
+  timestamp: 2026-12-09T00:11:36.528181+00:00
+- actor: claude-code
+  id: 01m9c2929egy1gyycfskbnrywx
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — 6 files (deadline removed; deadline test → uncancelled slow embed gives vectors; 10 s bound and noTickWait sources written)
+    - gate: A1, A2 red with the race removed (10.04 s); B proven by its red in ^c33n4d2
+    - test: green — remote swift test 1296 passed; remote IntegrationTests 23 passed; lint clean; local build ok
+    - commit: e412ebf (pushed; id sent to swissarmyhammer-f0 and foundationmodelsacpagent-76)
+    - review: clean — 0 findings. Hand periphery (dead-code-swift unavailable): 8 results, none in Embedding/ or CodeContext.swift; all older code.
+  timestamp: 2026-12-09T00:11:59.150580+00:00
+position_column: done
+position_ordinal: ff9b80
 title: 'BoundedEmbedder: remove the 10-minute embed deadline, keep the cancel race alone'
 ---
 Follow-up to ^c33n4d2 (a6b1d77), asked by the coordinator and by ACPAgent (2026-12-08). The user's rule: no limit, size or timeout without a named source.

@@ -17,19 +17,6 @@ import Testing
 /// have the real server. The auto install is off, except in the test of a
 /// failed install, which gives a fake installer runner.
 struct CodeContextStartTests {
-    /// The pid that each fake server process reports.
-    private static let fakeServerPid: Int32 = 1
-
-    /// The command of the server that a Cargo manifest gets.
-    private static let rustServerCommand = "rust-analyzer"
-
-    /// The status of the Rust server while it runs on the fake connection.
-    private static let runningRustServer = ServerStatus(command: rustServerCommand, state: .running(pid: fakeServerPid))
-
-    /// The file permissions of the fake server binary: the owner can read, write and run it,
-    /// and all other users can read and run it.
-    private static let executablePermissions = 0o755
-
     /// The dimension of the fake embedding vectors.
     private static let dimension = 8
 
@@ -89,7 +76,7 @@ struct CodeContextStartTests {
             autoInstall: LspAutoInstall(isEnabled: false),
             serverSpecs: serverSpecs,
             connectionFactory: fakeConnectionFactory(
-                pid: Self.fakeServerPid,
+                pid: FakeRustServer.pid,
                 processState: processState,
                 configureConnection: configureConnection
             )
@@ -375,57 +362,6 @@ struct CodeContextStartTests {
 
     // MARK: - stopLanguageServers() / startLanguageServers()
 
-    /// Writes a Cargo manifest into `root`. The manifest is a project marker, thus `start()`
-    /// manages one server for it.
-    /// - Parameter root: The workspace root to write the manifest into.
-    private static func writeRustProjectMarker(in root: URL) throws {
-        try write("[package]\nname = \"fixture\"", to: "Cargo.toml", in: root)
-    }
-
-    /// Writes an executable file with the name of the Rust server into `directory`.
-    ///
-    /// `LSPDaemon.start()` looks for the binary of the server before it calls the connection
-    /// factory. This file makes that lookup succeed on each machine, also when the real server
-    /// is not installed. The fake connection factory does not run the file.
-    /// - Parameter directory: The directory to write the file into.
-    private static func writeFakeRustServerBinary(in directory: URL) throws {
-        try write("#!/bin/sh\n", to: rustServerCommand, in: directory)
-        try FileManager.default.setAttributes(
-            [.posixPermissions: executablePermissions],
-            ofItemAtPath: directory.appendingPathComponent(rustServerCommand).path
-        )
-    }
-
-    /// Gives the server specs that project detection gives, but each installer of a spec has
-    /// `directory` as its only extra search directory.
-    ///
-    /// The real project detection and the real Rust spec stay in use. Only the place where the
-    /// binary lookup finds the binary changes. The lookup finds the fake binary, thus no
-    /// installer runs for a detected server.
-    /// - Parameter directory: The directory that holds the fake binary of each server.
-    /// - Returns: The spec mapping that the context gives to its supervisor.
-    private static func serverSpecs(searching directory: URL) -> ServerSpecsForProjects {
-        { projects in
-            ProjectDetection.serverSpecs(for: projects).map { spec in
-                ServerSpec(
-                    command: spec.command,
-                    arguments: spec.arguments,
-                    languageIDs: spec.languageIDs,
-                    startupTimeout: spec.startupTimeout,
-                    healthCheckInterval: spec.healthCheckInterval,
-                    installHint: spec.installHint,
-                    installer: spec.installer.map { installer in
-                        ServerSpec.InstallSpec(
-                            tool: installer.tool,
-                            arguments: installer.arguments,
-                            extraSearchDirectories: [directory.path]
-                        )
-                    }
-                )
-            }
-        }
-    }
-
     /// Makes a context for `root` that manages one Rust server. The binary lookup of that server
     /// finds the fake binary in `binaryDirectory`, thus the server runs on each machine.
     /// - Parameters:
@@ -446,15 +382,15 @@ struct CodeContextStartTests {
         eventSource: FakeFileEventSource? = FakeFileEventSource(),
         configureConnection: @escaping @Sendable (FakeLanguageServerConnection) async -> Void = { _ in }
     ) async throws -> CodeContext<FakeLanguageServerConnection> {
-        try writeRustProjectMarker(in: root)
-        try writeFakeRustServerBinary(in: binaryDirectory)
+        try FakeRustServer.writeProjectMarker(in: root)
+        try FakeRustServer.writeBinary(in: binaryDirectory)
         return try await makeCodeContext(
             rootDirectory: root,
             embedder: embedder,
             clock: clock,
             eventSource: eventSource,
             processState: processState,
-            serverSpecs: serverSpecs(searching: binaryDirectory),
+            serverSpecs: FakeRustServer.serverSpecs(searching: binaryDirectory),
             configureConnection: configureConnection
         )
     }
@@ -469,7 +405,7 @@ struct CodeContextStartTests {
     /// The exit code that the fake installer gives: a failed install.
     private static let failedInstallExitCode: Int32 = 1
 
-    /// Gives the server specs of `serverSpecs(searching:)` and one more spec for `missingCommand`.
+    /// Gives the server specs of `FakeRustServer.serverSpecs(searching:)` and one more spec for `missingCommand`.
     ///
     /// The binary lookup finds `missingCommand` nowhere, and its installer tool is on the PATH.
     /// Thus the supervisor runs the installer for that server.
@@ -478,7 +414,7 @@ struct CodeContextStartTests {
     ///   - missingCommand: The command of the server that is on no PATH.
     /// - Returns: The spec mapping that the context gives to its supervisor.
     private static func serverSpecs(searching directory: URL, missingCommand: String) -> ServerSpecsForProjects {
-        let detectedSpecs = serverSpecs(searching: directory)
+        let detectedSpecs = FakeRustServer.serverSpecs(searching: directory)
         return { projects in
             detectedSpecs(projects) + [
                 ServerSpec(
@@ -517,8 +453,8 @@ struct CodeContextStartTests {
         try await withTemporaryWorkspace { root in
             try await withTemporaryWorkspace { binaryDirectory in
                 try Self.writeFixture(in: root)
-                try Self.writeRustProjectMarker(in: root)
-                try Self.writeFakeRustServerBinary(in: binaryDirectory)
+                try FakeRustServer.writeProjectMarker(in: root)
+                try FakeRustServer.writeBinary(in: binaryDirectory)
                 let missingCommand = "fake-missing-language-server-\(UUID().uuidString)"
                 let runner = FakeInstallRunner()
                 await runner.updateResult(.success(InstallRunResult(exitCode: Self.failedInstallExitCode, output: "")))
@@ -530,7 +466,7 @@ struct CodeContextStartTests {
                     autoInstall: .withoutFailureRecord,
                     installRunner: runner,
                     serverSpecs: Self.serverSpecs(searching: binaryDirectory, missingCommand: missingCommand),
-                    connectionFactory: fakeConnectionFactory(pid: Self.fakeServerPid, processState: ProcessState())
+                    connectionFactory: fakeConnectionFactory(pid: FakeRustServer.pid, processState: ProcessState())
                 )
 
                 try await context.start()
@@ -542,7 +478,7 @@ struct CodeContextStartTests {
                 await context.stop()
 
                 #expect(servers.contains(ServerStatus(command: missingCommand, state: .notFound)))
-                #expect(servers.contains(Self.runningRustServer))
+                #expect(servers.contains(FakeRustServer.running))
                 #expect(matches.contains { $0.name == "greet0" })
                 #expect(invocations.count == 1)
             }
@@ -581,8 +517,8 @@ struct CodeContextStartTests {
                 let published = await context.state.servers
                 await context.stop()
 
-                #expect(serversBeforeTheStop == [Self.runningRustServer])
-                #expect(servers == [ServerStatus(command: Self.rustServerCommand, state: .notStarted)])
+                #expect(serversBeforeTheStop == [FakeRustServer.running])
+                #expect(servers == [ServerStatus(command: FakeRustServer.command, state: .notStarted)])
                 #expect(published == servers)
             }
         }
@@ -609,7 +545,7 @@ struct CodeContextStartTests {
                 let published = await context.state.servers
                 await context.stop()
 
-                #expect(servers == [Self.runningRustServer])
+                #expect(servers == [FakeRustServer.running])
                 #expect(published == servers)
             }
         }
@@ -680,7 +616,7 @@ struct CodeContextStartTests {
                 await context.stop()
 
                 #expect(isWatching, "the stop must not stop the watcher of the start that came during the stop")
-                #expect(servers == [Self.runningRustServer])
+                #expect(servers == [FakeRustServer.running])
             }
         }
     }
@@ -716,8 +652,8 @@ struct CodeContextStartTests {
                 await processState.setHangsOnWaitForExit(false)
                 await context.stop()
 
-                #expect(stopped == [ServerStatus(command: Self.rustServerCommand, state: .notStarted)])
-                #expect(servers == [Self.runningRustServer])
+                #expect(stopped == [ServerStatus(command: FakeRustServer.command, state: .notStarted)])
+                #expect(servers == [FakeRustServer.running])
                 #expect(published == servers)
             }
         }

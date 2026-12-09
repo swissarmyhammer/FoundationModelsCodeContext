@@ -14,7 +14,17 @@ import Operations
 internal struct StopLspOperation {}
 
 extension StopLspOperation {
-    /// Calls `stopLanguageServers()`.
+    /// The engine call of the operation. The `stopLanguageServers` mutation
+    /// of the `codeContext` endpoint makes the same call, thus the field and
+    /// the operation are one action.
+    ///
+    /// - Parameter operating: The operations of the workspace.
+    /// - Returns: The statuses of the servers after the stop.
+    static func run(on operating: any CodeContextOperating) async -> [ServerStatus] {
+        await operating.stopLanguageServers()
+    }
+
+    /// Calls `run(on:)`: `stopLanguageServers()`.
     ///
     /// The operation has no parameters, because the engine call has none.
     ///
@@ -23,7 +33,7 @@ extension StopLspOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<[ServerStatus]> {
         try await ToolSupport.outcome {
-            await context.operating.stopLanguageServers()
+            await Self.run(on: context.operating)
         }
     }
 }

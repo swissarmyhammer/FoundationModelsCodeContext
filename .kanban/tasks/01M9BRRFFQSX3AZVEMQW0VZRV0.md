@@ -3,6 +3,7 @@ assignees:
 - claude-code
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
+- 01M9C2EEGV1R2Q4C0X8FGFB1T1
 position_column: todo
 position_ordinal: 8d80
 title: 'The `code` noun tool: one OperationTool with search code, search symbols, detect projects'

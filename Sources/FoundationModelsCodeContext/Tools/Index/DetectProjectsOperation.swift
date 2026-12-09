@@ -14,7 +14,18 @@ import Operations
 internal struct DetectProjectsOperation {}
 
 extension DetectProjectsOperation {
-    /// Calls `detectProjects()`.
+    /// The engine call of the operation. The `projects` query of the
+    /// `codeContext` endpoint makes the same call, thus the field and the
+    /// operation are one action.
+    ///
+    /// - Parameter operating: The operations of the workspace.
+    /// - Returns: The projects of the workspace.
+    /// - Throws: The error of the walk of the file tree.
+    static func run(on operating: any CodeContextOperating) async throws -> [DetectedProject] {
+        try await operating.detectProjects()
+    }
+
+    /// Calls `run(on:)`: `detectProjects()`.
     ///
     /// The operation has no parameters, because the engine call has none.
     ///
@@ -23,7 +34,7 @@ extension DetectProjectsOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<[DetectedProject]> {
         try await ToolSupport.outcome {
-            try await context.operating.detectProjects()
+            try await Self.run(on: context.operating)
         }
     }
 }
