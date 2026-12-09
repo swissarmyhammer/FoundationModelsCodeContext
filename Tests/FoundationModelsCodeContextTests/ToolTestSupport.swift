@@ -160,12 +160,13 @@ enum ToolTest {
     /// - Parameters:
     ///   - calls: The tool calls and the items of their pages.
     ///   - tool: The tool to call.
-    /// - Throws: The error that the tool throws, or a `DecodingError` when an
-    ///   output is not JSON.
+    /// - Throws: The error that the tool throws, a parse error when an output
+    ///   is not JSON, or an expectation failure when an output is not a JSON
+    ///   object.
     static func expectEachPage(_ calls: [PageCall], on tool: OperationTool<CodeContextToolContext>) async throws {
         try await checkEachOutput(of: calls, on: tool) { output, items, arguments in
-            let page = try JSONSerialization.jsonObject(with: Data(output.utf8)) as? NSDictionary
-            #expect(page?["items"] as? NSArray == items, "arguments: \(arguments.jsonString), output: \(output)")
+            let page = try TestJSON.parsedObject(fromText: output)
+            #expect(page["items"] as? NSArray == items, "arguments: \(arguments.jsonString), output: \(output)")
         }
     }
 

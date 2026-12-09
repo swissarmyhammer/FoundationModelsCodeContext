@@ -111,16 +111,16 @@ struct OneBasedToolSurfaceTests {
             embeddingDimension: Self.embeddingDimension,
             make: { try CodeSearchTool.make(context: $0) },
             { tool, _ in
-                let search = try JSONSerialization.jsonObject(
-                    with: Data(try await tool.perform(GeneratedContent(properties: ["op": "search symbols", "query": "helper"])).utf8)
+                let search = try TestJSON.parsedObject(
+                    fromText: try await tool.perform(GeneratedContent(properties: ["op": "search symbols", "query": "helper"]))
                 )
-                let helper = try Self.named("helper", in: (search as? NSDictionary)?["items"] ?? search)
+                let helper = try Self.named("helper", in: search["items"])
                 #expect(helper["startLine"] as? Int == Self.helperLine)
 
-                let grep = try JSONSerialization.jsonObject(
-                    with: Data(try await tool.perform(GeneratedContent(properties: ["op": "grep code", "pattern": "def helper"])).utf8)
+                let grep = try TestJSON.parsedObject(
+                    fromText: try await tool.perform(GeneratedContent(properties: ["op": "grep code", "pattern": "def helper"]))
                 )
-                let matches = try #require(((grep as? NSDictionary)?["matches"] ?? grep) as? [NSDictionary], "grep: \(grep)")
+                let matches = try #require(grep["matches"] as? [NSDictionary], "grep: \(grep)")
                 #expect(matches.map { $0["startLine"] as? Int } == [Self.helperLine])
             }
         )

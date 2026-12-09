@@ -53,6 +53,48 @@ comments:
     FoundationModelsMultitool main's `MultiTool+ForgivingBindings.swift` (`resultShapes`) reads exactly the old names and shapes: `code_context.searchSymbol` → `symbols`, `searchCode` → `hits`, `getSymbol` → `symbols`. So merging to main would break another package's main, and that waits by the coordinator's rule.
     Plan: commit on branch `code-tool`, run the test and review gates there, push the branch, and send the branch id plus the type name `CodeTool` to foundationmodelsmultitool-29 and swissarmyhammer-f0. The merge to main comes at step 5, together with Multitool's binding update and the removal of the old direct tools (^jj4qjdh).
   timestamp: 2026-12-09T05:00:30.980819+00:00
+- actor: claude-code
+  id: 01m9ck44qg26g0vazsf57gnab9
+  text: |-
+    ### review — findings
+    - evidence: `review sha HEAD~1..HEAD` (882b74e): 11 findings (11 confirmed, 3 refuted, 0 failed). Sources/FoundationModelsCodeContext/Tools/Search/GetSymbolOperation.swift:20, Sources/FoundationModelsCodeContext/Tools/Search/SearchCodeOperation.swift:23, Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolOperation.swift:23, Tests/FoundationModelsCodeContextTests/CodeToolTests.swift:162, :215, :240, :297, Tests/FoundationModelsCodeContextTests/OneBasedToolSurfaceTests.swift:117, Tests/FoundationModelsCodeContextTests/TestSupport.swift:418, :419, Tests/FoundationModelsCodeContextTests/ToolTestSupport.swift:164.
+    - Every finding is on a line this commit added, so no drop rule applies. ARCHITECTURE.md and docs/tools.md matched no validator.
+    - Validator gap: `code-hygiene` has no `dead-code-swift` rule (it has only `dead-code`, `-dart`, `-go`, `-python`, `-rust`, `-typescript`).
+    - The changed shapes of the mounted `code_context` tools are the intended step-5 change (see the Ruling), not a finding.
+    - next: implement the 11 findings on branch `code-tool`, then test, commit and review again.
+  timestamp: 2026-12-09T05:06:23.600576+00:00
+- actor: claude-code
+  id: 01m9ck4vcmeedn99avx4a60kae
+  text: |-
+    ### finish iteration 1 — findings (on branch `code-tool`)
+    - implement: changed — 21 files (CodeTool; three ops on pages, exposure .both, the noun `symbols`)
+    - test: green — sah-build-first swift test 1346 passed; IntegrationTests 23 passed; lint clean; build ok (implement step's runs)
+    - commit: 882b74e on branch `code-tool` (not main; see the Ruling)
+    - review: findings — Tools/Search/GetSymbolOperation.swift:20, SearchCodeOperation.swift:23, SearchSymbolOperation.swift:23; CodeToolTests.swift:162, :215, :240, :297; OneBasedToolSurfaceTests.swift:117; TestSupport.swift:418, :419; ToolTestSupport.swift:164
+  timestamp: 2026-12-09T05:06:46.804180+00:00
+- actor: claude-code
+  id: 01m9ckkhmqqsj532p7shpc1335
+  text: |-
+    ### implement — changed (review findings 2026-12-08 23:01, on branch `code-tool`)
+    - The `query` @Guide text now has one constant, `CodeContextToolText.queryText`, in the new file `Sources/FoundationModelsCodeContext/Tools/CodeContextToolText.swift`. `ListPaging` is in FoundationModelsExtras, so the constant cannot sit beside it. All three ops use the constant.
+    - TestSupport: the new private `parsedJSON(_:as:)` does the parse and the `#require`, and the new private `encodedJSON(_:as:)` encodes and then calls it. `toolObject`, `encodedObject` and `toolArray` all go through this path. The new `TestJSON.parsedObject(fromText:)` is the one parse helper for tool output. `ToolTest.expectEachPage`, `CodeToolTests.object` and OneBasedToolSurfaceTests call it.
+    - OneBasedToolSurfaceTests: the `?? search` fallback is gone, so the test reads `search["items"]` only. The same either-shape fallback `?? grep` was in the same file, so it is gone too: `grep code` always gives `{matches ...}`.
+    - CodeToolTests:
+      - One parameterized descriptor-lookup test over (names, expected): the model forms, the declared names, the snippet names, and the singular `search symbol`.
+      - One parameterized `searchSymbolsGivesAPageOfTheMatches(op:)` covers "search symbols" and "search symbol".
+      - `withDetectedProjectsPage` is the one detect-projects setup.
+      - Every refusal goes through one `Refusal` case (arguments, field, PageError) and one `expectRefusal` helper. The three static refusals are one parameterized test. The test of a cursor from another query builds a `Refusal` from its live cursor.
+      - The page-item checks use the shared `ToolTest.expectEachPage`.
+    - Card: the 8 original subtasks the diff already does are ticked, and so are all 11 findings. "Send the id" stays open, because it needs a commit.
+    - Runs:
+      - `sah-build-first swift test`: 1340 tests in 113 suites passed. That is 6 fewer test functions than before, because tests were merged into parameterized ones.
+      - IntegrationTests: 23 tests in 16 suites passed.
+      - `swift format lint -s -r Sources Tests`: clean.
+      - `swift build --build-tests`: exit 0.
+      - The only warning in every run was the allowed mlx-swift_Cmlx "missing creator" one.
+    - Note: the first unit run failed to compile, because `#expect` cannot hold a `try` inside its comparison. The fix moved `toolArray` out to its own line.
+    - next: review
+  timestamp: 2026-12-09T05:14:48.343061+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
@@ -65,12 +107,35 @@ Decision of the coordinator (swissarmyhammer-f0), 2026-12-08. Part of ^qyba2gf. 
 
 The user's tool table has a noun tool `code` with three tool operations: `search code`, `search symbols`, `detect projects`. Everything else of code is GraphQL only. Multitool began to build `code`, then stopped: this package already declares those three as `@Operation` types (`search code` and `search symbol` in the internal tool `code_search`, `detect projects` in `code_index`), and a second copy would be wrong. THIS package owns the `code` noun tool.
 
-- [ ] ONE `code` OperationTool (a public type; give its name to Multitool) with exactly those three operations, at tool exposure. Reuse the existing `@Operation` types; do not copy them.
-- [ ] The op name is `search symbols` (plural, as in the table). The noun table may keep `symbol` as the singular, with the plural resolved, so `search symbol` stays an alias.
-- [ ] Standard pages (`first`/`after`, the shared page shape) and the shared error codes.
-- [ ] `operationDescriptor(for:)`, so the host can look an operation up.
-- [ ] The short model form. Say what `ModelOperationName` gives for each op. The rule: `code({ op: "search code" })` keeps its noun where the noun is not the tool's noun. Write down the model form of `search symbols` and `detect projects`.
-- [ ] NOT mounted now. `CodeContextTools.make` keeps its three hand-written tools until step 5 (^jj4qjdh). Multitool mounts `code` at the mount step, so there is no host break.
-- [ ] The other operations (navigation, index, analysis) are GraphQL only. Their `exposure:` is the branch work of ^yye7mrt, not this card.
-- [ ] Tests: the tool's `op` choices are exactly the three; each op runs; the descriptor lookup works; the model form is as stated.
+- [x] ONE `code` OperationTool (a public type; give its name to Multitool) with exactly those three operations, at tool exposure. Reuse the existing `@Operation` types; do not copy them.
+- [x] The op name is `search symbols` (plural, as in the table). The noun table may keep `symbol` as the singular, with the plural resolved, so `search symbol` stays an alias.
+- [x] Standard pages (`first`/`after`, the shared page shape) and the shared error codes.
+- [x] `operationDescriptor(for:)`, so the host can look an operation up.
+- [x] The short model form. Say what `ModelOperationName` gives for each op. The rule: `code({ op: "search code" })` keeps its noun where the noun is not the tool's noun. Write down the model form of `search symbols` and `detect projects`.
+- [x] NOT mounted now. `CodeContextTools.make` keeps its three hand-written tools until step 5 (^jj4qjdh). Multitool mounts `code` at the mount step, so there is no host break.
+- [x] The other operations (navigation, index, analysis) are GraphQL only. Their `exposure:` is the branch work of ^yye7mrt, not this card.
+- [x] Tests: the tool's `op` choices are exactly the three; each op runs; the descriptor lookup works; the model form is as stated.
 - [ ] Send foundationmodelsmultitool-29 and swissarmyhammer-f0 the commit id and the type name to mount. #cross-repo #tools
+
+## Review Findings (2026-12-08 23:01)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 18 file(s) reviewed, 6 not reviewed.
+
+> 4 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 4 file(s)
+
+> 2 file(s) not reviewed — no validator matched:
+> - `ARCHITECTURE.md` — no validator matches this file
+> - `docs/tools.md` — no validator matches this file
+
+- [x] `Sources/FoundationModelsCodeContext/Tools/Search/GetSymbolOperation.swift:20` `duplication/duplication` — The `query` @Guide description "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`." is copied verbatim into three operation files. The copies are the shared parameter description that the fused `code_search` schema keeps first, so any wording change must be made in three places or the schema descriptions drift apart. Extract the string to one shared constant next to `ListPaging` (for example `CodeContextToolText.queryText`) and reference it from the three `@Guide(description:)` sites. The test-side `queryDescription` copies are out of scope because this rule does not apply to test code.
+- [x] `Sources/FoundationModelsCodeContext/Tools/Search/SearchCodeOperation.swift:23` `duplication/duplication` — The same `query` @Guide description string is repeated here, duplicating the copy in GetSymbolOperation.swift:20 and SearchSymbolOperation.swift:23. The copies must stay in lockstep for the fused schema to describe the parameter consistently. Replace the literal with the shared constant extracted for GetSymbolOperation.swift:20, and delete this copy.
+- [x] `Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolOperation.swift:23` `duplication/duplication` — The same `query` @Guide description string is repeated here, duplicating the copies in GetSymbolOperation.swift:20 and SearchCodeOperation.swift:23. A wording change to the shared parameter would need three synchronized edits. Reference the shared constant extracted for GetSymbolOperation.swift:20 and delete this literal.
+- [x] `Tests/FoundationModelsCodeContextTests/CodeToolTests.swift:162` `duplication/duplication` — The three descriptor-lookup tests repeat one body: map a list of op strings through `tool.operationDescriptor(for:)`, take `opString`, and compare the result with `declaredOperations`. They differ only in which list supplies the op strings. Three copies must stay in step with the lookup and its expected result. Replace the three tests with one parameterized test over the three op lists, for example `@Test(arguments:)` with the model forms, the declared names and the snippet names. Each case then checks that every name resolves to its declared operation.
+- [x] `Tests/FoundationModelsCodeContextTests/CodeToolTests.swift:215` `duplication/duplication` — `theSingularSearchSymbolRunsSearchSymbols` repeats the body of `searchSymbolsGivesAPageOfTheMatches` line for line. The only difference is the op string ("search symbol" vs "search symbols"). The two tests will drift together when the page assertion changes, and the copy adds surface without adding a case. Parameterize the two tests over the op string, for example with a `@Test(arguments: ["search symbols", "search symbol"])` parameter, or a private helper `expectSearchSymbolsPage(op:)` that both tests call. Keep the one-line test names describing the behavior.
+- [x] `Tests/FoundationModelsCodeContextTests/CodeToolTests.swift:240` `duplication/duplication` — `detectProjectsCountsTheProjects` repeats the setup of `detectProjectsGivesAPageOfTheProjects`: it writes the same Swift marker file, calls `context.detectProjects()`, and calls the tool with `["op": "detect projects"]`. Only the final assertion differs. A change to the marker or the call shape must be made in both copies. Move the marker write and the project detection into one helper, for example `withSwiftProjectTool(_ body:)`, that gives the tool, the context and the detected projects to the test body. Both tests then state only their own assertion.
+- [x] `Tests/FoundationModelsCodeContextTests/CodeToolTests.swift:297` `duplication/duplication` — The refusal tests repeat one shape: call the tool with a bad argument, parse the object, and compare its `code` (or `correction`) with a `PageError` value. The tests differ only in the arguments and the expected value. Four copies must stay in step with the shared refusal format. Add one helper, for example `expectRefusal(of tool:, calling:, key:, expected:)`, and parameterize the refusal tests over the arguments and the expected `PageError` value. Each test then states only its input and the value it expects.
+- [x] `Tests/FoundationModelsCodeContextTests/OneBasedToolSurfaceTests.swift:117` `completeness/public-output-contract` — The `search symbols` output moved to the standard page shape `{items nextCursor total}`, but this assertion accepts either shape via `?["items"] ?? search`. If the tool regressed to a bare array, or dropped the page wrapper, this line would still pass. The line-number check for `search symbols` therefore does not pin the new page contract it was edited to follow. This is a weaker form of the output-shape change the rule covers. Read the page shape only: `let items = try #require((search as? NSDictionary)?["items"] as? [NSDictionary])`, then find `helper` in `items`. Keep the `?? search` fallback out, since CodeToolTests already covers the page contract.
+- [x] `Tests/FoundationModelsCodeContextTests/TestSupport.swift:418` `reuse/reuse` — `toolArray` repeats the encode-as-`ToolOutcome.success`-then-parse shape of the existing `toolObject` (line 403) and `encodedObject` (line 432). The only difference is the cast to `NSArray` instead of `NSDictionary`. Two parallel copies of the wrapper will drift apart, for example if the outcome envelope changes. Generalize the existing helper instead of adding a parallel one. For example, make a generic `encodedJSON<Value, Root>(_ value: Value) throws -> Root` (or take the cast type as a parameter) that `toolObject`, `encodedObject` and `toolArray` all call. Then `toolArray` becomes a one-line call to the shared helper.
+- [x] `Tests/FoundationModelsCodeContextTests/TestSupport.swift:419` `duplication/duplication` — `toolArray(_:)` repeats the parse-and-require logic of `encodedObject(_:)` with only the cast changed (NSArray instead of NSDictionary). The two copies must stay in step if the parse or the `#require` message changes. Extract one generic helper, for example `static func parsedJSON<Parsed>(_ value: some Encodable, as type: Parsed.Type) throws -> Parsed`, and have `encodedObject` and `toolArray` each call it with their cast. Or make `toolArray` a one-line call to a shared `encodedJSON(_:)` that returns the `Any` and cast it in one place.
+- [x] `Tests/FoundationModelsCodeContextTests/ToolTestSupport.swift:164` `duplication/duplication` — `expectEachPage` parses tool output as an `NSDictionary` with `JSONSerialization.jsonObject(with: Data(output.utf8)) as? NSDictionary`. The same parse is written in `CodeToolTests.object`, which returns the parsed object with `#require`, so the two copies differ only in whether a non-object output fails the test. Add one shared helper, for example `TestJSON.parsedObject(fromText:)`, that uses `#require`. Call it from `expectEachPage` and from `CodeToolTests.object`, so a non-object output fails the same way in both.

@@ -408,8 +408,7 @@ enum TestJSON {
     /// - Throws: An `EncodingError` when `values` cannot be encoded, or an
     ///   expectation failure when the JSON is not an array.
     static func toolArray<Value: Encodable & Sendable>(_ values: [Value]) throws -> NSArray {
-        try #require(
-            try JSONSerialization.jsonObject(with: try JSONEncoder().encode(ToolOutcome.success(values))) as? NSArray)
+        try encodedJSON(ToolOutcome.success(values), as: NSArray.self)
     }
 
     /// Encodes `value` and parses the JSON object again.
@@ -422,7 +421,43 @@ enum TestJSON {
     /// - Throws: An `EncodingError` when `value` cannot be encoded, or an
     ///   expectation failure when the JSON is not an object.
     static func encodedObject<Value: Encodable>(_ value: Value) throws -> NSDictionary {
-        try #require(try JSONSerialization.jsonObject(with: try JSONEncoder().encode(value)) as? NSDictionary)
+        try encodedJSON(value, as: NSDictionary.self)
+    }
+
+    /// Parses the JSON text that a tool gives as one JSON object.
+    ///
+    /// - Parameter text: The output of a tool.
+    /// - Returns: The parsed JSON object.
+    /// - Throws: A parse error when `text` is not JSON, or an expectation
+    ///   failure when the JSON is not an object.
+    static func parsedObject(fromText text: String) throws -> NSDictionary {
+        try parsedJSON(Data(text.utf8), as: NSDictionary.self)
+    }
+
+    /// Encodes `value` and parses the JSON again as a `Root`.
+    ///
+    /// - Parameters:
+    ///   - value: The value to encode.
+    ///   - root: The type of the parsed JSON root: `NSDictionary` for an
+    ///     object, `NSArray` for an array.
+    /// - Returns: The parsed JSON root.
+    /// - Throws: An `EncodingError` when `value` cannot be encoded, or an
+    ///   expectation failure when the JSON root is not a `Root`.
+    private static func encodedJSON<Value: Encodable, Root>(_ value: Value, as root: Root.Type) throws -> Root {
+        try parsedJSON(try JSONEncoder().encode(value), as: root)
+    }
+
+    /// Parses JSON data, and requires that its root is a `Root`.
+    ///
+    /// - Parameters:
+    ///   - data: The JSON data.
+    ///   - root: The type of the parsed JSON root.
+    /// - Returns: The parsed JSON root.
+    /// - Throws: A parse error when `data` is not JSON, or an expectation
+    ///   failure when the JSON root is not a `Root`.
+    private static func parsedJSON<Root>(_ data: Data, as root: Root.Type) throws -> Root {
+        try #require(
+            try JSONSerialization.jsonObject(with: data) as? Root, "JSON: \(String(decoding: data, as: UTF8.self))")
     }
 }
 
