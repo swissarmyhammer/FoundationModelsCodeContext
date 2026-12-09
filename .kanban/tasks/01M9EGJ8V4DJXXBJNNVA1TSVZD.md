@@ -100,6 +100,41 @@ comments:
     - evidence: /tmp/sah-build swift test — 1376 tests in 119 suites passed, 0 failed, 0 skipped; swift test --package-path IntegrationTests (venv PATH) — 25 tests in 18 suites passed, 0 skipped; swift build (Examples) exit 0; swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift clean (no output). Only warning in every run is the CLAUDE.md-allowed mlx-swift_Cmlx "missing creator".
     - next: review/commit
   timestamp: 2026-12-09T23:45:10.881867+00:00
+- actor: claude-code
+  id: 01m9ekarcc663n43e3yp8gqfjd
+  text: |-
+    ### review — findings
+    - evidence: `review sha HEAD~1..HEAD` (b0d6453): 1 finding (1 confirmed, 1 refuted, 21 files attempted, 0 failed) — Tests/FoundationModelsCodeContextTests/LspSupervisorShutdownDuringStartTests.swift:166 `reuse/reuse` (missing-server ServerSpec fixture duplicated with LanguageServerInstallGateTests.missingServerSpecs). Scope check vs main b035334 (D100 (a)): `git diff b035334..HEAD` touches only CodeContext.swift, CodeContextManager.swift, LSP/LspSupervisor.swift, LSP/ServerInstaller.swift in Sources; no GraphQL or Tools file, no caller kind, no new refusal; a model's start is not narrowed. Race fix: the guard `acceptsNewDaemons, managedDaemons[spec.command]?.daemon === daemon` runs on the actor after the last await and before storing installTask, so no install starts after shutdown began; no new lock or wait (no deadlock); the hook is a private, nil-by-default `installTriggerHookForTesting` set only through `setInstallTriggerHookForTesting`, the same pattern as `daemonConstructedHookForTesting`.
+    - next: /implement the open finding (one shared missing-server spec helper in test Support), then commit and re-review
+  timestamp: 2026-12-09T23:48:29.196040+00:00
+- actor: claude-code
+  id: 01m9ekb3mdsp5dhke89j8pyh2w
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — autoInstall required, isEnabled no default, shutdown/install race fix (first draft with a model/person difference was reworked before commit per the revised ruling)
+    - test: green — swift test 1376/119; IntegrationTests 25/18, 0 skipped; examples build; lint clean
+    - commit: b0d6453 (branch model-start-no-install)
+    - review: findings — Tests/FoundationModelsCodeContextTests/LspSupervisorShutdownDuringStartTests.swift:166 (missing-server spec fixture duplicated)
+    - review confirmed: no narrowing of a model's start vs main b035334; race fix sound, test seam test-only.
+  timestamp: 2026-12-09T23:48:40.717305+00:00
+- actor: claude-code
+  id: 01m9ekm7x0s3m6tdj7rg858v05
+  text: 'Finding (reuse/reuse, LspSupervisorShutdownDuringStartTests.swift:166) worked. New Tests/FoundationModelsCodeContextTests/Support/ServerSpec+MissingServer.swift: `ServerSpec.missingServer(command:languageIDs:installerArguments:)` (languageIDs default ["fake"], installerArguments default []) and `ServerSpec.alwaysPresentInstallerTool = "true"`. A static on `ServerSpec` rather than a top-level `missingServerSpec(...)` func, because the swift/immutability rule says a function belongs to a type. Four copies of the recipe (installHint "install <command> by hand", installer tool `true`) now call it: LspSupervisorShutdownDuringStartTests (private `missingServerSpec()` deleted; the test passes a fresh UUID command), LanguageServerInstallGateTests.missingServerSpecs (languageIDs ["rust"]), CodeContextStartTests.serverSpecs(searching:missingCommand:), and InstallFailureRecordTests.serverSpec(command:arguments:) (kept as a thin wrapper for its default installer arguments, which 13 call sites rely on). The two private `alwaysPresentInstallerTool` constants (InstallGate, CodeContextStart) are removed. No Tests file has its own copy of the recipe now. Tests only: no Sources change.'
+  timestamp: 2026-12-09T23:53:40.000662+00:00
+- actor: claude-code
+  id: 01m9ekmabbf3080nvzhx58tjvn
+  text: |-
+    ### implement — changed
+    - evidence: 5 files — Tests/FoundationModelsCodeContextTests/Support/ServerSpec+MissingServer.swift (new), LspSupervisorShutdownDuringStartTests.swift, LanguageServerInstallGateTests.swift, CodeContextStartTests.swift, InstallFailureRecordTests.swift. `/tmp/sah-build swift test --filter 'LspSupervisorShutdownDuringStart|LanguageServerInstallGate'`: 5 tests in 2 suites passed. `/tmp/sah-build swift test`: 1376 tests in 119 suites passed, 0 failed, 0 skipped; only warning is the allowed mlx-swift_Cmlx "missing creator". `swift format lint -s -r Tests`: clean. Finding flipped to [x].
+    - next: /review (re-review), then commit
+  timestamp: 2026-12-09T23:53:42.507265+00:00
+- actor: claude-code
+  id: 01m9ekmnadtwxq3v4nsce67wrs
+  text: |-
+    ### test — green
+    - evidence: /tmp/sah-build swift test 1376/119 passed, 0 skipped (implement step's full run on this tree); swift format lint clean. IntegrationTests not re-run: test-only change in the unit target; 25/25, 0 skipped on b0d6453 with the same Sources.
+    - next: commit, review HEAD~1..HEAD
+  timestamp: 2026-12-09T23:53:53.741462+00:00
 position_column: doing
 position_ordinal: '8580'
 title: '`autoInstall` is required (no default that installs); a model''s and a person''s language-server start behave the same'
@@ -116,3 +151,17 @@ DROP (narrows what a model could do yesterday):
 
 - [x] Tests: the installer is called 0 times when the host's setting is off, for any caller; it is called when on; the race test.
 - [ ] Full run, review, merge, ids to the coordinator and foundationmodelsacpagent-76 (the only break for it: the required `autoInstall:`, which it already passes). #cross-repo #security
+
+## Review Findings (2026-12-09 17:45)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 21 file(s) reviewed, 7 not reviewed.
+
+> 4 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 4 file(s)
+
+> 3 file(s) not reviewed — no validator matched:
+> - `ARCHITECTURE.md` — no validator matches this file
+> - `README.md` — no validator matches this file
+> - `docs/language-servers.md` — no validator matches this file
+
+- [x] `Tests/FoundationModelsCodeContextTests/LspSupervisorShutdownDuringStartTests.swift:166` `reuse/reuse` — `missingServerSpec()` rebuilds a missing-server `ServerSpec` (unique command, `installHint` "install … by hand", installer tool `true`) that the same change already builds in `LanguageServerInstallGateTests.missingServerSpecs`. Two new copies of one fixture recipe in the same change will drift apart when the fixture changes. Move one shared helper that takes the command (and optionally the language IDs) into a common test support location, and have both suites call it. The shutdown test can then call `missingServerSpec(command:)` with a fresh UUID command.

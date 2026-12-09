@@ -140,7 +140,7 @@ struct LspSupervisorShutdownDuringStartTests {
                 clock: ManualClock(),
                 autoInstall: .withoutFailureRecord,
                 installRunner: runner,
-                serverSpecs: { _ in [Self.missingServerSpec()] },
+                serverSpecs: { _ in [.missingServer(command: "fake-missing-language-server-\(UUID().uuidString)")] },
                 connectionFactory: fakeConnectionFactory(pid: Self.fakeServerPid, processState: ProcessState())
             )
             await supervisor.setInstallTriggerHookForTesting {
@@ -158,18 +158,5 @@ struct LspSupervisorShutdownDuringStartTests {
 
             #expect(await runner.invocations.isEmpty, "no install may start after a shutdown began")
         }
-    }
-
-    /// Makes the spec of a server whose binary is on no search path, with an installer whose
-    /// tool, `true`, is on the PATH of each machine. The spy runner of the test does not run it.
-    /// - Returns: The spec, with a new command for each call.
-    private static func missingServerSpec() -> ServerSpec {
-        let command = "fake-missing-language-server-\(UUID().uuidString)"
-        return ServerSpec(
-            command: command,
-            languageIDs: ["fake"],
-            installHint: "install \(command) by hand",
-            installer: ServerSpec.InstallSpec(tool: "true")
-        )
     }
 }

@@ -396,11 +396,6 @@ struct CodeContextStartTests {
 
     // MARK: - A failed install
 
-    /// The installer tool of the server whose install fails. `ServerInstaller` runs an installer
-    /// only when its tool is on the PATH, and `true` is on the PATH of each machine. The fake
-    /// runner does not run it.
-    private static let alwaysPresentInstallerTool = "true"
-
     /// The exit code that the fake installer gives: a failed install.
     private static let failedInstallExitCode: Int32 = 1
 
@@ -415,14 +410,7 @@ struct CodeContextStartTests {
     private static func serverSpecs(searching directory: URL, missingCommand: String) -> ServerSpecsForProjects {
         let detectedSpecs = FakeRustServer.serverSpecs(searching: directory)
         return { projects in
-            detectedSpecs(projects) + [
-                ServerSpec(
-                    command: missingCommand,
-                    languageIDs: ["fake"],
-                    installHint: "install \(missingCommand) by hand",
-                    installer: ServerSpec.InstallSpec(tool: alwaysPresentInstallerTool)
-                )
-            ]
+            detectedSpecs(projects) + [.missingServer(command: missingCommand)]
         }
     }
 

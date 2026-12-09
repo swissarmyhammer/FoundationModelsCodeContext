@@ -18,10 +18,6 @@ import Testing
 struct LanguageServerInstallGateTests {
     // MARK: - Constants
 
-    /// The installer tool of the missing server: on the PATH of each machine. The spy runner
-    /// does not run it.
-    private static let alwaysPresentInstallerTool = "true"
-
     /// The project marker that makes the workspace a Rust project, thus a project whose server
     /// is the missing server.
     private static let projectMarker = "Cargo.toml"
@@ -181,14 +177,7 @@ struct LanguageServerInstallGateTests {
         { projects in
             projects.isEmpty
                 ? []
-                : [
-                    ServerSpec(
-                        command: command,
-                        languageIDs: ["rust"],
-                        installHint: "install \(command) by hand",
-                        installer: ServerSpec.InstallSpec(tool: alwaysPresentInstallerTool)
-                    )
-                ]
+                : [.missingServer(command: command, languageIDs: ["rust"])]
         }
     }
 }

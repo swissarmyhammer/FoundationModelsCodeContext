@@ -50,19 +50,15 @@ struct InstallFailureRecordTests {
     /// The text of a record file that is not JSON.
     private static let corruptRecordText = "{ not json"
 
-    /// Builds a `ServerSpec` whose installer runs `true` (always on `$PATH`) with `arguments`.
+    /// Builds the spec of a missing server whose installer runs `true` (always on `$PATH`) with
+    /// `arguments`.
     /// - Parameters:
     ///   - command: The server command. Unique per test, so that log records of parallel tests
     ///     do not match.
     ///   - arguments: The installer arguments.
     /// - Returns: The spec.
     private static func serverSpec(command: String, arguments: [String] = ["install", "-g", "fake-server"]) -> ServerSpec {
-        ServerSpec(
-            command: command,
-            languageIDs: ["fake"],
-            installHint: "install \(command) by hand",
-            installer: ServerSpec.InstallSpec(tool: "true", arguments: arguments)
-        )
+        .missingServer(command: command, installerArguments: arguments)
     }
 
     /// Gives a runner whose every run exits `failedExitCode` with `output`.
