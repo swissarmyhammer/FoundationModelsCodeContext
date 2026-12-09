@@ -82,6 +82,37 @@ internal enum PositionGuide {
         "The name of the symbol at the position, when you do not know the character. The operation finds the name on the line, or on a line near it."
 }
 
+/// The model-facing descriptions of the parameters that more than one
+/// operation has, so each operation gives the same text for the same
+/// parameter.
+internal enum ParameterGuide {
+    /// The description of `file` in the operations of `code_search`.
+    static let file = "A file path relative to the workspace root."
+
+    /// The description of `file` in the operations of `code_navigation`,
+    /// where `get diagnostics` also takes an absolute path or a glob.
+    static let navigationFile = file + " `get diagnostics` also accepts an absolute path or a glob."
+
+    /// The description of `query` in `get symbol`, `search symbols` and
+    /// `search code`.
+    static let query =
+        "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`."
+
+    /// The description of `maxResults`.
+    static let maxResults = "The maximum number of results to give."
+
+    /// The description of `includeSource` in the operations that give
+    /// locations.
+    static let includeSource = "Whether each location also gives its source text."
+
+    /// The description of `sha`, the commit of the scope `sha`.
+    static let sha = "The commit of the scope sha: a commit name, or a `<from>..<to>` range."
+
+    /// The description of `symbol` in `get callgraph` and `get blastradius`.
+    static let graphSymbol =
+        "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. For `get blastradius`: the name of a symbol inside `file`."
+}
+
 /// The result of `ToolSupport.parseChoice(_:choices:parameter:)`.
 internal enum ChoiceParse<T> {
     /// The name matched a choice. The payload is the value of that choice.

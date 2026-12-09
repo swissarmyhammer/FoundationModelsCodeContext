@@ -14,7 +14,7 @@ import Operations
 )
 internal struct ListSymbolOperation {
     /// The file whose symbols to give.
-    @Guide(description: "A file path relative to the workspace root.")
+    @Guide(description: ParameterGuide.file)
     @OperationParam(aliases: ["path", "filePath", "filename"])
     var file: String
 }

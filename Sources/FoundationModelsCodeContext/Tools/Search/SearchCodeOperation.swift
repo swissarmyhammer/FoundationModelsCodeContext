@@ -15,10 +15,7 @@ import Operations
 )
 internal struct SearchCodeOperation {
     /// The text to search for.
-    @Guide(
-        description:
-            "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`."
-    )
+    @Guide(description: ParameterGuide.query)
     @OperationParam(aliases: ["text", "q"])
     var query: String
 

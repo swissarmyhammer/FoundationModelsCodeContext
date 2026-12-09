@@ -14,10 +14,7 @@ import Operations
 )
 internal struct GetDefinitionOperation {
     /// The file that holds the position.
-    @Guide(
-        description:
-            "A file path relative to the workspace root. `get diagnostics` also accepts an absolute path or a glob."
-    )
+    @Guide(description: ParameterGuide.navigationFile)
     @OperationParam(aliases: ["path", "filePath", "filename"])
     var file: String
 
@@ -39,7 +36,7 @@ internal struct GetDefinitionOperation {
 
     /// Whether each location also gives its source text, or `nil` for the
     /// default.
-    @Guide(description: "Whether each location also gives its source text.")
+    @Guide(description: ParameterGuide.includeSource)
     @OperationParam(aliases: ["withSource", "source"])
     var includeSource: Bool?
 }

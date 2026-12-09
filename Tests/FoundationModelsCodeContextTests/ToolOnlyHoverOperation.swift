@@ -15,7 +15,7 @@ import Operations
 )
 struct ToolOnlyHoverOperation {
     /// The file of the hover.
-    @Guide(description: "A file path relative to the workspace root.")
+    @Guide(description: ParameterGuide.file)
     var file: String
 }
 

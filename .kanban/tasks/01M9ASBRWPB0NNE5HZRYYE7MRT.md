@@ -52,6 +52,45 @@ comments:
     - note: the repo has no .swiftlint.yml and `swift format lint -s` is the repo's format check; default-config swiftlint reports on untouched files too (e.g. LiveOpsCore.swift) and its trailing_comma rule is opposite to swift-format output, so it was not treated as a gate.
     - next: review
   timestamp: 2026-12-09T17:09:51.591920+00:00
+- actor: claude-code
+  id: 01m9dwpz9sc48bydt12ecmvw1n
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (d5c109e): 1 finding (1 confirmed, 3 refuted) — Sources/FoundationModelsCodeContext/Tools/Search/GetSymbolOperation.swift:21 (duplication/duplication: shared `query` @Guide description duplicated with SearchCodeOperation.swift and SearchSymbolsOperation.swift)
+    - next: implement the finding (one shared constant in ToolSupport used at all three `@Guide(description:)` sites), then re-review. Part 4 stays held for step 5 per coordinator.
+  timestamp: 2026-12-09T17:13:12.249573+00:00
+- actor: claude-code
+  id: 01m9dwqe5z8h71amhk2xdre3d8
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 47 files (exposure on 25 ops, field marks from the field view)
+    - test: green — swift test 1359/117 suites; IntegrationTests 23/16; swift format lint exit 0
+    - commit: d5c109e (branch step3-exposure)
+    - review: findings — Sources/FoundationModelsCodeContext/Tools/Search/GetSymbolOperation.swift:21 (duplicated `query` @Guide text, also SearchCodeOperation.swift and SearchSymbolsOperation.swift)
+    - note: 5 Swift validators skipped the renamed SearchSymbolsOperation.swift (looked for the old path); the next review also reviews that file directly.
+  timestamp: 2026-12-09T17:13:27.487983+00:00
+- actor: claude-code
+  id: 01m9dx08mrbt4kbsyxrbgfgyae
+  text: |-
+    ### Working the duplication finding (2026-12-09)
+    - Scanned every `@Guide`/`@Operation` description literal in Sources/.../Tools and the test op ToolOnlyHoverOperation.swift. Seven texts were repeated, not only `query`: navigation `file` (9 sites), `includeSource` (3), `maxResults` (6), `sha` (2: get diagnostics, get blastradius), `query` (3), search `file` (3 + test op), callgraph/blastradius `symbol` (2).
+    - Added `internal enum ParameterGuide` in ToolSupport.swift next to `PositionGuide`: `file`, `navigationFile` (= `file` + the get diagnostics sentence, so the two file texts do not drift), `query`, `maxResults`, `includeSource`, `sha`, `graphSymbol`. All 29 sites now pass `@Guide(description: ParameterGuide.<x>)`. The texts are byte-identical to before, so the model schema, the descriptors and the existing shared-text tests (`sharedParameterDescriptionsAreTheSharedText`, `theFusedSchemaGivesTheSharedQueryText`) are unchanged.
+    - A re-scan finds no repeated description literal left in the operation files.
+  timestamp: 2026-12-09T17:18:16.728286+00:00
+- actor: claude-code
+  id: 01m9dxmxfnrrrd0zp67e99r53a
+  text: |-
+    ### implement — changed
+    - evidence: `/tmp/sah-build swift test` -> 1359 tests in 117 suites passed, 0 failed; only the allowed mlx "missing creator" warning. `swift format lint -s -r Sources Tests IntegrationTests Package.swift` exit 0. No new test: the change keeps every text byte-identical, and the existing tests `sharedParameterDescriptionsAreTheSharedText` / `theFusedSchemaGivesTheSharedQueryText` already check the shared texts. 20 files: ToolSupport.swift (new `ParameterGuide`), 18 operation files (Navigation: GetDefinition, GetTypeDefinition, GetHover, GetReferences, GetImplementations, GetInboundCalls, GetCodeActions, GetRenameEdits, GetDiagnostics; Search: GetSymbol, SearchSymbols, SearchCode, GetCallgraph, GetBlastradius, ListSymbol, FindDuplicates, GrepCode, QueryAst), Tests/FoundationModelsCodeContextTests/ToolOnlyHoverOperation.swift. Finding flipped to [x].
+    - next: /review on branch step3-exposure (not committed). Part 4 stays held for step 5.
+  timestamp: 2026-12-09T17:29:33.429928+00:00
+- actor: claude-code
+  id: 01m9dy8t1evcwge77c9q9wxsx4
+  text: |-
+    ### test — green
+    - evidence: /tmp/sah-build swift test — 1359 tests in 117 suites passed, 0 failed, 0 skipped; swift test --package-path IntegrationTests — 23 tests in 16 suites passed, 0 failed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Package.swift — exit 0, no findings. Only warning in either build is the mlx "missing creator" one that CLAUDE.md allows. No code changes were needed.
+    - next: review
+  timestamp: 2026-12-09T17:40:25.262179+00:00
 depends_on:
 - 01M9ASC6WRKFSHSF3QSH4H2VMH
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -69,3 +108,32 @@ HELD until the coordinator releases step 3 for this package. Needs the Extras st
 - [x] `exposure: .graphQL` on the other 22: get symbol, list symbol, get callgraph, get blastradius, grep code, find duplicates, query ast, get definition, get type_definition, get hover, get references, get implementations, get code_actions, get rename_edits, get inbound_calls, search workspace_symbol, get diagnostics, get status, get lsp_status, stop lsp, start lsp, rebuild index.
 - [x] Make the field marks of the `codeContext` endpoint from the field view, with the op string and `facts` of each operation, so the rule gate sees each graph field.
 - [ ] The model view of this package is then the one noun tool `code` with `op` = `search code`, `search symbols`, `detect projects`; Multitool generates it (step 2). Remove the hand-written tools `code_search`, `code_navigation`, `code_index` from `CodeContextTools.make` only when the coordinator releases step 5. #cross-repo #tools
+
+## Review Findings (2026-12-09 11:10)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 43 file(s) reviewed, 7 not reviewed.
+
+> 4 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 4 file(s)
+
+> 3 file(s) not reviewed — no validator matched:
+> - `ARCHITECTURE.md` — no validator matches this file
+> - `README.md` — no validator matches this file
+> - `docs/tools.md` — no validator matches this file
+
+> ⚠️ tool rule 'code-hygiene/disallowed-constructs-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> disallowed-constructs-swift found no file at Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolOperation.swift, so its constructs are unread
+
+> ⚠️ tool rule 'code-hygiene/function-length-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> function-length-swift found no file at Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolOperation.swift, so its bodies are unread
+
+> ⚠️ tool rule 'code-hygiene/idioms-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> idioms-swift found no file at Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolOperation.swift, so its declarations are unread
+
+> ⚠️ tool rule 'code-hygiene/magic-numbers-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> magic-numbers-swift found no file at Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolOperation.swift, so its literals are unread
+
+> ⚠️ tool rule 'code-hygiene/missing-docs-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> missing-docs-swift found no file at Sources/FoundationModelsCodeContext/Tools/Search/SearchSymbolOperation.swift, so its declarations are unread
+
+- [x] `Sources/FoundationModelsCodeContext/Tools/Search/GetSymbolOperation.swift:21` `duplication/duplication` — The `query` @Guide description is the same string literal as the `query` descriptions in SearchCodeOperation.swift and SearchSymbolsOperation.swift, all three added by this change. The three copies will drift apart when one wording changes, so the model sees different guidance for the same parameter across tools. Move the sentence into one shared constant, for example next to the other shared parameter descriptions in ToolSupport (the `sharedParameterDescriptionsAreTheSharedText` test already expects shared text there). Pass that constant to `@Guide(description:)` at all three sites, as `PositionGuide.line` already is in the navigation operations.

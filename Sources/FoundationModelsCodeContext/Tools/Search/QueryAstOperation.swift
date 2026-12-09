@@ -28,7 +28,7 @@ internal struct QueryAstOperation {
     var astQuery: String
 
     /// The maximum number of matches, or `nil` for the default.
-    @Guide(description: "The maximum number of results to give.")
+    @Guide(description: ParameterGuide.maxResults)
     @OperationParam(aliases: ["limit", "max"])
     var maxResults: Int?
 }

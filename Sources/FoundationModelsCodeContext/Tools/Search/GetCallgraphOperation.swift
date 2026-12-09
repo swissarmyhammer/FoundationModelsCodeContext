@@ -15,10 +15,7 @@ import Operations
 )
 internal struct GetCallgraphOperation {
     /// The symbol where the walk starts.
-    @Guide(
-        description:
-            "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. For `get blastradius`: the name of a symbol inside `file`."
-    )
+    @Guide(description: ParameterGuide.graphSymbol)
     @OperationParam(aliases: ["name", "locator"])
     var symbol: String
 

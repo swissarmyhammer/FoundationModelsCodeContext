@@ -40,7 +40,7 @@ internal struct GrepCodeOperation {
     var filePattern: String?
 
     /// The maximum number of results, or `nil` for the default.
-    @Guide(description: "The maximum number of results to give.")
+    @Guide(description: ParameterGuide.maxResults)
     @OperationParam(aliases: ["limit", "max"])
     var maxResults: Int?
 }

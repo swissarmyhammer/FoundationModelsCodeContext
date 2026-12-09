@@ -14,7 +14,7 @@ import Operations
 )
 internal struct FindDuplicatesOperation {
     /// The file to compare, or `nil` for all the files.
-    @Guide(description: "A file path relative to the workspace root.")
+    @Guide(description: ParameterGuide.file)
     @OperationParam(aliases: ["path", "filePath", "filename"])
     var file: String?
 

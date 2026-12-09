@@ -27,24 +27,18 @@ internal struct GetBlastradiusOperation {
 
     /// The file that changes, or the glob of the files that change. Only for
     /// the scope `file`.
-    @Guide(description: "A file path relative to the workspace root.")
+    @Guide(description: ParameterGuide.file)
     @OperationParam(aliases: ["path", "filePath", "filename"])
     var file: String?
 
     /// The symbol inside `file` that changes, or `nil` for all the symbols of
     /// the file. Only for a `file` that is one path.
-    @Guide(
-        description:
-            "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. For `get blastradius`: the name of a symbol inside `file`."
-    )
+    @Guide(description: ParameterGuide.graphSymbol)
     @OperationParam(aliases: ["name"])
     var symbol: String?
 
     /// The commit of the scope `sha`, or `nil` for each other scope.
-    @Guide(
-        description:
-            "The commit of the scope sha: a commit name, or a `<from>..<to>` range."
-    )
+    @Guide(description: ParameterGuide.sha)
     @OperationParam(aliases: ["ref", "commit", "revision", "range"])
     var sha: String?
 

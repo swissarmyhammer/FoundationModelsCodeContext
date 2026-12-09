@@ -15,10 +15,7 @@ import Operations
 )
 internal struct SearchSymbolsOperation {
     /// The text to search for.
-    @Guide(
-        description:
-            "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`."
-    )
+    @Guide(description: ParameterGuide.query)
     @OperationParam(aliases: ["name", "symbol"])
     var query: String
 
@@ -31,7 +28,7 @@ internal struct SearchSymbolsOperation {
     var kind: String?
 
     /// The maximum number of results, or `nil` for the default.
-    @Guide(description: "The maximum number of results to give.")
+    @Guide(description: ParameterGuide.maxResults)
     @OperationParam(aliases: ["limit", "max"])
     var maxResults: Int?
 }

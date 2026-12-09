@@ -24,18 +24,12 @@ internal struct GetDiagnosticsOperation {
     var scope: String
 
     /// The file of the scope `file`, or `nil` for each other scope.
-    @Guide(
-        description:
-            "A file path relative to the workspace root. `get diagnostics` also accepts an absolute path or a glob."
-    )
+    @Guide(description: ParameterGuide.navigationFile)
     @OperationParam(aliases: ["path", "filePath", "filename"])
     var file: String?
 
     /// The commit of the scope `sha`, or `nil` for each other scope.
-    @Guide(
-        description:
-            "The commit of the scope sha: a commit name, or a `<from>..<to>` range."
-    )
+    @Guide(description: ParameterGuide.sha)
     @OperationParam(aliases: ["ref", "commit", "revision", "range"])
     var sha: String?
 
