@@ -8,6 +8,15 @@ comments:
     ### Input from ^72y971r
     The six code_index operations (get status, get lsp_status, stop lsp, start lsp, rebuild index, detect projects) now each have a static `run` that the tool and the GraphQL field both call, so each field maps to one operation (ARCHITECTURE.md records the rule). BUT none of the six declares `facts` today. This card must declare them on the `@Operation`: `change` for start lsp, stop lsp and rebuild index (plus `delete` if rebuild drops rows), and none for the reads. A mark derived from an operation with no facts would otherwise say "no action" for a mutation. Also check the other 19 operations for missing facts.
   timestamp: 2026-12-09T01:18:20.930604+00:00
+- actor: claude-code
+  id: 01m9c9h7twph6dtqbrd79tpbq7
+  text: |-
+    ### Extras c66f7ba: a named break, released by the coordinator
+    The gate now DENIES a mutation root field that has no operation mark (`UNMARKED_MUTATION`), and the group check reports every query field of a group that has no mark. f0b43fe is the last Extras commit before the break. For a `.graph` group, put a `GraphQLFieldMark(operations: [...])` in `fieldMarks` for EACH root field:
+    - a read query may have an empty set, `GraphQLFieldMark()`;
+    - a mutation needs the operation of its work.
+    If our code_* tools are OperationDescribing, `derivedFieldMarks(toolName:descriptors:)` (fada08f) helps with the declared extra fields. Pin Extras to c66f7ba or later in this card. Add tests that the gate allows each of our mutations, and that the group check reports no unmarked field.
+  timestamp: 2026-12-09T02:18:47.004969+00:00
 depends_on:
 - 01M9ASBCGS25SABA2DY72Y971R
 position_column: todo

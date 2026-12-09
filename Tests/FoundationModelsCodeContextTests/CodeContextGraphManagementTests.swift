@@ -212,6 +212,26 @@ struct CodeContextGraphManagementTests {
         #expect(state.pid == nil)
     }
 
+    /// A failed daemon gives the failed case, which carries the reason and
+    /// the count of failures.
+    @Test
+    func aFailedDaemonGivesTheFailedCaseWithItsReasonAndItsAttempts() {
+        let reason = "the handshake failed"
+        let attempts = 2
+
+        let state = CodeContextGraphServerState(.failed(reason: reason, attempts: attempts))
+
+        #expect(state == .failed(error: reason, attempts: attempts))
+    }
+
+    /// A running daemon gives the running case, which carries the pid.
+    @Test
+    func aRunningDaemonGivesTheRunningCaseWithItsPid() {
+        let state = CodeContextGraphServerState(.running(pid: FakeRustServer.pid))
+
+        #expect(state == .running(pid: Int(FakeRustServer.pid)))
+    }
+
     // MARK: - The mutations
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
@@ -306,8 +326,7 @@ struct CodeContextGraphManagementTests {
         try await withTemporaryWorkspace { root in
             try await withTemporaryWorkspace { binaryDirectory in
                 try write(rustFixtureSource, to: rustFixtureFile, in: root)
-                try FakeRustServer.writeProjectMarker(in: root)
-                try FakeRustServer.writeBinary(in: binaryDirectory)
+                try FakeRustServer.writeWorkspace(root: root, binaryDirectory: binaryDirectory)
                 let processState = ProcessState()
                 let context = try await CodeContext<FakeLanguageServerConnection>(
                     rootDirectory: root,

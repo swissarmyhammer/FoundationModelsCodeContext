@@ -73,6 +73,36 @@ comments:
     ### Ruling on the RealFSEventsWatcherTests failure (orchestrator)
     Cause found, and it is not this card's change: fseventsd first-delivery latency on the overloaded m3u1 (load 74/32). The old FolderWatch pin was as slow there (16.4 s). The tests pass locally in 0.945 s, and a deterministic burst test showed no missed event. The tests' own defects (an unsourced 500 ms wait that waits for nothing, and a 30 s bound that cannot tell lost from slow) go to a new card. For this card, the integration suite runs ONCE on this Mac through /tmp/sah-build, as the remote runner itself allows for a run whose time limits a loaded Mac breaks. That run decides.
   timestamp: 2026-12-09T02:01:50.468137+00:00
+- actor: claude-code
+  id: 01m9c8zx5v2z1v6ececasfp11m
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (b7a3e58); 2 findings (2 confirmed, 2 refuted, 0 failed, 0 skipped) — Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphManagementTypes.swift:84, Tests/FoundationModelsCodeContextTests/CodeContextStartTests.swift:456
+    - next: implement both items in the 2026-12-08 20:05 Review Findings section; task stays in review
+  timestamp: 2026-12-09T02:09:19.035936+00:00
+- actor: claude-code
+  id: 01m9c90eft2rx98ndrnz25kq80
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 3 new GraphQL sources, 6 index operations share `run`, management queries and mutations, FakeRustServer, golden
+    - test: green — remote swift test 1313 passed; IntegrationTests 23 passed locally, once (the remote failure was m3u1 FSEvents latency, ruled on above; test defects in ^kd9vcrh); lint clean; local build ok
+    - commit: b7a3e58
+    - review: findings — GraphQL/CodeContextGraphManagementTypes.swift:84, CodeContextStartTests.swift:456
+  timestamp: 2026-12-09T02:09:36.762947+00:00
+- actor: claude-code
+  id: 01m9c98zn4byz70nn2npjc8q0f
+  text: |-
+    ### Picked up review findings 2026-12-08 20:05 (implement)
+    - Finding 1: `CodeContextGraphServerState` becomes an enum with `running(pid: Int)` and `failed(error: String, attempts: Int)` (non-optional payloads: `LSPDaemonState` carries non-optional `pid: Int32`, `reason: String`, `attempts: Int`). It keeps the computed `state`, `pid`, `error`, `attempts`; `CodeContextGraphLanguageServer` forwards them, so the schema and golden do not change. The raw-value enum `CodeContextGraphLanguageServerState` stays: Graphiti's `Enum` needs a String raw value and associated values cannot have one.
+    - Finding 2: the same two-line pair also sat in `CodeContextGraphManagementTests.withRustGraph`. One helper `FakeRustServer.writeWorkspace(root:binaryDirectory:)` now serves all three sites; `writeProjectMarker` and `writeBinary` became private to it.
+  timestamp: 2026-12-09T02:14:16.484618+00:00
+- actor: claude-code
+  id: 01m9cbcenwwtfkmqqjzs4bn8zz
+  text: |-
+    ### implement — changed
+    - evidence: 4 files. `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphManagementTypes.swift` (`CodeContextGraphServerState` is now an enum with `running(pid: Int)` and `failed(error: String, attempts: Int)`; it computes `state`, `pid`, `error` and `attempts` from the case, and the private init that took any combination is gone). `Tests/FoundationModelsCodeContextTests/Support/FakeRustServer.swift` (new `writeWorkspace(root:binaryDirectory:)`; `writeProjectMarker` and `writeBinary` are private). `CodeContextStartTests.swift` (`makeRustContext` and the failed-install test call the helper). `CodeContextGraphManagementTests.swift` (`withRustGraph` calls the helper; 2 new tests, `aFailedDaemonGivesTheFailedCaseWithItsReasonAndItsAttempts` and `aRunningDaemonGivesTheRunningCaseWithItsPid`, which failed to compile first because the cases did not exist yet). The golden is byte-identical (`git diff` on Goldens is empty). Runs: `/tmp/sah-build-remote swift test`: 1315 tests in 110 suites passed. IntegrationTests run locally through /tmp/sah-build: 23 tests in 16 suites passed. `swift format lint -s -r Sources Tests` is clean. `/tmp/sah-build swift build --build-tests`: Build complete. The only warning is the allowed mlx-swift_Cmlx missing creator one.
+    - next: /review
+  timestamp: 2026-12-09T02:51:07.324508+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 position_column: doing
@@ -86,3 +116,17 @@ Part of ^qyba2gf. Build after the SDL design ^v652405. Additive to the `codeCont
 - [x] Query `languageServers` → `[LanguageServer]` (was `get lsp_status`).
 - [x] The first `Mutation` type of the endpoint: `startLanguageServers`, `stopLanguageServers`, `rebuildIndex(input: RebuildIndexInput!)` with `RebuildLayer`. GraphQL only. (Trust item replaced by the user decision in the comments: NO trust check.)
 - [x] Tests through the endpoint; update the schema golden (additive only). #tools
+
+## Review Findings (2026-12-08 20:05)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 14 file(s) reviewed, 12 not reviewed.
+
+> 10 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 10 file(s)
+
+> 2 file(s) not reviewed — no validator matched:
+> - `ARCHITECTURE.md` — no validator matches this file
+> - `Tests/FoundationModelsCodeContextTests/Goldens/codeContext.graphql` — no validator matches this file
+
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraphManagementTypes.swift:84` `swift/state-modeling` — `CodeContextGraphServerState` stores a lifecycle `state` enum beside three independent optionals, `pid: Int?`, `error: String?` and `attempts: Int?`. Those values belong to specific cases only: `pid` to `.running`, and `error` and `attempts` to `.failed`. The type therefore admits impossible states such as `.notStarted` with a pid, or `.running` with an error. The private initializer at lines 121-128 accepts any combination, so nothing stops one from being built. Model the case-specific values on the state itself, for example `enum CodeContextGraphServerState { case notStarted, notFound, installing, starting, running(pid: Int?), failed(error: String?, attempts: Int?), shuttingDown }`, and derive the GraphQL `pid`, `error` and `attempts` fields from the case in the `LanguageServer` object. The flat GraphQL fields can stay, because they are computed from the enum rather than stored beside it.
+- [x] `Tests/FoundationModelsCodeContextTests/CodeContextStartTests.swift:456` `duplication/duplication` — The two-line Rust fixture setup (`writeProjectMarker(in: root)` then `writeBinary(in: binaryDirectory)`) is copied verbatim from `makeRustContext`. The copies can drift: a change to one fixture step, such as the marker or binary layout, would have to be made in both places. Extract one helper, for example `FakeRustServer.writeWorkspace(root:binaryDirectory:)` that calls both writers, or a private `writeRustFixture(root:binaryDirectory:)` in `CodeContextStartTests`. Call it from `makeRustContext` and from the failed-install test, and delete both inline copies.

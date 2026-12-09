@@ -23,7 +23,7 @@ enum FakeRustServer {
     /// Writes a Cargo manifest into `root`. The manifest is a project marker, thus `start()`
     /// manages one server for it.
     /// - Parameter root: The workspace root to write the manifest into.
-    static func writeProjectMarker(in root: URL) throws {
+    private static func writeProjectMarker(in root: URL) throws {
         try write("[package]\nname = \"fixture\"", to: "Cargo.toml", in: root)
     }
 
@@ -33,12 +33,23 @@ enum FakeRustServer {
     /// factory. This file makes that lookup succeed on each machine, also when the real server
     /// is not installed. The fake connection factory does not run the file.
     /// - Parameter directory: The directory to write the file into.
-    static func writeBinary(in directory: URL) throws {
+    private static func writeBinary(in directory: URL) throws {
         try write("#!/bin/sh\n", to: command, in: directory)
         try FileManager.default.setAttributes(
             [.posixPermissions: executablePermissions],
             ofItemAtPath: directory.appendingPathComponent(command).path
         )
+    }
+
+    /// Writes the whole fixture of the server: the project marker into `root`
+    /// and the fake binary into `binaryDirectory`.
+    ///
+    /// - Parameters:
+    ///   - root: The workspace root to write the manifest into.
+    ///   - binaryDirectory: The directory to write the fake binary into.
+    static func writeWorkspace(root: URL, binaryDirectory: URL) throws {
+        try writeProjectMarker(in: root)
+        try writeBinary(in: binaryDirectory)
     }
 
     /// Gives the server specs that project detection gives, but each installer of a spec has

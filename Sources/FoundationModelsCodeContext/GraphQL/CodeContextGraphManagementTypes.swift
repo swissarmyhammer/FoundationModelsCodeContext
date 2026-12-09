@@ -75,19 +75,36 @@ enum CodeContextGraphLanguageServerState: String, Codable, CaseIterable, Sendabl
     case shuttingDown = "SHUTTING_DOWN"
 }
 
-/// The state of a language server, with the values that its case carries.
-struct CodeContextGraphServerState: Sendable, Equatable {
-    /// The lifecycle state.
-    let state: CodeContextGraphLanguageServerState
+/// The state of a language server. Each case carries only the values that
+/// belong to it, so a pid exists only for a running server, and a reason and
+/// a count of failures only for a failed one.
+enum CodeContextGraphServerState: Sendable, Equatable {
+    /// The server never started, or a stop ended it.
+    case notStarted
 
-    /// The process id of a running server, or `nil`.
-    let pid: Int?
+    /// The binary of the server is on no search path.
+    case notFound
 
-    /// The reason of the last failure of a failed server, or `nil`.
-    let error: String?
+    /// The install of the missing binary runs.
+    case installing
 
-    /// The number of failures in a row of a failed server, or `nil`.
-    let attempts: Int?
+    /// The process started, and the handshake runs.
+    case starting
+
+    /// The server runs and passed its handshake.
+    ///
+    /// - Parameter pid: The process id of the server.
+    case running(pid: Int)
+
+    /// The server exited, did not spawn, or failed its handshake.
+    ///
+    /// - Parameters:
+    ///   - error: The reason of the last failure.
+    ///   - attempts: The number of failures in a row.
+    case failed(error: String, attempts: Int)
+
+    /// A graceful shutdown runs.
+    case shuttingDown
 
     /// Makes the state of a daemon state.
     ///
@@ -95,36 +112,60 @@ struct CodeContextGraphServerState: Sendable, Equatable {
     init(_ state: LSPDaemonState) {
         switch state {
         case .notStarted:
-            self.init(state: .notStarted)
+            self = .notStarted
         case .notFound:
-            self.init(state: .notFound)
+            self = .notFound
         case .installing:
-            self.init(state: .installing)
+            self = .installing
         case .starting:
-            self.init(state: .starting)
+            self = .starting
         case .running(let pid):
-            self.init(state: .running, pid: Int(pid))
+            self = .running(pid: Int(pid))
         case .failed(let reason, let attempts):
-            self.init(state: .failed, error: reason, attempts: attempts)
+            self = .failed(error: reason, attempts: attempts)
         case .shuttingDown:
-            self.init(state: .shuttingDown)
+            self = .shuttingDown
         }
     }
 
-    /// Makes a state from its parts.
-    ///
-    /// - Parameters:
-    ///   - state: The lifecycle state.
-    ///   - pid: The process id of a running server.
-    ///   - error: The reason of the last failure.
-    ///   - attempts: The number of failures in a row.
-    private init(
-        state: CodeContextGraphLanguageServerState, pid: Int? = nil, error: String? = nil, attempts: Int? = nil
-    ) {
-        self.state = state
-        self.pid = pid
-        self.error = error
-        self.attempts = attempts
+    /// The lifecycle state, the value of the GraphQL enum.
+    var state: CodeContextGraphLanguageServerState {
+        switch self {
+        case .notStarted:
+            return .notStarted
+        case .notFound:
+            return .notFound
+        case .installing:
+            return .installing
+        case .starting:
+            return .starting
+        case .running:
+            return .running
+        case .failed:
+            return .failed
+        case .shuttingDown:
+            return .shuttingDown
+        }
+    }
+
+    /// The process id of a running server, or `nil` in each other case.
+    var pid: Int? {
+        guard case .running(let pid) = self else { return nil }
+        return pid
+    }
+
+    /// The reason of the last failure of a failed server, or `nil` in each
+    /// other case.
+    var error: String? {
+        guard case .failed(let error, _) = self else { return nil }
+        return error
+    }
+
+    /// The number of failures in a row of a failed server, or `nil` in each
+    /// other case.
+    var attempts: Int? {
+        guard case .failed(_, let attempts) = self else { return nil }
+        return attempts
     }
 }
 

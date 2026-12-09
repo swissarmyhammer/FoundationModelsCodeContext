@@ -382,8 +382,7 @@ struct CodeContextStartTests {
         eventSource: FakeFileEventSource? = FakeFileEventSource(),
         configureConnection: @escaping @Sendable (FakeLanguageServerConnection) async -> Void = { _ in }
     ) async throws -> CodeContext<FakeLanguageServerConnection> {
-        try FakeRustServer.writeProjectMarker(in: root)
-        try FakeRustServer.writeBinary(in: binaryDirectory)
+        try FakeRustServer.writeWorkspace(root: root, binaryDirectory: binaryDirectory)
         return try await makeCodeContext(
             rootDirectory: root,
             embedder: embedder,
@@ -453,8 +452,7 @@ struct CodeContextStartTests {
         try await withTemporaryWorkspace { root in
             try await withTemporaryWorkspace { binaryDirectory in
                 try Self.writeFixture(in: root)
-                try FakeRustServer.writeProjectMarker(in: root)
-                try FakeRustServer.writeBinary(in: binaryDirectory)
+                try FakeRustServer.writeWorkspace(root: root, binaryDirectory: binaryDirectory)
                 let missingCommand = "fake-missing-language-server-\(UUID().uuidString)"
                 let runner = FakeInstallRunner()
                 await runner.updateResult(.success(InstallRunResult(exitCode: Self.failedInstallExitCode, output: "")))
