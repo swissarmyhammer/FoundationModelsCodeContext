@@ -19,8 +19,24 @@ comments:
     - discovery: the generated CodeQuery text says "The total of list is a number for: each request." The group has no `list`, so this is filed as ^8j69g3r (Extras).
     - next: /review
   timestamp: 2026-12-09T11:48:38.256035+00:00
-position_column: doing
-position_ordinal: '8480'
+- actor: claude-code
+  id: 01m9dahn0eeyt45c5w9r5kap5z
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (abb8725): 0 findings (7 attempted, 0 failed, 0 skipped); 2 Swift files reviewed, 4 .kanban files excluded by .reviewignore. The code-hygiene validator has no `dead-code-swift` rule (only dead-code, dead-code-dart/-go/-python/-rust/-typescript).
+    - next: none; task moved to done.
+  timestamp: 2026-12-09T11:55:43.502794+00:00
+- actor: claude-code
+  id: 01m9dahypn73gykzj2qms39v3p
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — 2 files (the hand-written groupDescriptions dropped; the test expects the generated texts); Extras b6f1cab, FolderWatch kept at 1d926be
+    - test: green — sah-build-first swift test 1353 passed; IntegrationTests 23 passed; lint clean; build ok
+    - commit: abb8725
+    - review: clean — 0 findings
+  timestamp: 2026-12-09T11:55:53.429540+00:00
+position_column: done
+position_ordinal: ffa380
 title: Drop the hand-written `code` group descriptions; use Extras' generated texts (Extras b6f1cab)
 ---
 Extras main b6f1cab (2026-12-09) changes the generated texts of a `.graph` group so they claim no change of items:
