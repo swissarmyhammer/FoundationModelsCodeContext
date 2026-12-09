@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import FoundationModelsExtras
 import Operations
 import Testing
 
@@ -122,9 +123,10 @@ struct CodeContextToolsTests {
     func eachToolHasTheExpectedOperationCount() async throws {
         try await Self.withTools { tools in
             for tool in tools {
-                let fused = try #require(tool as? OperationTool<CodeContextToolContext>)
+                let fused = try #require(tool as? any OperationDescribing)
 
-                #expect(fused.operations.count == Self.expectedOperationCounts[fused.name], "tool: \(fused.name)")
+                #expect(
+                    fused.operationDescriptors.count == Self.expectedOperationCounts[fused.name], "tool: \(fused.name)")
             }
         }
     }
@@ -135,10 +137,10 @@ struct CodeContextToolsTests {
             #expect(CodeContextTools.operationNames.count == Self.toolCount)
 
             for tool in tools {
-                let fused = try #require(tool as? OperationTool<CodeContextToolContext>)
+                let fused = try #require(tool as? any OperationDescribing)
 
                 #expect(
-                    CodeContextTools.operationNames[fused.name] == fused.operations.map(\.opString),
+                    CodeContextTools.operationNames[fused.name] == fused.operationDescriptors.map(\.opString),
                     "tool: \(fused.name)"
                 )
             }

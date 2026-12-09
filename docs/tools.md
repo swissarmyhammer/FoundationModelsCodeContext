@@ -27,6 +27,11 @@ host needs no other import.
 it `false` when the host gives the operations to the model in its own
 instructions.
 
+The `code_search` tool also gives the group `code` of the one GraphQL namespace
+of a host. A host finds it with `tool as? any GraphQLCatalogGroupProviding`
+(FoundationModelsExtras), and it is `CodeContextGraph.catalogGroup` of one
+endpoint over the same `CodeContext`. The other two tools give no group.
+
 ## How to call an operation
 
 Each tool fuses its operations into one schema. The model selects an operation

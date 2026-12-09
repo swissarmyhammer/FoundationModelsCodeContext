@@ -36,7 +36,11 @@ public enum CodeContextTools {
     /// Makes the three tools of one `CodeContext`.
     ///
     /// The three tools share one tool context, thus they all operate on the
-    /// same workspace.
+    /// same workspace. The `code_search` tool also gives the group `code` of
+    /// the unified GraphQL namespace (`GraphQLCatalogGroupProviding`), with
+    /// one `codeContext` endpoint over the same context. It is the one tool
+    /// that gives the group, thus a host that collects the groups of the
+    /// tools gets the group one time.
     ///
     /// - Parameters:
     ///   - context: The `CodeContext` that each operation calls.
@@ -47,14 +51,18 @@ public enum CodeContextTools {
     /// - Returns: The `code_search`, `code_navigation` and `code_index` tools,
     ///   in the order of `toolNames`.
     /// - Throws: `SchemaFusionError` or `GenerationSchema.SchemaError` when the
-    ///   schema fusion of a tool fails.
+    ///   schema fusion of a tool fails, and an error of the schema builder of
+    ///   the endpoint.
     public static func make<Connection: LanguageServerConnection>(
         context: CodeContext<Connection>,
         includesSchemaInInstructions: Bool = CodeContextDefaults.includesSchemaInInstructions
     ) throws -> [any Tool] {
         let toolContext = CodeContextToolContext(operating: context)
         return [
-            try CodeSearchTool.make(context: toolContext, includesSchemaInInstructions: includesSchemaInInstructions),
+            CodeContextGroupTool(
+                operationTool: try CodeSearchTool.make(
+                    context: toolContext, includesSchemaInInstructions: includesSchemaInInstructions),
+                graph: try CodeContextGraph(context: context)),
             try CodeNavigationTool.make(context: toolContext, includesSchemaInInstructions: includesSchemaInInstructions),
             try CodeIndexTool.make(context: toolContext, includesSchemaInInstructions: includesSchemaInInstructions),
         ]

@@ -45,6 +45,17 @@ Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPagi
 
 The package does not mount the endpoint. A host makes `CodeContextGraph(context:)` and serves it.
 
+## The group `code`
+
+`CodeContextGraph.catalogGroup` (`GraphQL/CodeContextGraph+Group.swift`) is the group `code` of the one GraphQL namespace of a host (Extras `docs/SHARED-SURFACES.md`, "The unified namespace"). It is the one group value of the package: the marks of the endpoint come from it too.
+
+- The form is `.graph` with changes. The standard fields are `search` (`searchSymbols`) and `cursor`, and the feed is `codeChanged` (`changes`). The group has no `list`, `show`, `diagnostics` or standard mutation. Each other root field of the endpoint is a field of the group with the same name.
+- The scope is `sessionFolder`. The group gives its own endpoint for each session, and a host maps a session to the endpoint of its folder with `with(endpoint:)`.
+- The group states its counted filter `""`: the `total` of `searchSymbols` is a number for each request. It states its own descriptions of `CodeQuery`, `CodeMutation` and the root field `code`.
+- The group only names root fields of the endpoint, thus a new or a renamed root field changes the group too. `CodeContextGraphGroupTests` compares the group with the root fields of the schema.
+
+`CodeContextTools.make` gives the `code_search` tool as a `CodeContextGroupTool` (`Tools/CodeContextGroupTool.swift`): the fused tool, unchanged, with one endpoint over the same context, which gives the group through `GraphQLCatalogGroupProviding`. Only this tool gives the group, so a host that collects the groups of the tools gets it one time.
+
 ## A field of the endpoint that is a tool operation
 
 The management fields of the endpoint are the operations of the `code_index` tool: `projects` is `detect projects`, `status` is `get status`, `languageServers` is `get lsp_status`, and the mutations `startLanguageServers`, `stopLanguageServers` and `rebuildIndex` are `start lsp`, `stop lsp` and `rebuild index`. Each such operation has a static `run`, which makes its engine call. The tool operation and the resolver of its field both call that `run`, so the field and the operation are one action, and the marks of the operation map one to one onto the field. Do not call the engine from such a resolver directly.

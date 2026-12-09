@@ -54,19 +54,43 @@ comments:
     ### Extras 99f06b8
     A `.graph` group can state `countedFilters`. Read the Extras docs for what it means, and state it for the `code` group if `searchSymbols`' `filter` keys (for example `kind`) give exact counts.
   timestamp: 2026-12-08T18:21:11.693337+00:00
+- actor: claude-code
+  id: 01m9cnktbhrkvb0m8kg1k88239
+  text: |-
+    ### Research (implement)
+    - The internal group `code` of ^fgfb1t1 (`GraphQL/CodeContextGraph+Group.swift`) already has: name, owner, scope `sessionFolder`, `form: .graph`, `hasChanges` (default true), the static SDL (`schema`), standard `search`→`searchSymbols` and `cursor`, every other root field as an `extraFields` entry, the feed `codeChanged`→`changes`, the field marks, and the endpoint closure. `GraphQLCatalogGroupConformance.problems(graphGroup:)` already gives [] in CodeContextGraphFieldMarksTests. This card reuses that one group value.
+    - `searchSymbols(query: String!, filter: String, first: Int = 10, after: String): SymbolPage!`, and `SymbolPage { items nextCursor unknownKeys total }`: the standard `search` form. No `kind` argument (kind is a filter key).
+    - countedFilters: `searchSymbols` gives `Page.total` from `MetadataSearcher.searchPage`, whose `SearchPage.total` is a non-optional Int (the count of the matches before the cut, or of the slots when the page is not full). So `total` is a number for EACH request, with any filter key (name, qualifiedName, kind, path). The group states `countedFilters: [""]` (the empty filter = each request, no parse needed).
+    - FLAG for Extras: `countedFiltersLine` says "The total of list is a number for: …", but a `.graph` group like `code` has no `list`; its counted total is that of `search`. The text that `toolGuidance` gives for `code` thus names a field the group does not have.
+    - Descriptions: Extras part 8 says the texts are generated and a hand text is an override that the group check names (not built at bf71d33: the check reads no descriptions). The card and the dispatch ask for the descriptions of `CodeQuery`, `CodeMutation` and the root field; the generated text for a group with no noun ("They change the code") is wrong for `code` (no mutation changes code), and the Marketplaces pilot 8c23274 writes them. So the group states its own `descriptions`.
+    - The tool: on `main`, `CodeContextTools.make` gives three bare `OperationTool<CodeContextToolContext>`. `OperationTool.context` is private, so a conformance on `OperationTool` cannot reach a graph, and all three tools share one Context type (three groups `code` → Multitool's `duplicateGroup`). The prevailing pattern (Kanban, Skills, Marketplaces, Rules, Agents) is a tool struct that holds the graph and conforms. So `code_search` (the tool of `search symbol`, the operation of the group's standard search) becomes a wrapper that forwards each conformance of OperationTool (Tool, OperationDescribing, ForkableTool, BackgroundTool) and gives the group; `make` builds one `CodeContextGraph` over the context for it.
+  timestamp: 2026-12-09T05:49:54.417267+00:00
+- actor: claude-code
+  id: 01m9cp5afbwyfqsb63d8jkme3z
+  text: |-
+    ### implement — changed
+    - The one group value of ^fgfb1t1 is now public: `CodeContextGraph.catalogGroup` (`public`). `group(marks:)` now also states `descriptions` (the texts of CodeQuery, CodeMutation and the root field `code`, in `groupDescriptions`) and `countedFilters: [""]` (the total of `searchSymbols` is `SearchPage.total`, which is a number for each request). The form stays `.graph` with changes, `search`→`searchSymbols`, `cursor`, feed `codeChanged`→`changes`, every other root field an extra field, and scope `sessionFolder`. No standardExceptions. There is no SDL change: the golden is byte-identical, and no root field was renamed.
+    - The tool: the new internal `Tools/CodeContextGroupTool.swift` wraps the `code_search` OperationTool with one `CodeContextGraph` over the same context, and conforms to `GraphQLCatalogGroupProviding` (`graphQLGroups = [graph.catalogGroup]`). It forwards Tool (name, description, parameters, includesSchemaInInstructions, call), OperationDescribing (operationDescriptors, perform, operationDescriptor(for:)) and BackgroundTool (mount(for:)). It is not ForkableTool on purpose: CodeContextToolContext is not a ForkableContext, so OperationTool.forked() is the same context and the same retry state. `CodeContextTools.make` builds it. Only code_search gives the group, so Multitool's composer does not hit duplicateGroup. No operation was added, and the exposures are unchanged.
+    - `searchSymbols` matches the standard `search`: `query!`, `filter`, `first = 10`, `after` → `SymbolPage { items nextCursor unknownKeys total }`. `GraphQLCatalogGroupConformance.problems(graphGroup:)` stays [] (existing test).
+    - Tests: CodeContextGraphGroupTests (8 tests: one tool gives it; scope; sdl == schema; marks == endpoint marks; each group field delegates to a root field for Query, Mutation and Subscription; the endpoint runs `{ cursor }` with and without a session; its own descriptions; countedFilters). CodeContextGroupPublicAPITests (2 tests, plain import: a host finds the group on the tools and on the endpoint). CodeContextGroupToolTests (5 tests: call, perform, mount, alias descriptor, schema choice). RED was seen for each, and the 3 forwarding overrides were RED before they were re-added. CodeContextToolsTests: 2 tests now read operations through `any OperationDescribing`, because code_search is no longer a bare OperationTool.
+    - Docs: ARCHITECTURE.md has a new section "The group `code`" (new component: CodeContextGroupTool), and docs/tools.md has a note on the group.
+    - Runs, all local through /tmp/sah-build-first: `swift test` 1347 tests / 115 suites passed. IntegrationTests 23 tests / 16 suites passed. `swift format lint -s -r Sources Tests` was clean. `swift build --build-tests` built. The only warning was the allowed mlx-swift_Cmlx one.
+    - For the coordinator / Extras: `countedFiltersLine` and `toolGuidance` say "The total of list is a number…", but a `.graph` group like `code` has no `list`. Part 8 says a hand-written description is an override that the group check names (not built at bf71d33). ACPAgent still builds its own `CodeContextGraph`, and it can map sessions with `with(endpoint:)`.
+    - next: /review
+  timestamp: 2026-12-09T05:59:27.979234+00:00
 depends_on:
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD
 - 01M9ASB562D41NH0NTK09D8371
 - 01M9ASB91DPPGVE4HSMHPKKXME
 - 01M9ASBCGS25SABA2DY72Y971R
-position_column: todo
-position_ordinal: '8780'
+position_column: doing
+position_ordinal: '8380'
 title: 'Step 3 (HELD): give the `code` group (GraphQLCatalogGroupProviding)'
 ---
 HELD until the coordinator releases step 3 for this package. Needs the Extras step 1 ids: `GraphQLCatalogGroup`, `GraphQLCatalogGroupProviding`, `GraphQLEndpointScope`, `toolGuidance` / `mapLine` (Extras `docs/SHARED-SURFACES.md` 035050d, parts 3, 5, 8, 9). Part of ^qyba2gf. Also needs the code graph tasks of this board, so the group has its fields.
 
-- [ ] Give the group `code` (nouns: symbol, project; owner CodeContext; scope `sessionFolder`) with the static SDL of the `codeContext` endpoint, its non-standard fields (the graph), its feed `changes(after:)` (root `codeChanged(after:)` is made by Multitool), its field marks, and a resolver `(session?) -> any GraphQLEndpoint`.
-- [ ] Write the descriptions of `CodeQuery`, `CodeMutation` and the root group fields.
-- [ ] Do NOT rename a root field of the endpoint; its resolvers and goldens stay (part 5).
-- [ ] This package has no Trash, so the `EmptyTrashInput` → `EmptyTrash<Nouns>Input` rename of step 3 does not apply; say so in the group check exceptions if the check asks. #cross-repo #tools
+- [x] Give the group `code` (nouns: symbol, project; owner CodeContext; scope `sessionFolder`) with the static SDL of the `codeContext` endpoint, its non-standard fields (the graph), its feed `changes(after:)` (root `codeChanged(after:)` is made by Multitool), its field marks, and a resolver `(session?) -> any GraphQLEndpoint`.
+- [x] Write the descriptions of `CodeQuery`, `CodeMutation` and the root group fields.
+- [x] Do NOT rename a root field of the endpoint; its resolvers and goldens stay (part 5).
+- [x] This package has no Trash, so the `EmptyTrashInput` → `EmptyTrash<Nouns>Input` rename of step 3 does not apply; say so in the group check exceptions if the check asks. (The `.graph` check asks for none; there is no standardExceptions list.) #cross-repo #tools
