@@ -53,17 +53,17 @@ struct CodeContextGraphTests {
     /// A column inside the name `helper` of the call on ``callLine``.
     static let callColumn = 20
 
-    /// The name of the subscription of the changes.
-    private static let changesField = "changes"
+    /// The code of the error of a wrong name: the document fails validation.
+    private static let validationFailedCode = "GRAPHQL_VALIDATION_FAILED"
 
-    /// The alias of ``changesField`` that the endpoint rewrites.
-    private static let changesAlias = "codeContextChanges"
-
-    /// The name of the query of the symbols of a file.
-    private static let symbolsField = "symbols"
-
-    /// The alias of ``symbolsField`` that the endpoint rewrites.
-    private static let symbolsAlias = "listSymbols"
+    /// Each wrong name of an argument that a name hint of the endpoint
+    /// corrects: the root field, the wrong argument, and the real argument.
+    /// No word of the wrong name is in the real name, thus only a hint gives
+    /// the real name.
+    static let hintedArguments: [(field: String, wrong: String, real: String)] = [
+        ("hover", "file", "path"),
+        ("definition", "character", "column"),
+    ]
 
     /// The noun of the standard search of the group `code`: the symbols that
     /// `search` (the root field `searchSymbols`) finds, and that the
@@ -83,15 +83,9 @@ struct CodeContextGraphTests {
     /// 9: the `changes` subscription and the root `cursor`.
     @Test
     func theEndpointConforms() async throws {
-        try await Self.withGraph { graph, context in
-            let queryProbe = GraphQLAliasProbe(
-                query: "{ \(Self.symbolsAlias)(path: \"\(Self.fixtureFile)\") { name } }",
-                from: Self.symbolsAlias, to: Self.symbolsField)
-            let subscriptionProbe = try await Self.changesProbe(of: graph, context: context)
-
+        try await Self.withGraph { graph, _ in
             let problems = await GraphQLEndpointConformance.problems(
-                of: graph, scope: .sessionFolder, probes: [queryProbe, subscriptionProbe],
-                codes: CodeContextGraphError.codes, exceptions: [])
+                of: graph, scope: .sessionFolder, codes: CodeContextGraphError.codes, exceptions: [])
 
             #expect(problems.isEmpty)
         }
@@ -258,6 +252,59 @@ struct CodeContextGraphTests {
         }
     }
 
+    // MARK: - Wrong names
+
+    /// A wrong name of a root field is not rewritten: the document fails
+    /// validation.
+    @Test
+    func aWrongRootFieldFailsValidation() async throws {
+        try await Self.withGraph { graph, _ in
+            let response = try await Self.run("{ listSymbols(path: \"\(Self.fixtureFile)\") { name } }", on: graph)
+
+            #expect(try Self.codes(of: response) == [Self.validationFailedCode])
+        }
+    }
+
+    /// The correction of a wrong name of a root field names the near real
+    /// field.
+    @Test
+    func theCorrectionOfAWrongRootFieldNamesTheRealField() async throws {
+        try await Self.withGraph { graph, _ in
+            let response = try await Self.run("{ getHover(path: \"\(Self.fixtureFile)\", line: 1, column: 1) { text } }", on: graph)
+
+            #expect(try Self.corrections(of: response).first?.contains("\"hover\"") == true)
+        }
+    }
+
+    /// The correction of a wrong argument that shares no word with its real
+    /// name names the real name of the name hint of the endpoint.
+    @Test(arguments: hintedArguments.indices)
+    func theCorrectionOfAWrongArgumentNamesTheHintedName(index: Int) async throws {
+        let argument = Self.hintedArguments[index]
+        try await Self.withGraph { graph, _ in
+            let response = try await Self.run(
+                "{ \(argument.field)(\(argument.wrong): \"\(Self.fixtureFile)\", line: 1, column: 1) { __typename } }",
+                on: graph)
+
+            #expect(try Self.corrections(of: response).first?.contains("Did you mean \"\(argument.real)\"") == true)
+        }
+    }
+
+    /// A wrong name of the subscription field fails validation, with the
+    /// correction that names `changes`.
+    @Test
+    func theCorrectionOfAWrongSubscriptionFieldNamesChanges() async throws {
+        try await Self.withGraph { graph, _ in
+            let stream = try await graph.subscribe(
+                query: "subscription { codeContextChanges { cursor } }", variables: [:], operationName: nil,
+                viewer: nil)
+            var iterator = stream.makeAsyncIterator()
+            let response = try #require(try await iterator.next())
+
+            #expect(try Self.corrections(of: response).first?.contains("\"changes\"") == true)
+        }
+    }
+
     // MARK: - Changes
 
     @Test
@@ -404,33 +451,6 @@ struct CodeContextGraphTests {
         return try GitFixture.commitAll(in: root, message: fixtureCommitMessage)
     }
 
-    /// Makes the probe of the alias ``changesAlias`` of the `changes`
-    /// subscription for the conformance check.
-    ///
-    /// The probe resumes after the cursor of now. A rebuild of the tree-sitter
-    /// layer then records one change, and the rebuild returns after its pass,
-    /// thus the change is in the buffer of the change log and the first
-    /// response of the subscription comes at once.
-    ///
-    /// - Parameters:
-    ///   - graph: The endpoint.
-    ///   - context: The context of the endpoint.
-    /// - Returns: The probe, which expects the rewrite from the alias to
-    ///   `changes`.
-    /// - Throws: An error of the endpoint or of the rebuild.
-    private static func changesProbe(
-        of graph: CodeContextGraph, context: CodeContext<FakeLanguageServerConnection>
-    ) async throws -> GraphQLAliasProbe {
-        let start = try #require(try await data(of: "{ cursor }", on: graph)["cursor"] as? String)
-        try await context.rebuildIndex(layer: .treeSitter)
-        return GraphQLAliasProbe(
-            query: "subscription($after: String) { \(changesAlias)(after: $after) { cursor } }",
-            variables: ["after": .string(start)],
-            from: changesAlias,
-            to: changesField,
-            kind: .subscription)
-    }
-
     /// Runs one document with no viewer.
     ///
     /// - Parameters:
@@ -469,8 +489,29 @@ struct CodeContextGraphTests {
     /// - Returns: The codes, in order.
     /// - Throws: A failure of `#require` when the text is not an object.
     static func codes(of response: String) throws -> [String] {
+        try extensions(of: response, key: "code")
+    }
+
+    /// Gives the `extensions.correction` of each error of one response: the
+    /// correction of a wrong name.
+    ///
+    /// - Parameter response: The JSON text.
+    /// - Returns: The corrections, in order.
+    /// - Throws: A failure of `#require` when the text is not an object.
+    static func corrections(of response: String) throws -> [String] {
+        try extensions(of: response, key: "correction")
+    }
+
+    /// Gives one text key of the `extensions` of each error of one response.
+    ///
+    /// - Parameters:
+    ///   - response: The JSON text.
+    ///   - key: The key in `extensions`, for example `code`.
+    /// - Returns: The texts, in order, of each error that has the key.
+    /// - Throws: A failure of `#require` when the text is not an object.
+    private static func extensions(of response: String, key: String) throws -> [String] {
         let errors = try object(response)["errors"] as? [[String: Any]] ?? []
-        return errors.compactMap { error in (error["extensions"] as? [String: Any])?["code"] as? String }
+        return errors.compactMap { error in (error["extensions"] as? [String: Any])?[key] as? String }
     }
 }
 

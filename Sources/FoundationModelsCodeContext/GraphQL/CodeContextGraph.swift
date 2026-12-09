@@ -88,25 +88,18 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// The name of the endpoint.
     public static let endpointName = "codeContext"
 
-    /// The other names that a call can write for the names of the schema.
-    static let rules = GraphQLNameRules(
-        aliases: GraphQLAliasTable(
-            byType: [
-                "Query": [
-                    "hover": ["getHover"],
-                    "definition": ["getDefinition", "goToDefinition"],
-                    "symbols": ["listSymbols", "documentSymbols"],
-                ],
-                "Subscription": [
-                    "changes": ["codeContextChanges"]
-                ],
-            ],
-            byField: [
-                "Query.hover": ["path": ["file", "filePath"], "column": ["character"]],
-                "Query.definition": ["path": ["file", "filePath"], "column": ["character"]],
-                "Query.symbols": ["path": ["file", "filePath"]],
-            ])
-    )
+    /// The name hints of the endpoint and of its group: the real name of a
+    /// wrong argument that shares no word with it, thus that the nearest
+    /// search of a correction does not find. A hint only adds the real name
+    /// to the correction (`extensions.correction`): the wrong name still
+    /// fails validation.
+    static let nameHints = [
+        "Query.hover.file": "path",
+        "Query.definition.file": "path",
+        "Query.symbols.file": "path",
+        "Query.hover.character": "column",
+        "Query.definition.character": "column",
+    ]
 
     /// The name of the endpoint.
     public let name = endpointName
@@ -174,7 +167,7 @@ public struct CodeContextGraph: GraphQLEndpoint {
         query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
     ) async throws -> String {
         try await api.respond(
-            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: CodeContextGraphContext())
     }
 
@@ -195,7 +188,7 @@ public struct CodeContextGraph: GraphQLEndpoint {
         query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
     ) async throws -> AsyncThrowingStream<String, Error> {
         try await api.subscribe(
-            to: query, variables: variables, operationName: operationName, rules: Self.rules,
+            to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: CodeContextGraphContext())
     }
 }

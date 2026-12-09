@@ -89,6 +89,19 @@ struct CodeContextGraphGroupTests {
         }
     }
 
+    /// The group has the name hints of the endpoint on its own query type, so
+    /// the correction of a wrong argument of a composed document names the
+    /// real argument.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: CodeContextGraphTests.hintedArguments.indices)
+    func theGroupHintsEachWrongArgument(index: Int) async throws {
+        let argument = CodeContextGraphTests.hintedArguments[index]
+        try await Self.withGroup { group, _ in
+            let key = "\(group.queryTypeName).\(argument.field).\(argument.wrong)"
+
+            #expect(group.composedNameHints[key] == argument.real)
+        }
+    }
+
     /// Each root field of each root type of the endpoint is a field or a
     /// feed of the group, and the group names no other root field.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: rootTypes.map(\.name))

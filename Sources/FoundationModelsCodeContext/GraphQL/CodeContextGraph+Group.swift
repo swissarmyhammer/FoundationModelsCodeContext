@@ -185,6 +185,7 @@ extension CodeContextGraph {
             ]),
             extraFields: GraphQLCatalogGroup.Fields(
                 query: sameName(Self.extraQueryFields), mutation: sameName(Self.extraMutationFields)),
+            nameHints: Self.nameHints,
             feeds: GraphQLCatalogGroup.feeds(ofGroup: Self.groupName),
             fieldMarks: marks,
             countedFilters: Self.countedFilters,
