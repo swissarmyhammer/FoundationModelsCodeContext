@@ -2,9 +2,10 @@ import FoundationModelsExtras
 import Graphiti
 
 /// The schema of the types of the fields of the `codeContext` endpoint that a
-/// live language server answers: the `DiagnosticSeverity` enum and the
-/// `Diagnostic`, `CodeAction` and `FileEdit` types. `File.diagnostics`,
-/// `Position.codeActions` and `Position.renameEdits` give them.
+/// live language server answers: the `CodeDiagnosticSeverity` enum and the
+/// `CodeDiagnostic`, `CodeAction` and `FileEdit` types.
+/// `CodeFile.diagnostics`, `Position.codeActions` and `Position.renameEdits`
+/// give them.
 enum CodeContextGraphEditSchema {
     /// The description of the `file` edge of a diagnostic or an edit: the
     /// one of each place in the code.
@@ -20,14 +21,14 @@ enum CodeContextGraphEditSchema {
     /// - Returns: The types.
     @TypeComponentBuilder<CodeContextGraphResolver, CodeContextGraphContext>
     static func types() -> [CodeContextGraphPaging.SchemaType] {
-        Enum(CodeContextGraphDiagnosticSeverity.self, as: "DiagnosticSeverity") {
+        Enum(CodeContextGraphDiagnosticSeverity.self, as: "CodeDiagnosticSeverity") {
             Value(.error).description("An error.")
             Value(.warning).description("A warning.")
             Value(.information).description("An information.")
             Value(.hint).description("A hint.")
         }
         .description("The severity of a diagnostic.")
-        Type(CodeContextGraphDiagnostic.self, as: "Diagnostic") {
+        Type(CodeContextGraphDiagnostic.self, as: "CodeDiagnostic") {
             Field("path", at: \.path).description("The path of the file, relative to the session folder.")
             Field("line", at: \.line).description("The line of the start of the diagnostic. The first line is 1.")
             Field("column", at: \.column)

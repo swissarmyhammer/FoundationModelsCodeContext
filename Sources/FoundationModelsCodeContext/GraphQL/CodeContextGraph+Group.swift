@@ -82,7 +82,7 @@ extension CodeContextGraph {
     /// the edits and writes no file.
     static let contentFieldOperations = [
         "Symbol.source": GetSymbolOperation.opString,
-        "File.diagnostics": GetDiagnosticsOperation.opString,
+        "CodeFile.diagnostics": GetDiagnosticsOperation.opString,
         "Position.codeActions": GetCodeActionsOperation.opString,
         "Position.renameEdits": GetRenameEditsOperation.opString,
     ]

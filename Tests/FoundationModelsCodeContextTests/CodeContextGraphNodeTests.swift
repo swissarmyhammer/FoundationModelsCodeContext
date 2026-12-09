@@ -4,7 +4,7 @@ import Testing
 @testable import FoundationModelsCodeContext
 
 /// Tests for the nodes of the code graph of the `codeContext` endpoint: the
-/// `File` node, the `Symbol` node and its edges, the edges of `Location`,
+/// `CodeFile` node, the `Symbol` node and its edges, the edges of `Location`,
 /// `file(path:)`, and the pages of `symbol(name:first:after:)`.
 ///
 /// The fixture is the fixture of ``CodeContextGraphTests``: `Greeter.greet()`
@@ -35,7 +35,7 @@ extension CodeContextGraphTests {
     /// The 0-based lines of the free function `helper()`.
     private static let helperLines = 6...8
 
-    // MARK: - File
+    // MARK: - CodeFile
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func fileGivesThePathOfAnIndexedFile() async throws {
@@ -342,7 +342,7 @@ extension CodeContextGraphTests {
     /// - Parameters:
     ///   - field: The field with its selection.
     ///   - graph: The endpoint.
-    /// - Returns: The `File` object.
+    /// - Returns: The `CodeFile` object.
     /// - Throws: A fault of the endpoint, or a failure of `#require` for a null file.
     private static func file(of field: String, on graph: CodeContextGraph) async throws -> [String: Any] {
         try #require(try await data(of: "{ \(field) }", on: graph)["file"] as? [String: Any])

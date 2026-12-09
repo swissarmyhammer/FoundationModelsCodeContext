@@ -40,7 +40,7 @@ type Location {
   line: Int!
 
   """The file of the location."""
-  file: File!
+  file: CodeFile!
 
   """
   The narrowest symbol that holds the line, or null when no symbol holds it.
@@ -71,7 +71,7 @@ type Symbol {
   qualifiedName: String!
 
   """The file of the symbol."""
-  file: File!
+  file: CodeFile!
 
   """
   The source text of the symbol, empty when the index holds no text for it, as for a symbol that only a language server gave.
@@ -140,7 +140,7 @@ type Symbol {
 }
 
 """One file of the session folder."""
-type File {
+type CodeFile {
   """
   The path of the file, relative to the session folder, or absolute when the file is not in the folder.
   """
@@ -157,7 +157,7 @@ type File {
   """
   Each error and warning that a live language server reports on the file, empty when no server reports on it.
   """
-  diagnostics: [Diagnostic!]!
+  diagnostics: [CodeDiagnostic!]!
 }
 
 """One page of a list of Symbol items."""
@@ -296,7 +296,7 @@ type CallEdge {
   location: Location!
 
   """The file that holds the call."""
-  file: File!
+  file: CodeFile!
 }
 
 """One change of the index of the session folder."""
@@ -322,7 +322,7 @@ type CodeContextChange {
 }
 
 """The severity of a diagnostic."""
-enum DiagnosticSeverity {
+enum CodeDiagnosticSeverity {
   """An error."""
   ERROR
 
@@ -339,7 +339,7 @@ enum DiagnosticSeverity {
 """
 One error, warning, information or hint that a language server reports on a range of a file.
 """
-type Diagnostic {
+type CodeDiagnostic {
   """The path of the file, relative to the session folder."""
   path: String!
 
@@ -360,7 +360,7 @@ type Diagnostic {
   endColumn: Int!
 
   """The severity of the diagnostic."""
-  severity: DiagnosticSeverity!
+  severity: CodeDiagnosticSeverity!
 
   """The message of the diagnostic."""
   message: String!
@@ -372,7 +372,7 @@ type Diagnostic {
   code: String
 
   """The file of the place."""
-  file: File!
+  file: CodeFile!
 
   """
   The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
@@ -407,7 +407,7 @@ type FileEdit {
   newText: String!
 
   """The file of the place."""
-  file: File!
+  file: CodeFile!
 
   """
   The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
@@ -447,7 +447,7 @@ type CodeMatch {
   text: String!
 
   """The file of the place."""
-  file: File!
+  file: CodeFile!
 
   """
   The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
@@ -486,7 +486,7 @@ type GrepMatch {
   text: String!
 
   """The file of the place."""
-  file: File!
+  file: CodeFile!
 
   """
   The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
@@ -568,7 +568,7 @@ type AstMatch {
   text: String!
 
   """The file of the place."""
-  file: File!
+  file: CodeFile!
 
   """
   The narrowest symbol that holds the first line of the place, or null when no symbol holds it.
@@ -603,7 +603,7 @@ type BlastRadiusFile {
   hops: Int!
 
   """The file."""
-  file: File!
+  file: CodeFile!
 
   """
   The first symbol of the file that the walk reached, or null when the outline of the file does not hold it.
@@ -789,7 +789,7 @@ type Query {
     The path of the file, relative to the session folder, or absolute in the session folder.
     """
     path: String!
-  ): File
+  ): CodeFile
 
   """
   The symbols of a name, the best match first. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.

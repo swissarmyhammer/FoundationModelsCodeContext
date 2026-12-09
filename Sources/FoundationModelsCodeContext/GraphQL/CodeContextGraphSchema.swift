@@ -4,9 +4,9 @@ import GraphQL
 import Graphiti
 
 // The GraphQL schema of the `codeContext` endpoint: the `SymbolKind` enum,
-// the `Hover`, `Location`, `Symbol`, `File`, `Position` and `CallEdge` object
-// types, the arguments, and the root resolver over one `CodeContext` and the
-// change log of its index.
+// the `Hover`, `Location`, `Symbol`, `CodeFile`, `Position` and `CallEdge`
+// object types, the arguments, and the root resolver over one `CodeContext`
+// and the change log of its index.
 
 // MARK: - Enums
 
@@ -278,7 +278,7 @@ struct CodeContextGraphSymbol: CodeContextGraphFileEdge {
     }
 }
 
-/// The `File` object: one file of the session folder, with its outline.
+/// The `CodeFile` object: one file of the session folder, with its outline.
 struct CodeContextGraphFile: Sendable {
     /// The path of the file, relative to the session folder, or absolute when
     /// the file is not in the folder.
@@ -302,7 +302,7 @@ struct CodeContextGraphFile: Sendable {
         self.resolver = resolver
     }
 
-    /// Resolves `File.symbols`.
+    /// Resolves `CodeFile.symbols`.
     ///
     /// - Returns: Each symbol of the file, in source order.
     /// - Throws: The error of the operation.
@@ -310,7 +310,7 @@ struct CodeContextGraphFile: Sendable {
         try await resolver.outline(of: path)
     }
 
-    /// Resolves `File.diagnostics`.
+    /// Resolves `CodeFile.diagnostics`.
     ///
     /// - Returns: Each diagnostic of the file, empty when no live language
     ///   server reports on it.

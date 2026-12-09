@@ -2,7 +2,7 @@ import FoundationModelsExtras
 
 // The resolvers of the nodes of the code graph of the `codeContext` endpoint:
 // `Query.file(path:)`, `Query.symbol(name:first:after:)`, and the edges
-// `File.symbols`, `Symbol.source` and `Location.symbol`.
+// `CodeFile.symbols`, `Symbol.source` and `Location.symbol`.
 
 extension CodeContextGraphResolver {
     /// The most matches that a lookup reads, so that the pages cut from the

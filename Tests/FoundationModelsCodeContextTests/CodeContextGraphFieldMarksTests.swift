@@ -41,7 +41,7 @@ struct CodeContextGraphFieldMarksTests {
         "Query.queryAst": "query ast",
         "Query.duplicates": "find duplicates",
         "Symbol.source": "get symbol",
-        "File.diagnostics": "get diagnostics",
+        "CodeFile.diagnostics": "get diagnostics",
         "Position.codeActions": "get code_actions",
         "Position.renameEdits": "get rename_edits",
     ]

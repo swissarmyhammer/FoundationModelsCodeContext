@@ -1,11 +1,11 @@
 // The resolvers of the fields of the code graph of the `codeContext`
-// endpoint that a live language server answers: `File.diagnostics`,
+// endpoint that a live language server answers: `CodeFile.diagnostics`,
 // `Position.codeActions` and `Position.renameEdits`. Each one makes the engine
 // call of its tool operation (`get diagnostics`, `get code_actions` and
 // `get rename_edits`) with the defaults of that operation.
 
 extension CodeContextGraphResolver {
-    /// Whether `File.diagnostics` also gives the diagnostics of the files
+    /// Whether `CodeFile.diagnostics` also gives the diagnostics of the files
     /// that depend on the file: no, because the field gives the diagnostics
     /// of its own file.
     static let fileDiagnosticsIncludeDependents = false

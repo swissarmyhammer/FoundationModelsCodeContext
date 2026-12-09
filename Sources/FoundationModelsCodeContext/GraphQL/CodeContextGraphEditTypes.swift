@@ -1,5 +1,5 @@
 // The object types and the arguments of the fields of the `codeContext`
-// endpoint that a live language server answers: `File.diagnostics`,
+// endpoint that a live language server answers: `CodeFile.diagnostics`,
 // `Position.codeActions` and `Position.renameEdits`.
 
 // MARK: - Enums
@@ -38,7 +38,7 @@ enum CodeContextGraphDiagnosticSeverity: String, Codable, CaseIterable, Sendable
 // MARK: - Object types
 
 /// A range of a file with 1-based lines and 1-based UTF-16 columns: the one
-/// conversion of a 0-based range of the engine for `Diagnostic` and
+/// conversion of a 0-based range of the engine for `CodeDiagnostic` and
 /// `FileEdit`.
 struct CodeContextGraphRange: Sendable {
     /// The 1-based line of the start of the range.
@@ -65,7 +65,7 @@ struct CodeContextGraphRange: Sendable {
     }
 }
 
-/// The `Diagnostic` object: one error, warning, information or hint that a
+/// The `CodeDiagnostic` object: one error, warning, information or hint that a
 /// language server reports on a range of a file, with the edges to its file
 /// and to the symbol that holds it.
 struct CodeContextGraphDiagnostic: CodeContextGraphPlace {

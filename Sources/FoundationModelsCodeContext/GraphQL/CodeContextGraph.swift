@@ -19,15 +19,16 @@ import Graphiti
 ///   each definition at a position.
 /// - `Query.symbols(path:)` gives the symbols of a file: the name, the kind,
 ///   and the first and the last line, in source order.
-/// - `Query.file(path:)` gives a `File` of the index: its path, its language
-///   and its outline, or `null` for a path that the index does not know.
+/// - `Query.file(path:)` gives a `CodeFile` of the index: its path, its
+///   language and its outline, or `null` for a path that the index does not
+///   know.
 /// - `Query.symbol(name:first:after:)` gives a `SymbolPage` of the symbols of
 ///   a name, the best match first.
 /// - `Query.position(path:line:column:)` gives a `Position` of a file of the
 ///   index; with no column, the column of the symbol on the line.
 /// - The graph does not dead-end: a `Symbol` has its `file`, its stable `id`,
-///   its `qualifiedName` and its `source`, a `File` has its `symbols`, and a
-///   `Location` has its `file` and the `symbol` that holds its line.
+///   its `qualifiedName` and its `source`, a `CodeFile` has its `symbols`,
+///   and a `Location` has its `file` and the `symbol` that holds its line.
 /// - A `Position` and a `Symbol` have the navigation edges `hover`,
 ///   `definition`, `typeDefinition`, `references`, `implementations` and
 ///   `callers`; a `Symbol` also has `callees`. `callers(depth:)` and
@@ -35,13 +36,13 @@ import Graphiti
 ///   and shallowest hop, as a `CallEdge` with its `symbol`, `depth`,
 ///   `location` and `file`. The root `hover` and `definition` share the code
 ///   of these edges.
-/// - A live language server answers `File.diagnostics` (the tool operation
-///   `get diagnostics`), `Position.codeActions(endLine:endColumn:)`
+/// - A live language server answers `CodeFile.diagnostics` (the tool
+///   operation `get diagnostics`), `Position.codeActions(endLine:endColumn:)`
 ///   (`get code_actions`) and `Position.renameEdits(newName:)`
 ///   (`get rename_edits`). Each one only reads: `renameEdits` gives the edits
-///   and writes no file. A `Diagnostic` and a `FileEdit` have their `file`
-///   and their `symbol`, and a `CodeAction` has its `edits`. The endpoint has
-///   no root `diagnostics`.
+///   and writes no file. A `CodeDiagnostic` and a `FileEdit` have their
+///   `file` and their `symbol`, and a `CodeAction` has its `edits`. The
+///   endpoint has no root `diagnostics`.
 /// - `Query.searchSymbols(query:filter:first:after:)` is the standard search
 ///   of the `code` group: the hits of the one search of
 ///   FoundationModelsMetadataRegistry (`searchPage`) over the symbols of the
@@ -315,7 +316,7 @@ struct CodeContextGraphAPI: API {
                                 + "walk.")
                 }
                 .description("One symbol of a file.")
-                Type(CodeContextGraphFile.self, as: "File") {
+                Type(CodeContextGraphFile.self, as: "CodeFile") {
                     Field("path", at: \.path)
                         .description(
                             "The path of the file, relative to the session folder, or absolute when the file is "

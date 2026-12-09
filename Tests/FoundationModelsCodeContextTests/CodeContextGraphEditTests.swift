@@ -4,9 +4,9 @@ import Testing
 @testable import FoundationModelsCodeContext
 
 /// Tests for the fields of the `codeContext` endpoint that only a live
-/// language server answers: `File.diagnostics`, `Position.codeActions` and
-/// `Position.renameEdits`, and the `Diagnostic`, `CodeAction` and `FileEdit`
-/// objects with their `file` and `symbol` edges.
+/// language server answers: `CodeFile.diagnostics`, `Position.codeActions`
+/// and `Position.renameEdits`, and the `CodeDiagnostic`, `CodeAction` and
+/// `FileEdit` objects with their `file` and `symbol` edges.
 ///
 /// Each test runs a Rust fixture with ``FakeRustServer``, and scripts the
 /// fake connection of the server. Each line and each column of the endpoint
@@ -84,7 +84,7 @@ struct CodeContextGraphEditTests {
     private static let fileEditSelection =
         "path startLine startColumn endLine endColumn newText file { path } symbol { name }"
 
-    // MARK: - File.diagnostics
+    // MARK: - CodeFile.diagnostics
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func fileDiagnosticsGivesEachDiagnosticOfTheFileFromTheDefaultFloor() async throws {
@@ -219,10 +219,10 @@ struct CodeContextGraphEditTests {
         ]
     }
 
-    /// Runs `File.diagnostics` of the fixture and reads the list.
+    /// Runs `CodeFile.diagnostics` of the fixture and reads the list.
     ///
     /// - Parameters:
-    ///   - selection: The selection of each `Diagnostic`.
+    ///   - selection: The selection of each `CodeDiagnostic`.
     ///   - graph: The endpoint.
     /// - Returns: The diagnostics.
     /// - Throws: A fault of the endpoint, or a failure of `#require`.

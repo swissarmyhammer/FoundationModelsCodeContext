@@ -114,8 +114,8 @@ The edges of a walk:
 - A `Symbol` and a `Position` have `definition`, `typeDefinition`,
   `references`, `implementations`, `callers` and `hover`. A `Symbol` also has
   `callees` and `source`.
-- A `File` has `symbols` and `diagnostics`. A `Position` has `codeActions` and
-  `renameEdits`.
+- A `CodeFile` has `symbols` and `diagnostics`. A `Position` has
+  `codeActions` and `renameEdits`.
 - Each place (a location, a match, an edit) has `file` and `symbol`, so the
   walk goes on from it.
 
