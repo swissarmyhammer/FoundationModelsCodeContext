@@ -66,10 +66,27 @@ comments:
     - evidence: /tmp/sah-build swift test 1373/118 passed, 0 failed (implement step's full run on this tree); swift format lint clean. IntegrationTests not re-run: one unit-test file changed, which that package does not compile; 25/25 with 0 skipped on 53fe8ce with the same Sources.
     - next: commit, review HEAD~1..HEAD
   timestamp: 2026-12-09T22:45:02.097195+00:00
+- actor: claude-code
+  id: 01m9efrc5hyh5pzfr4qkzhnk8z
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (242398c) — 0 findings, 0 confirmed, 0 refuted, 7 attempted, 0 failed; 1 source file reviewed (CodeContextGraphGateTests.swift), 2 .kanban files ignored. The prior finding (CodeContextGraphGateTests.swift:196 reuse/reuse) is resolved: `theStreamOfADenialEndsAfterOneResponse` and `firstSubscribeResponse` both get their stream from `subscribeStream(of:on:)`, the only place that calls `graph.subscribe`.
+    - next: orchestrator — full run, merge to main, send the id to the coordinator, foundationmodelsacpagent-76 and Extras (the last subtask).
+  timestamp: 2026-12-09T22:46:01.137413+00:00
+- actor: claude-code
+  id: 01m9efrp888z3dkzj7c5hkzqyy
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — CodeContextGraphGateTests.swift (one subscribe helper)
+    - test: green — swift test 1373/118; lint clean; IntegrationTests not re-run (test-only; 25/25 on 53fe8ce)
+    - commit: 242398c (branch gate-final)
+    - review: clean — 0 findings; prior :196 resolved
+    - merge: to main now.
+  timestamp: 2026-12-09T22:46:11.464751+00:00
 depends_on:
 - 01M9E7CGC8MRCNN2F844DN9TR9
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffab80
 title: 'Move to Extras main d694dea: the gate''s denial is final at the direct doors for every code (GATE_CANNOT_CHECK, parse, validation)'
 ---
 Coordinator, /tmp/sah-shared/direct-endpoint-gate.md point 4 (added 2026-12-09 22:15), and Extras (8368128: fails closed with GATE_CANNOT_CHECK; d694dea: the gate gives the endpoint's own codes for a parse and a validation failure).
