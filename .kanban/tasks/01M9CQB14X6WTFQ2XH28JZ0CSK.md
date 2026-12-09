@@ -1,10 +1,17 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9e0wjgk9k3p42xz4ahmdnwb
+  text: |-
+    ### parked on main — done on branch code-tool
+    - The work and the clean review are on branch `code-tool` f094776 (card in `done` there). Parked in `doing` on main so /finish does not pick it up again; it reaches `done` on main when `code-tool` merges at step 5 (^jj4qjdh), like ^w0vzrv0.
+  timestamp: 2026-12-09T18:26:10.067955+00:00
 depends_on:
 - 01M9ASBRWPB0NNE5HZRYYE7MRT
-position_column: todo
-position_ordinal: '9080'
+position_column: doing
+position_ordinal: '8480'
 title: 'Group check on the `code-tool` branch: exposure on each op, CodeTool''s model view, GraphQL-only guidance'
 ---
 Split from ^9ypd2yh (2026-12-09). On `main`, the group check `theGroupAndItsToolConform` runs on the `code` group and `code_search` and passes. These parts can only hold on the `code-tool` branch, or at step 5:
