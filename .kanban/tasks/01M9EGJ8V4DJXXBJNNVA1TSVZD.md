@@ -135,8 +135,25 @@ comments:
     - evidence: /tmp/sah-build swift test 1376/119 passed, 0 skipped (implement step's full run on this tree); swift format lint clean. IntegrationTests not re-run: test-only change in the unit target; 25/25, 0 skipped on b0d6453 with the same Sources.
     - next: commit, review HEAD~1..HEAD
   timestamp: 2026-12-09T23:53:53.741462+00:00
-position_column: doing
-position_ordinal: '8580'
+- actor: claude-code
+  id: 01m9ekqzx4m7q8h7szqk4x7efp
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (3661be8) — 0 findings, 0 confirmed, 0 refuted; 7 attempted, 0 failed, 0 skipped; 5 files reviewed, 2 .kanban files excluded by .reviewignore. Prior finding LspSupervisorShutdownDuringStartTests.swift:166 reuse/reuse is checked and not re-raised (ServerSpec.missingServer in Tests/Support now serves the four suites).
+    - next: orchestrator: full run, merge, send ids to the coordinator and foundationmodelsacpagent-76 (the card's last subtask).
+  timestamp: 2026-12-09T23:55:42.884224+00:00
+- actor: claude-code
+  id: 01m9ekra03r0bnj0xz03sacx98
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — one missing-server spec fixture (ServerSpec.missingServer)
+    - test: green — swift test 1376/119, 0 skipped; lint clean; IntegrationTests not re-run (test-only; 25/25 on b0d6453)
+    - commit: 3661be8 (branch model-start-no-install)
+    - review: clean — 0 findings; prior :166 resolved
+    - merge: to main now.
+  timestamp: 2026-12-09T23:55:53.219734+00:00
+position_column: done
+position_ordinal: ffad80
 title: '`autoInstall` is required (no default that installs); a model''s and a person''s language-server start behave the same'
 ---
 REVISED 2026-12-09 17:30 by the coordinator (/tmp/sah-shared/model-change-rule.md): the ruling "a model's start never installs" is WITHDRAWN. It was against the user's standing decision D100 (a) (TestudoApp/features/decisions.md:106: "The agent can do everything: each thing that the user can do in the UI, the agent can also do with a tool"). The install is governed by the person's setting `tools.codeContext.autoInstall` (the user's control; ACPAgent passes it, Tools/CodeContextLease.swift:254). A branch that closes a write of a model that worked yesterday does NOT merge.
