@@ -267,9 +267,9 @@ public actor Watcher {
     /// - Parameters:
     ///   - store: The workspace's index store to mark dirty or delete into.
     ///   - rootDirectory: The workspace root to watch, recursively.
-    ///   - eventSource: The raw event source to watch with. Defaults to
-    ///     `FSEventsFileEventSource()`, which watches through
-    ///     `FSEventsFileEventSource.sharedWatcher`; tests inject a fake.
+    ///   - eventSource: The raw event source to watch with. It has no
+    ///     default: the host gives `FSEventsFileEventSource(watcher:)` with its
+    ///     one `FolderWatcher`, and tests inject a fake.
     ///   - clock: The clock used to schedule the debounce window. Defaults
     ///     to `ContinuousClock()`; tests inject a `ManualClock`.
     ///   - debounceInterval: How long a path must go quiet before its batch
@@ -282,7 +282,7 @@ public actor Watcher {
     public init(
         store: Store,
         rootDirectory: URL,
-        eventSource: any FileEventSource = FSEventsFileEventSource(),
+        eventSource: any FileEventSource,
         clock: any Clock<Duration> = ContinuousClock(),
         debounceInterval: Duration = .seconds(1),
         tracer: (any Tracer)? = nil,
@@ -777,22 +777,19 @@ public actor Watcher {
 /// the root appeared. This source gives a `.changed` event for each path, and
 /// one `.eventsLost` event for a batch with a compare reason.
 ///
-/// A process makes one `FolderWatcher` and shares it, because each watcher
-/// has its own FSEvents stream and fseventsd can refuse a stream when there
-/// are too many. A host that has its own watcher gives it to
-/// `init(watcher:)`; each other source of the process shares `sharedWatcher`.
+/// A process has one `FolderWatcher`, and the host makes it, because each
+/// watcher has its own FSEvents stream and fseventsd can refuse a stream when
+/// there are too many. This package makes no `FolderWatcher`: the host gives
+/// its one watcher to `init(watcher:)`, and a test gives its own.
 public final class FSEventsFileEventSource: FileEventSource {
-    /// The watcher of each source that gets no watcher from its host: one
-    /// `FolderWatcher` for this module in the process.
-    public static let sharedWatcher = FolderWatcher()
-
     /// The watcher of the root.
     private let watcher: FolderWatcher
 
     /// Creates a source that watches through `watcher`.
-    /// - Parameter watcher: The `FolderWatcher` of the process. Defaults to
-    ///   `sharedWatcher`.
-    public init(watcher: FolderWatcher = FSEventsFileEventSource.sharedWatcher) {
+    /// - Parameter watcher: The one `FolderWatcher` of the process, which the
+    ///   host makes, or the watcher of a test. It has no default: this package
+    ///   makes no `FolderWatcher`.
+    public init(watcher: FolderWatcher) {
         self.watcher = watcher
     }
 

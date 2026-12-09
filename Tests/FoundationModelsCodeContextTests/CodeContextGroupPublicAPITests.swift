@@ -53,7 +53,11 @@ struct CodeContextGroupPublicAPITests {
         try await withTemporaryWorkspace { root in
             let embedder = CallerDefinedEmbedder(vectorLength: embeddingDimension)
             let manager = await CodeContextManager(
-                embedder: embedder, selection: unusedSelection, autoInstall: LspAutoInstall(isEnabled: false))
+                embedder: embedder,
+                selection: unusedSelection,
+                autoInstall: LspAutoInstall(isEnabled: false),
+                eventSource: nil
+            )
             let context = try await manager.context(for: root)
             try await withAsyncCleanup {
                 try await body(context)

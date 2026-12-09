@@ -135,6 +135,7 @@ func withLiveContext<T: Sendable>(
         rootDirectory: rootDirectory,
         embedder: FakeEmbedder(vectorLength: liveEmbeddingDimension),
         selection: unusedSelection,
+        eventSource: nil,
         connectionFactory: connectionFactory
     )
     return try await withAsyncCleanup {

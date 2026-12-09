@@ -10,6 +10,15 @@ This package has not shipped, and none of the swissarmyhammer packages has. We d
 
 This rule holds until we ship. When we ship, this section will say what we promise from then on.
 
+## One folder watcher, from the host
+
+A process has one `FolderWatcher` of FolderWatch, because each watcher has its own FSEvents stream, and fseventsd can refuse a stream when there are too many. Only the host makes it; this package makes none.
+
+- `FSEventsFileEventSource(watcher:)` takes the watcher with no default, and there is no shared watcher of this package.
+- Each public initializer that takes an event source (`CodeContext`, `CodeContextManager`, `Watcher`) takes it as a required argument with no default. A caller gives `FSEventsFileEventSource(watcher:)` with the host's watcher, its own `FileEventSource`, or `nil` for no watch.
+- A test gives its own watcher, or a fake source. `OneFolderWatcherTests` proves with `FolderWatcher.liveSystemWatcherCount` that a context and a manager make no watcher of the system.
+- `git grep -n -E "FolderWatcher\(|FSEventStreamCreate" -- Sources` finds nothing.
+
 ## Line numbers start at 1 at the tool boundary
 
 Each line number and each column that the model sees or gives starts at 1. This is the same rule as the file tools of FoundationModelsMultitool. A line from `getSymbol` or `grepCode` goes directly into `files.read` and `files.edit`.

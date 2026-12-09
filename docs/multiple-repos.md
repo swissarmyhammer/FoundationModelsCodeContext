@@ -14,7 +14,13 @@ import FoundationModelsCodeContext
 // `embedder` is the same `PooledEmbedding` used for a single `CodeContext`.
 // Each repository that the manager opens shares it. `selection` is your
 // `SelectionFactory`: the model that picks and orders the `searchCode` hits.
-let manager = await CodeContextManager(embedder: embedder, selection: selection)
+// `hostFolderWatcher` is the one `FolderWatcher` of your process: the manager
+// gives it to each context that it opens. Give `eventSource: nil` for no watch.
+let manager = await CodeContextManager(
+    embedder: embedder,
+    selection: selection,
+    eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
+)
 
 let roots = try RootDiscovery.discoverRoots(under: URL(filePath: "/path/to/workspace"))
 for root in roots {

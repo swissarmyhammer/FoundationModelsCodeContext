@@ -29,7 +29,12 @@ struct DiagnosticsReportPublicVisibilityTests {
         try await withTemporaryWorkspace { root in
             try write("let x = 1\n", to: "a.swift", in: root)
 
-            let context = try await CodeContext(rootDirectory: root, embedder: FakeEmbedder(vectorLength: 8), selection: unusedSelection)
+            let context = try await CodeContext(
+                rootDirectory: root,
+                embedder: FakeEmbedder(vectorLength: 8),
+                selection: unusedSelection,
+                eventSource: nil
+            )
             try await context.start()
             await context.waitForFirstIndexPass()
 

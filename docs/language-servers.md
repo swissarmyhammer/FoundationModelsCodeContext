@@ -52,7 +52,8 @@ let context = try await CodeContext(
     rootDirectory: repoURL,
     embedder: embedder,
     selection: selection,
-    autoInstall: LspAutoInstall(isEnabled: false)
+    autoInstall: LspAutoInstall(isEnabled: false),
+    eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
 )
 
 // Keep auto-install on, but limit each install command to 120 seconds
@@ -60,7 +61,8 @@ let context = try await CodeContext(
 let manager = await CodeContextManager(
     embedder: embedder,
     selection: selection,
-    autoInstall: LspAutoInstall(timeout: .seconds(120))
+    autoInstall: LspAutoInstall(timeout: .seconds(120)),
+    eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
 )
 ```
 
@@ -120,7 +122,8 @@ let manager = await CodeContextManager(
     autoInstall: LspAutoInstall(
         failureBackoff: .seconds(60 * 60),
         failureRecordDirectory: URL(fileURLWithPath: "/shared/cache/code-context")
-    )
+    ),
+    eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
 )
 ```
 

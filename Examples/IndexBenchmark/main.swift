@@ -27,7 +27,8 @@ import FoundationModelsExtras
 /// 4. It prints the wall time of the pass, the embed time, the embed calls and the texts, and the
 ///    file counts of `indexStatus()`.
 ///
-/// The program turns LSP auto-install off, so that the run installs no language server. It runs no
+/// The program turns LSP auto-install off, so that the run installs no language server. It gives
+/// `eventSource: nil`, so the context watches no folder: the copy does not change during the pass. It runs no
 /// `searchCode`, so it gives a selection factory that throws if a search ever asks for a model.
 ///
 /// This demo is a command-line program, and it has no logging system. It writes each result that
@@ -83,7 +84,8 @@ let context = try await CodeContext(
     rootDirectory: copyRoot,
     embedder: embedder,
     selection: unusedSelection,
-    autoInstall: LspAutoInstall(isEnabled: false)
+    autoInstall: LspAutoInstall(isEnabled: false),
+    eventSource: nil
 )
 let (_, passDuration) = try await timed {
     try await context.start()

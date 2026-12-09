@@ -82,9 +82,10 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// Defaults to `ContinuousClock()`; tests inject a fake or a fast interval.
     private let clock: any Clock<Duration>
 
-    /// The raw filesystem-change event source the watcher subscribes to. Defaults to
-    /// `FSEventsFileEventSource()`; tests inject `FakeFileEventSource` so no real FSEvents stream
-    /// (and its detached-queue teardown) is ever involved.
+    /// The raw filesystem-change event source the watcher subscribes to. The host gives
+    /// `FSEventsFileEventSource(watcher:)` with its one `FolderWatcher`; tests inject
+    /// `FakeFileEventSource` so no real FSEvents stream (and its detached-queue teardown) is ever
+    /// involved.
     ///
     /// `nil` means that the host turned the watcher off: `start()` makes no watcher, thus no
     /// filesystem event marks a file dirty. A later `rebuildIndex(layer:)` or a later `start()`
@@ -232,7 +233,8 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     ///   - clock: The clock the index loop and watcher debounce timer sleep against. Defaults to
     ///     `ContinuousClock()`; tests inject a faster or manually-driven clock.
     ///   - eventSource: The raw filesystem-change event source the watcher subscribes to, or `nil`
-    ///     to turn the watcher off. Defaults to `FSEventsFileEventSource()`; tests inject
+    ///     to turn the watcher off. It has no default: the host gives
+    ///     `FSEventsFileEventSource(watcher:)` with its one `FolderWatcher`, and tests inject
     ///     `FakeFileEventSource`.
     ///   - autoInstall: The opt-out policy gating whether the supervisor may auto-install a
     ///     `.notFound` server's binary via its `ServerSpec.installer`. Defaults to
@@ -260,7 +262,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         embedder: PooledEmbedding?,
         selection: @escaping SelectionFactory,
         clock: any Clock<Duration> = ContinuousClock(),
-        eventSource: (any FileEventSource)? = FSEventsFileEventSource(),
+        eventSource: (any FileEventSource)?,
         autoInstall: LspAutoInstall = LspAutoInstall(),
         installRunner: any InstallRunner = ProcessInstallRunner(),
         metrics: CodeContextMetrics = CodeContextMetrics(),
@@ -1458,7 +1460,12 @@ extension CodeContext where Connection == ProcessLanguageServerConnection {
     ///
     /// This is the only initializer visible outside this module — see plan.md's Goal:
     /// ```swift
-    /// let context = try await CodeContext(rootDirectory: ..., embedder: someEmbedder, selection: someFactory)
+    /// let context = try await CodeContext(
+    ///     rootDirectory: ...,
+    ///     embedder: someEmbedder,
+    ///     selection: someFactory,
+    ///     eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
+    /// )
     /// try await context.start()
     /// ```
     /// - Parameters:
@@ -1474,9 +1481,9 @@ extension CodeContext where Connection == ProcessLanguageServerConnection {
     ///   - autoInstall: The opt-out policy gating whether the supervisor may auto-install a
     ///     `.notFound` server's binary via its `ServerSpec.installer`. Defaults to
     ///     `LspAutoInstall()` (enabled, 300-second timeout).
-    ///   - eventSource: The raw filesystem-change event source of the watcher. Defaults to
-    ///     `FSEventsFileEventSource()`, which shares `FSEventsFileEventSource.sharedWatcher`. A host
-    ///     that has its own `FolderWatcher` gives `FSEventsFileEventSource(watcher:)`, so the
+    ///   - eventSource: The raw filesystem-change event source of the watcher. It is required,
+    ///     with no default: this package makes no `FolderWatcher`. The host gives
+    ///     `FSEventsFileEventSource(watcher:)` with the one `FolderWatcher` of its process, so the
     ///     process keeps one FSEvents stream. Give another `FileEventSource` to drive the watcher from
     ///     your own events. Give `nil` to turn the watcher off: then no FSEvents stream starts, and
     ///     a filesystem change gets into the index only at a later `rebuildIndex(layer:)` or a
@@ -1490,7 +1497,7 @@ extension CodeContext where Connection == ProcessLanguageServerConnection {
         embedder: PooledEmbedding?,
         selection: @escaping SelectionFactory,
         autoInstall: LspAutoInstall = LspAutoInstall(),
-        eventSource: (any FileEventSource)? = FSEventsFileEventSource(),
+        eventSource: (any FileEventSource)?,
         indexDirectory: URL? = nil
     ) async throws {
         try await self.init(

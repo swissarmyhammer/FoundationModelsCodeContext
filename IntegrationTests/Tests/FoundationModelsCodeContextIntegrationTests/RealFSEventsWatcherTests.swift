@@ -13,9 +13,8 @@ import Testing
 /// Each test gives its own `FolderWatcher` to `FSEventsFileEventSource`, and writes only after that
 /// watcher proves the root live (`FolderWatchState.live`): an event of the root itself came from
 /// the running stream. A change before the proof can be lost, and a time guess proves nothing.
-/// The test does not use `FSEventsFileEventSource.sharedWatcher`: a watch of a new folder by a
-/// different test changes the stream of that shared watcher, and each change of the stream makes
-/// the root not live again.
+/// The tests do not share one watcher: a watch of a new folder by a different test changes the
+/// stream of a shared watcher, and each change of the stream makes the root not live again.
 ///
 /// Each test reads the dirty files of the store, not one raw event. A raw `.changed` event of the
 /// path and a compare of the workspace (`.eventsLost`, which FolderWatch gives when FSEvents tells

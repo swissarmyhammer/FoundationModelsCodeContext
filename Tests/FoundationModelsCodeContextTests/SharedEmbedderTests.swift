@@ -55,7 +55,8 @@ struct SharedEmbedderTests {
                 rootDirectory: root,
                 embedder: embedder,
                 selection: unusedSelection,
-                autoInstall: LspAutoInstall(isEnabled: false)
+                autoInstall: LspAutoInstall(isEnabled: false),
+                eventSource: nil
             )
             let corpus = FoundationModelsRanker.StreamingSearchCorpus(embedder: embedder)
             await corpus.add(items: [FoundationModelsRanker.SearchItem(id: Self.itemID, text: Self.itemText)])

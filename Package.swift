@@ -386,29 +386,34 @@ let package = Package(
         // supplies the embedding model: the example uses the small
         // `PooledEmbedding` conformance of `ExampleSupport` and gives it to `CodeContext`. The caller also
         // supplies the selection model: the example gives a `SelectionFactory` over the
-        // on-device model. Thus it needs the library target, the shared `ExampleSupport` target
-        // for the embedder and the selection factory, and FoundationModelsExtras for the embedding protocol.
+        // on-device model. The example is the host, so it makes the one `FolderWatcher` of its
+        // process and gives it to `CodeContext`. Thus it needs the library target, the shared
+        // `ExampleSupport` target for the embedder and the selection factory, FoundationModelsExtras
+        // for the embedding protocol, and FolderWatch for the watcher.
         .executableTarget(
             name: "CodeContextExample",
             dependencies: [
                 .target(name: packageName),
                 .target(name: exampleSupportName),
                 .product(name: "FoundationModelsExtras", package: "FoundationModelsExtras"),
+                .product(name: folderWatchPackage, package: folderWatchPackage),
             ],
             path: "Examples/CodeContextExample"
         ),
         // Second "way in" example, over `CodeContextManager` instead of one `CodeContext`.
         // It opens each repo root below a parent directory, not one fixed root. Like
         // `CodeContextExample` above, it uses the `PooledEmbedding` conformance of `ExampleSupport` and
-        // gives it to the manager. It also gives a `SelectionFactory` over the on-device model.
-        // Thus it needs the library target, the shared `ExampleSupport` target for the embedder
-        // and the selection factory, and FoundationModelsExtras for the embedding protocol.
+        // gives it to the manager. It also gives a `SelectionFactory` over the on-device model, and
+        // the one `FolderWatcher` of its process, which it makes as the host. Thus it needs the
+        // library target, the shared `ExampleSupport` target for the embedder and the selection
+        // factory, FoundationModelsExtras for the embedding protocol, and FolderWatch for the watcher.
         .executableTarget(
             name: "ManagerExample",
             dependencies: [
                 .target(name: packageName),
                 .target(name: exampleSupportName),
                 .product(name: "FoundationModelsExtras", package: "FoundationModelsExtras"),
+                .product(name: folderWatchPackage, package: folderWatchPackage),
             ],
             path: "Examples/ManagerExample"
         ),

@@ -9,7 +9,9 @@ workspace, one owner of the index and the LSP servers.
 ```swift
 let context = try await CodeContext(rootDirectory: URL(filePath: "/path/to/repo"),
                                     embedder: someEmbedder,   // injected, see Embeddings; nil = no embedding layer
-                                    selection: someFactory)   // injected, see Selection model; required, no nil
+                                    selection: someFactory,   // injected, see Selection model; required, no nil
+                                    eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher))
+                                                              // required, see File watching; nil = no watch
 try await context.start()          // walk, reconcile, watch, spawn LSP; the first index pass runs in the background
 await context.waitForFirstIndexPass()   // optional: wait for the complete first pass (parse + embed)
 
@@ -228,9 +230,12 @@ Rust's `notify`/`async-watcher`; `FanoutWatcher` collapses to direct calls.
 registers the streams of the whole machine one at a time. Thus
 `Watcher.start()` calls `FileEventSource.start` on a dispatch queue of the
 watcher, not on a thread of the Swift cooperative pool. The public
-`CodeContext` and `CodeContextManager` initializers take an `eventSource`.
-A host can give its own `FileEventSource`, or give `nil` to turn the watcher
-off. Then no FSEvents stream starts.
+`CodeContext` and `CodeContextManager` initializers take a required
+`eventSource`, with no default. A process has one `FolderWatcher`, and only
+the host makes it: this package makes none. The host gives
+`FSEventsFileEventSource(watcher:)` with its one watcher, or its own
+`FileEventSource`, or `nil` to turn the watcher off. Then no FSEvents stream
+starts.
 
 ### Language modules (strategy pattern)
 
@@ -349,8 +354,8 @@ public typealias TextEmbedding = FoundationModelsRanker.TextEmbedding
 - There is one protocol, not two copies. The package ships no adapter and no
   embedding model, and its build graph has no Router.
 - The **host app** supplies the embedding model and gives it to
-  `CodeContext(rootDirectory:embedder:selection:)` or
-  `CodeContextManager(embedder:selection:)`.
+  `CodeContext(rootDirectory:embedder:selection:eventSource:)` or
+  `CodeContextManager(embedder:selection:eventSource:)`.
   Reason: model loading and model residency belong to the app, not to a
   library that only consumes vectors.
 - The `embedder` parameter is `TextEmbedding?`. `embedder: nil` turns the
@@ -385,8 +390,8 @@ public typealias SelectionFactory = @Sendable (_ ids: [String]) throws -> Select
   package ships no model. `SelectionFactory` has the shape of the
   `SelectionFactory` of FoundationModelsMultitool: `SelectionConfig` holds an
   `any LanguageModel`.
-- `selection` is **required**: `CodeContext(rootDirectory:embedder:selection:autoInstall:indexDirectory:)`
-  and `CodeContextManager(embedder:selection:autoInstall:indexDirectory:)`. It
+- `selection` is **required**: `CodeContext(rootDirectory:embedder:selection:autoInstall:eventSource:indexDirectory:)`
+  and `CodeContextManager(embedder:selection:autoInstall:eventSource:indexDirectory:)`. It
   has no `nil`, no default and no retrieval-only mode.
 - Each search retrieves at most `topK` hits. The package builds a small
   `SelectionCatalog` from those hits (ids are the hit ids in hit order, the
@@ -667,7 +672,12 @@ owns it:
 
 ```swift
 // The path under consideration enters exactly once, at construction.
-let context = try await CodeContext(rootDirectory: repoURL, embedder: embedder, selection: selection)
+let context = try await CodeContext(
+    rootDirectory: repoURL,
+    embedder: embedder,
+    selection: selection,
+    eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
+)
 try await context.start()   // returns before the first index pass is complete;
                             // `state.indexing` shows the progress of that pass
 

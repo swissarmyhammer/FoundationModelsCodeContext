@@ -1,4 +1,5 @@
 import ExampleSupport
+import FolderWatch
 import Foundation
 import FoundationModelsCodeContext
 import FoundationModelsExtras
@@ -13,7 +14,7 @@ import FoundationModelsExtras
 ///
 /// ## The caller supplies the embedding model
 ///
-/// The caller gives any `PooledEmbedding` value to `CodeContextManager(embedder:selection:)`, and the manager gives
+/// The caller gives any `PooledEmbedding` value to `CodeContextManager(embedder:selection:eventSource:)`, and the manager gives
 /// that one embedder to each root it opens. This file uses `HashingEmbedder` of the `ExampleSupport` target, which
 /// needs no model and no network. The contract of the embedder is described in `CodeContextExample`.
 ///
@@ -21,6 +22,11 @@ import FoundationModelsExtras
 ///
 /// The caller gives a `SelectionFactory` to the manager, and the manager gives it to each root it opens. This
 /// file gives the on-device model through `ExampleSelection`, where the contract is described.
+///
+/// ## The caller supplies the folder watcher
+///
+/// This package makes no `FolderWatcher`. This file is the host: it makes the one `FolderWatcher` of its process and
+/// gives `FSEventsFileEventSource(watcher:)` to the manager, and the manager gives it to each root it opens.
 ///
 /// ## What this file does and does not exercise
 ///
@@ -50,7 +56,14 @@ func runExample() async throws {
     // The selection factory of the `ExampleSupport` target.
     let selection = ExampleSelection.onDeviceModel
 
-    let manager = await CodeContextManager(embedder: embedder, selection: selection)
+    // The host makes the one `FolderWatcher` of its process, and gives it to each package. The manager
+    // gives it to each `CodeContext` that it opens.
+    let folderWatcher = FolderWatcher()
+    let manager = await CodeContextManager(
+        embedder: embedder,
+        selection: selection,
+        eventSource: FSEventsFileEventSource(watcher: folderWatcher)
+    )
 
     let discoveredRoots = try RootDiscovery.discoverRoots(under: parentDirectory)
     ExampleOutput.report("Discovered \(discoveredRoots.count) repo root(s) under \(parentDirectory.path):")

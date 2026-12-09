@@ -23,10 +23,13 @@ import FoundationModelsRanker
 // `selection` is your selection model: a `SelectionFactory` that returns a
 // `SelectionConfig` (FoundationModelsRanker) over any FoundationModels
 // `LanguageModel`. It is required.
+// `hostFolderWatcher` is the one `FolderWatcher` (FolderWatch) of your
+// process. The event source is required: give `nil` for no watch.
 let context = try await CodeContext(
     rootDirectory: URL(fileURLWithPath: "/path/to/repo", isDirectory: true),
     embedder: embedder,
-    selection: { _ in SelectionConfig(model: SystemLanguageModel.default) }
+    selection: { _ in SelectionConfig(model: SystemLanguageModel.default) },
+    eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
 )
 try await context.start()  // monitor files, start LSP servers, start the index in the background
 await context.waitForFirstIndexPass()  // optional: wait for the complete first index pass
@@ -58,6 +61,13 @@ Each hit keeps its retrieval score and signals, and the hits come back in the
 order of the model. An error of the selection model is the error of
 `searchCode`. A `CodeContextManager` runs the model one time for each
 `searchCode`, over the merged candidates of all its roots.
+
+The watch of the files uses the one `FolderWatcher` of your process. This
+package makes no `FolderWatcher`, because each watcher has its own FSEvents
+stream. Your app makes one, and gives `FSEventsFileEventSource(watcher:)` to
+each `CodeContext` or `CodeContextManager`. The `eventSource` argument has no
+default: give `nil` to turn the watch off, and a change gets into the index
+only at a later `rebuildIndex(layer:)` or `start()`.
 
 `embedder: nil` turns the embedding layer off. Then there is no semantic
 search: `searchCode` and `findDuplicates` throw

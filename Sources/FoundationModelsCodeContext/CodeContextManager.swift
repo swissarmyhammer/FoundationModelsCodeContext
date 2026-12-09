@@ -78,8 +78,9 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
     private let clock: any Clock<Duration>
 
     /// The filesystem-change event source handed to every `CodeContext` this manager creates.
-    /// Defaults to `FSEventsFileEventSource()`; tests inject `FakeFileEventSource`. `nil` turns
-    /// the watcher off for each `CodeContext` that this manager creates.
+    /// The host gives `FSEventsFileEventSource(watcher:)` with its one `FolderWatcher`; tests
+    /// inject `FakeFileEventSource`. `nil` turns the watcher off for each `CodeContext` that this
+    /// manager creates.
     private let eventSource: (any FileEventSource)?
 
     /// The opt-out policy handed to every `CodeContext` this manager creates, gating whether that
@@ -129,8 +130,9 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
     ///   - clock: The clock handed to every `CodeContext` this manager creates. Defaults to
     ///     `ContinuousClock()`; tests inject a faster or manually-driven clock.
     ///   - eventSource: The filesystem-change event source handed to every `CodeContext` this
-    ///     manager creates, or `nil` to turn the watcher of each context off. Defaults to
-    ///     `FSEventsFileEventSource()`; tests inject `FakeFileEventSource`.
+    ///     manager creates, or `nil` to turn the watcher of each context off. It has no default:
+    ///     the host gives `FSEventsFileEventSource(watcher:)` with its one `FolderWatcher`, and
+    ///     tests inject `FakeFileEventSource`.
     ///   - autoInstall: The opt-out policy handed to every `CodeContext` this manager creates.
     ///     Defaults to `LspAutoInstall()` (enabled, 300-second timeout); existing callers compile
     ///     unchanged.
@@ -149,7 +151,7 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
         embedder: PooledEmbedding?,
         selection: @escaping SelectionFactory,
         clock: any Clock<Duration> = ContinuousClock(),
-        eventSource: (any FileEventSource)? = FSEventsFileEventSource(),
+        eventSource: (any FileEventSource)?,
         autoInstall: LspAutoInstall = LspAutoInstall(),
         installRunner: any InstallRunner = ProcessInstallRunner(),
         indexDirectory: (@Sendable (URL) -> URL)? = nil,
@@ -496,10 +498,10 @@ extension CodeContextManager where Connection == ProcessLanguageServerConnection
     ///   - autoInstall: The opt-out policy handed to every `CodeContext` this manager creates.
     ///     Defaults to `LspAutoInstall()` (enabled, 300-second timeout).
     ///   - eventSource: The raw filesystem-change event source of the watcher of each
-    ///     `CodeContext` that this manager creates. Defaults to `FSEventsFileEventSource()`, which
-    ///     shares `FSEventsFileEventSource.sharedWatcher`. A host that has its own `FolderWatcher`
-    ///     gives `FSEventsFileEventSource(watcher:)`, so the process keeps one FSEvents stream. Give
-    ///     `nil` to turn the watchers off: then no FSEvents stream starts.
+    ///     `CodeContext` that this manager creates. It is required, with no default: this package
+    ///     makes no `FolderWatcher`. The host gives `FSEventsFileEventSource(watcher:)` with the one
+    ///     `FolderWatcher` of its process, so the process keeps one FSEvents stream. Give `nil` to
+    ///     turn the watchers off: then no FSEvents stream starts.
     ///   - indexDirectory: Gives the index directory (`kit.db`) of each root, from its
     ///     `rootKey(for:)`. Defaults to `nil`, which gives each context `<root>/.code-context`.
     ///     Give a directory outside the root to keep the index out of it, for example when the
@@ -508,7 +510,7 @@ extension CodeContextManager where Connection == ProcessLanguageServerConnection
         embedder: PooledEmbedding?,
         selection: @escaping SelectionFactory,
         autoInstall: LspAutoInstall = LspAutoInstall(),
-        eventSource: (any FileEventSource)? = FSEventsFileEventSource(),
+        eventSource: (any FileEventSource)?,
         indexDirectory: (@Sendable (URL) -> URL)? = nil
     ) async {
         await self.init(
