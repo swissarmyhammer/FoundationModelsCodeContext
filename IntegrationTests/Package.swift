@@ -60,6 +60,11 @@ let package = Package(
         // FoundationModelsExtras. Use the same URL and the same branch as
         // `../Package.swift`, thus SwiftPM resolves one copy.
         .package(url: "git@github.com:swissarmyhammer/FoundationModelsExtras.git", branch: "main"),
+        // The real FSEvents watcher test gives its own `FolderWatcher` to
+        // `FSEventsFileEventSource`, and waits until the watcher proves the
+        // root live. Use the same URL and the same branch as
+        // `../Package.swift`, thus SwiftPM resolves one copy.
+        .package(url: "git@github.com:swissarmyhammer/FolderWatch.git", branch: "main"),
     ],
     targets: [
         // A host process that starts one language server through the real
@@ -95,6 +100,7 @@ let package = Package(
                 .product(name: "InMemoryTracing", package: "swift-distributed-tracing"),
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "FoundationModelsExtras", package: "FoundationModelsExtras"),
+                .product(name: "FolderWatch", package: "FolderWatch"),
             ],
             path: "Tests/FoundationModelsCodeContextIntegrationTests"
         ),
