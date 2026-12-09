@@ -45,7 +45,7 @@ struct CodeContextGraphGroupTests {
     /// The texts that Extras generates for the graph group `code`, whose
     /// counted filters name each request.
     private static let generatedDescriptions = GraphQLCatalogGroup.Descriptions(
-        queryType: "The queries of the group code. The total of list is a number for: each request.",
+        queryType: "The queries of the group code. The total of search is a number for: each request.",
         mutationType: "The mutations of the group code. Each one says what it does.",
         field: "The group code.")
 
