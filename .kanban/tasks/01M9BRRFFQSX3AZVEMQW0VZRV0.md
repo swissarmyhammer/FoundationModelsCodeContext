@@ -3,30 +3,56 @@ assignees:
 - claude-code
 comments:
 - actor: claude-code
-  id: 01m9ckxr3df146kt42k1yzhvgb
+  id: 01m9chzygpenqvtrmk5v1d8ar0
   text: |-
-    ### Parked on `main` (board note)
-    This card is DONE on branch `code-tool` (882b74e, 7c03445, b971899; reviewed clean; pushed). The branch's own board shows its full history and the clean review. On `main` it is parked in `doing`, so /finish does not redo it. It merges to main at step 5, with Multitool's binding update (the mounted `code_context` names and shapes change). The type `CodeTool` and the branch id were sent to foundationmodelsmultitool-29 and swissarmyhammer-f0.
-  timestamp: 2026-12-09T05:20:22.637213+00:00
+    Picked up; research done (Extras bf71d33, Multitool main 15960952).
+
+    - Multitool mount: `MultiTool.Builder.withOperationTool(noun: String, tool: any OperationDescribing)`. So the public type gives `make(context:) -> any OperationDescribing` (an `OperationTool<CodeContextToolContext>`; the context type stays internal).
+    - `ModelOperationName.of(verb:noun:toolNoun:)` drops the noun when it has the same words as the tool noun in either number. In the tool `code`: `search code` -> op `search` (snippet `search`); `search symbols` -> `search symbols` (`searchSymbols`); `detect projects` -> `detect projects` (`detectProjects`). So the card's example `code({ op: "search code" })` is the declared name; the model form of `search code` is `search`. The declared name still runs on the model path (SHARED-SURFACES "The declared name and the model form").
+    - `OperationResolver` resolves the singular and the plural of each noun in the alias pass, so `search symbol` runs `search symbols` with no alias entry. `code_search` has `nounAliases["symbols"] = "symbol"`; `symbols` becomes a real noun of that tool, so that entry goes (its own rule: no key is a real noun).
+    - SHARED-SURFACES part 2 table: `code` row is `.both` for the three ops. Stating `.both` hides nothing from a model, so it is safe on main; the other 22 ops keep no statement (^yye7mrt).
+    - Standard pages on the tool side (Extras `ListPaging`, `NounAliasTable.Search`): the tool names them `limit` and `cursor`, with `first` and `after` as aliases; the answer is `Page` (`items`, `nextCursor`, `total`). The shared codes are `PageError` (`INVALID_CURSOR`, `INVALID_PAGE_SIZE`), rendered as `CodedError.toolAnswer` (`{code, message, correction}`). Default page size 10 has its named source in `ListPaging.defaultSize`.
+    - The three ops answer bare arrays today (`[SearchSymbolMatch]`, `[DetectedProject]`), which the Extras catalog check flags (`answersBareArray`). Pages fix that too. The ops are shared with `code_search`/`code_index`, so those tools answer pages too (no backward compatibility, ARCHITECTURE.md).
+    - Page cutting reuses `CodeContextGraphPaging.page`/`uncountedPage` (the one page cutter of the package), with tool-own `PageList` names (the op string) so a tool cursor never opens an endpoint list.
+  timestamp: 2026-12-09T04:46:37.590145+00:00
 - actor: claude-code
-  id: 01m9cky0yhs83y7wza3v934p57
+  id: 01m9cjr566kg7ga81453hf74xf
   text: |-
-    ### Keep the branch current (Multitool, 2026-12-08)
-    Multitool has noted its step 5 work: mount `CodeTool`, update `resultShapes` for the new names and page shapes, and remove the old tools, in ONE window with our `code-tool` merge. It will say when it is ready. Until then, after each push to `main`, rebase `code-tool` onto `main`, run the gates, and push the branch (force-with-lease on the branch only).
-  timestamp: 2026-12-09T05:20:31.697547+00:00
+    ### implement — changed
+    - Public type for Multitool to mount: `CodeTool` (`Sources/FoundationModelsCodeContext/Tools/CodeTool.swift`). `CodeTool.name == "code"`, `CodeTool.operationNames`, `CodeTool.make(context: CodeContext<C>) -> any OperationDescribing`. It is not mounted, and `CodeContextTools.make` still gives its three tools.
+    - Operations: it reuses `SearchCodeOperation`, `SearchSymbolOperation` (the noun is now `symbols`, so the op is `search symbols`) and `DetectProjectsOperation`. Each states `exposure: .both`, from the SHARED-SURFACES part 2 table. The facts stay `isReadOnly`. No other operation's exposure changed.
+    - What `ModelOperationName.of(descriptors:inTool: "code")` gives:
+      - `search code` → op `search`, snippet `search`. The noun goes because it is the tool's noun.
+      - `search symbols` → op `search symbols`, snippet `searchSymbols`.
+      - `detect projects` → op `detect projects`, snippet `detectProjects`.
+    - Resolution: `operationDescriptor(for:)` finds each operation by its model form, its declared name and its snippet name. `search symbol` resolves to `search symbols` through the resolver's singular/plural pass. In `code_search`, the noun alias `symbols→symbol` was removed because `symbols` is now a real noun of that tool.
+    - Pages: the three ops give the standard page (`items`, `nextCursor`, `total`; `search code` gives no total and adds `query` and `indexingProgress`). The params are `limit` and `cursor`, with aliases `first` and `after`. The cutting uses `CodeContextGraphPaging`, with the op string as the list name. A `PageError` becomes `ToolOutcome.coded`, which renders `CodedError.toolAnswer` (`INVALID_CURSOR`, `INVALID_PAGE_SIZE`). The `limit` alias was taken off `topK` and `maxResults`.
+    - `code_search` and `code_index` share these op types, so they now give pages too.
+    - Docs: `docs/tools.md` and `ARCHITECTURE.md` are updated. ARCHITECTURE.md gets a new section for the `code` noun tool and the tool pages.
+    - Tests:
+      - New: `CodeToolTests` (21 tests) and `CodeToolPublicAPITests` (2 tests).
+      - Changed to the page shape: CodeSearchToolTests, CodeIndexToolTests, OneBasedToolSurfaceTests and ToolSupportTests.
+      - CodeTool's tables were added to the alias-safety test and the docs test.
+    - Runs:
+      - unit `swift test`: 1346 tests in 113 suites passed.
+      - IntegrationTests: 23 tests in 16 suites passed.
+      - `swift format lint -s -r Sources Tests`: clean.
+      - `swift build --build-tests`: complete.
+      - The only warning is the allowed mlx-swift_Cmlx "missing creator" one.
+    - Still open: send the commit id and the type name `CodeTool` to foundationmodelsmultitool-29 and swissarmyhammer-f0. This needs a commit, and this step does not commit.
+    - next: review
+  timestamp: 2026-12-09T04:59:50.854210+00:00
 - actor: claude-code
-  id: 01m9f0g5qyqgz9mzat15qk2k0z
+  id: 01m9cjscc412b68vsnycqfjtdz
   text: |-
-    ### waiting in review for step 5 (coordinator, 2026-12-09)
-    Reviewed clean on branch `code-tool` (c5d58be, rebased on main ef21885, green 1408 unit / 25 integration). Held in `review` on main and on the branch so the board counts do not swing. Step 5 order: ACPAgent and Multitool stop binding the old code tools, then `code-tool` merges (^jj4qjdh). Not for a /finish re-review: nothing changes until then.
-  timestamp: 2026-12-10T03:38:38.206041+00:00
-- actor: claude-code
-  id: 01m9gqcrm6xkg023a7ckhhqpbf
-  text: |-
-    ### held — waits for the step 5 release (gate ^8a7xmg0)
-    - Done and reviewed clean on branch `code-tool` (head 4ab88dd, green on main 19fecfa). The unchecked boxes above are checked on the branch board.
-    - Moved out of `review` to `todo`, depends on ^8a7xmg0 (coordinator, 2026-12-10). At the release: merge the branch, then this card closes.
-  timestamp: 2026-12-10T19:37:58.150661+00:00
+    ### Ruling (orchestrator): this card lands on a BRANCH, not on `main`
+    The implementation reuses the shared `@Operation` types, as the card asked. That changes what the MOUNTED `code_context` tools (code_search, code_index) give a model today:
+    - the noun `symbol` → `symbols`, so the snippet name `searchSymbol` → `searchSymbols`;
+    - results become pages `{items nextCursor total}`;
+    - `limit` becomes the page size, no longer a topK/maxResults alias.
+    FoundationModelsMultitool main's `MultiTool+ForgivingBindings.swift` (`resultShapes`) reads exactly the old names and shapes: `code_context.searchSymbol` → `symbols`, `searchCode` → `hits`, `getSymbol` → `symbols`. So merging to main would break another package's main, and that waits by the coordinator's rule.
+    Plan: commit on branch `code-tool`, run the test and review gates there, push the branch, and send the branch id plus the type name `CodeTool` to foundationmodelsmultitool-29 and swissarmyhammer-f0. The merge to main comes at step 5, together with Multitool's binding update and the removal of the old direct tools (^jj4qjdh).
+  timestamp: 2026-12-09T05:00:30.980819+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1

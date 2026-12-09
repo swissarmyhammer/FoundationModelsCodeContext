@@ -52,6 +52,9 @@ of a host. A host finds it with `tool as? any GraphQLCatalogGroupProviding`
 (FoundationModelsExtras), and it is `CodeContextGraph.catalogGroup` of one
 endpoint over the same `CodeContext`. The other two tools give no group.
 
+The package also ships the `code` noun tool (`CodeTool`). `make` does not give
+it: a host mounts it under its noun, as the section `code` below tells.
+
 ## How to call an operation
 
 Each tool fuses its operations into one schema. The model selects an operation
@@ -61,6 +64,24 @@ of the call are the parameters of that operation.
 A recoverable failure does not stop the turn of the model. The operation gives
 a corrective message instead. Read the message, correct the call, and try
 again.
+
+## Pages
+
+`search code`, `search symbols` and `detect projects` give one page of their
+list, in the standard page shape of FoundationModelsExtras (`ListPaging`): an
+object with `items`, `nextCursor` while more items follow, and `total` when the
+list counts its items. `search code` also gives `query`, and
+`indexingProgress` when the embedding layer is not complete. `search code`
+gives no `total`, because its hits are the top of the rank.
+
+- `limit` is the most items of the page. The default is 10. Its alias is
+  `first`.
+- `cursor` is the `nextCursor` of the page before. Leave it out for the first
+  page. Its alias is `after`.
+- A cursor belongs to its list: the cursor of another query gives the code
+  `INVALID_CURSOR`, and a `limit` below 1 gives `INVALID_PAGE_SIZE`. The answer
+  is the shared answer of a coded error: an object with `code`, `message` and
+  `correction`.
 
 ## The rules of a name
 
@@ -99,7 +120,7 @@ again.
 | Op string | What it does |
 |---|---|
 | `get symbol` | Find the symbols whose name matches the query. Each result gives the location and the source text. |
-| `search symbols` | Find the symbols whose name is near the query, with a fuzzy match. |
+| `search symbols` | Find the symbols whose name is near the query, with a fuzzy match. The singular `search symbol` selects it too. |
 | `list symbol` | Give each symbol of one file, in the order of the file. |
 | `get callgraph` | Walk the call graph from one symbol. |
 | `get blastradius` | Find the symbols and the files that a change can affect. The scope is file (one file, one symbol of that file, or the files of a glob), working (each file that the working tree changes) or sha (the files that a commit changes). |
@@ -116,7 +137,9 @@ again.
 | `get symbol` | `maxResults` | `limit`, `max` | no (default 50) | The maximum number of results. |
 | `search symbols` | `query` | `name`, `symbol` | yes | The symbol name to search for. |
 | `search symbols` | `kind` | `symbolKind`, `type` | no (all the kinds) | One of function, method, type or other. |
-| `search symbols` | `maxResults` | `limit`, `max` | no (default 50) | The maximum number of results. |
+| `search symbols` | `maxResults` | `max` | no (default 50) | The maximum number of matches to rank, over all the pages. |
+| `search symbols` | `limit` | `first` | no (default 10) | The most matches of the page. |
+| `search symbols` | `cursor` | `after` | no (the first page) | The `nextCursor` of the page before. |
 | `list symbol` | `file` | `path`, `filePath`, `filename` | yes | The file whose symbols to give. |
 | `get callgraph` | `symbol` | `name`, `locator` | yes | A symbol name, or a `<file>:<line>:<column>` locator. |
 | `get callgraph` | `direction` | `dir` | no (default outbound) | One of inbound (to the callers), outbound (to the callees) or both. |
@@ -131,7 +154,9 @@ again.
 | `grep code` | `filePattern` | `glob`, `include` | no (all the files) | A POSIX glob that the path of a file must match. |
 | `grep code` | `maxResults` | `limit`, `max` | no (default 50) | The maximum number of results. |
 | `search code` | `query` | `text`, `q` | yes | The free text to search for. |
-| `search code` | `topK` | `limit`, `maxResults`, `k` | no (default 20) | The number of hits to give. |
+| `search code` | `topK` | `maxResults`, `k` | no (default 20) | The number of hits to rank, over all the pages. |
+| `search code` | `limit` | `first` | no (default 10) | The most hits of the page. |
+| `search code` | `cursor` | `after` | no (the first page) | The `nextCursor` of the page before. |
 | `find duplicates` | `file` | `path`, `filePath`, `filename` | no (all the files) | The one file to compare. |
 | `find duplicates` | `minSimilarity` | `threshold`, `similarity` | no (default 0.85) | The minimum similarity of a pair, from 0.0 to 1.0. |
 | `find duplicates` | `minChunkBytes` | `minBytes`, `minSize` | no (default 100) | The minimum size, in bytes, of a chunk to compare. |
@@ -158,6 +183,10 @@ again.
 | `source` | `code` |
 | `duplicate` | `duplicates` |
 | `dupes` | `duplicates` |
+
+`symbols` is not a noun alias, because it is the real noun of `search symbols`.
+The resolver gives the singular and the plural of each noun, so `get symbols`
+selects `get symbol`, and `search symbol` selects `search symbols`.
 
 ## `code_navigation`
 
@@ -263,12 +292,13 @@ Each other parameter belongs to one operation:
 
 ### The parameters of `code_index`
 
-`get status`, `get lsp_status`, `stop lsp`, `start lsp` and `detect projects`
-have no parameter.
+`get status`, `get lsp_status`, `stop lsp` and `start lsp` have no parameter.
 
 | Op string | Parameter | Aliases | Necessary | What it is |
 |---|---|---|---|---|
 | `rebuild index` | `layer` | `target` | yes | One of treesitter, lsp, embedding or all. |
+| `detect projects` | `limit` | `first` | no (default 10) | The most projects of the page. |
+| `detect projects` | `cursor` | `after` | no (the first page) | The `nextCursor` of the page before. |
 
 ### The aliases of `code_index`
 
@@ -296,3 +326,41 @@ have no parameter.
 | `languages` | `projects` |
 
 `index` is not a noun alias, because it is the real noun of `rebuild index`.
+
+## `code`
+
+`code` is the noun tool of the noun `code`: the operations of the noun that a
+model calls directly. Each other operation of the noun is a field of the
+GraphQL group `code`. `CodeTool.make(context:)` makes it from one
+`CodeContext`, as an `OperationDescribing`, and the host mounts it under
+`CodeTool.name`:
+
+```swift
+let code = try CodeTool.make(context: context)
+builder.withOperationTool(noun: CodeTool.name, tool: code)
+```
+
+The tool reuses the operations of `code_search` and `code_index`, with their
+parameters and their pages. The `op` choices are the model form of each
+operation (`ModelOperationName` of FoundationModelsExtras): the noun goes when
+it is the noun of the tool. The declared op string, the snippet name and the
+singular `search symbol` select the same operation.
+
+| Declared op string | `op` choice | Snippet name | What it does |
+|---|---|---|---|
+| `search code` | `search` | `search` | Find the code chunks that are near a free-text query. |
+| `search symbols` | `search symbols` | `searchSymbols` | Find the symbols whose name is near the query, with a fuzzy match. |
+| `detect projects` | `detect projects` | `detectProjects` | Find the marker file of each language, and give one project for each language. |
+
+### The aliases of `code`
+
+| Verb alias | Real verb |
+|---|---|
+| `find` | `search` |
+| `scan` | `detect` |
+| `discover` | `detect` |
+
+| Noun alias | Real noun |
+|---|---|
+| `source` | `code` |
+| `languages` | `projects` |

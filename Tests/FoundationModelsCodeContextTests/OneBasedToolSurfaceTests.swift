@@ -114,7 +114,7 @@ struct OneBasedToolSurfaceTests {
                 let search = try JSONSerialization.jsonObject(
                     with: Data(try await tool.perform(GeneratedContent(properties: ["op": "search symbols", "query": "helper"])).utf8)
                 )
-                let helper = try Self.named("helper", in: (search as? NSDictionary)?["symbols"] ?? search)
+                let helper = try Self.named("helper", in: (search as? NSDictionary)?["items"] ?? search)
                 #expect(helper["startLine"] as? Int == Self.helperLine)
 
                 let grep = try JSONSerialization.jsonObject(

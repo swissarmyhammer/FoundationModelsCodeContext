@@ -58,6 +58,12 @@ Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPagi
 - A field that takes `filter` gives the page of `filteredPageType`, which also has `unknownKeys`. The query and the filter use the one query syntax of FoundationModelsMetadataRegistry. Do not write a filter parser. This is why the package depends on FoundationModelsMetadataRegistry.
 - The standard search `searchSymbols` is the one search of the registry: `MetadataSearcher.searchPage`, with the retrieval tier only, over the catalog of each symbol of the index (`GraphQL/CodeContextGraphSymbolCatalog.swift`). The endpoint keeps one searcher for its life, and gives it the symbols again (`update(items:)`) at the first search after a newer change of the change log of the index. The page, its cursors, `unknownKeys` and `total` come from `searchPage`; the fuzzy match of a name stays in `symbol(name:)` and the tool operation `search symbols`.
 
+The tool operations that give a list (`search code`, `search symbols` and `detect projects`) give the same page: they cut it with `CodeContextGraphPaging`, name the size `limit` and the cursor `cursor` as the tool side of `ListPaging` does (with `first` and `after` as aliases), and name each list with their op string, so a tool cursor never opens a list of the endpoint. A `PageError` is the coded answer of `ToolOutcome.coded`, the `CodedError.toolAnswer` of Extras.
+
+## The `code` noun tool
+
+`CodeTool` (`Tools/CodeTool.swift`) is the noun tool `code` of the unified namespace (Extras `docs/SHARED-SURFACES.md`, part 2): the three operations of the noun that a model calls directly, `search code`, `search symbols` and `detect projects`, each with the exposure `.both`. It reuses the operation types of `code_search` and `code_index`, and writes no operation of its own. A host mounts it (Multitool's `withOperationTool(noun:tool:)`); `CodeContextTools.make` does not give it.
+
 ## The change log of the index
 
 `Store.indexChanges` is a `KeyedChangeLog` of FoundationModelsExtras (`IndexChangeLog`, `Index/IndexChangeLog.swift`). It is the feed of the `changes` subscription of the `codeContext` endpoint, for the trusted audience. Each id is the path of a file, relative to the workspace root, and each path of a change is a key of it.

@@ -61,6 +61,23 @@ comments:
     - Subtasks 1–5 are ticked. "Send the main id" stays open: it needs the commit. Nothing is committed.
     - next: /review
   timestamp: 2026-12-09T04:35:54.100174+00:00
+- actor: claude-code
+  id: 01m9chpn0f5vtc2f17j51vr3vq
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (6c9927f) — 0 findings (attempted 7, failed 0, skipped 0); 28 files reviewed, 4 .kanban/ files excluded by .reviewignore. No prior Review Findings sections. Rule code-hygiene/dead-code-swift is not available (code-hygiene has dead-code-{dart,go,python,rust,typescript} and dead-code.md only).
+    - next: orchestrator pushes and sends the main id to foundationmodelsacpagent-76 and swissarmyhammer-f0 (the one open subtask, not a code finding).
+  timestamp: 2026-12-09T04:41:32.943704+00:00
+- actor: claude-code
+  id: 01m9chq8eac2amav7dcn6vgt32
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — 28 files (internal `.graph` group `code` with derivedFieldMarks; facts on all 25 operations; CodeContextGraphFieldMarksTests)
+    - test: green — sah-build-first swift test 1323 passed; IntegrationTests 23 passed; lint clean; build ok
+    - commit: 6c9927f; pushed with ^72y971r (b7a3e58, 7a35854) as e412ebf..6c9927f
+    - review: clean — 0 findings
+    - the id was sent to foundationmodelsacpagent-76 and swissarmyhammer-f0: "each field of code has a mark"
+  timestamp: 2026-12-09T04:41:52.842281+00:00
 depends_on:
 - 01M9ASBCGS25SABA2DY72Y971R
 position_column: done

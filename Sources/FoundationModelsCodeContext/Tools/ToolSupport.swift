@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModelsExtras
 import Operations
 
 /// The outcome of one tool operation: a success value, or a corrective
@@ -17,14 +18,22 @@ internal enum ToolOutcome<Success: Encodable & Sendable>: Encodable, Sendable {
     /// model what to correct.
     case corrective(String)
 
+    /// A recoverable failure with a shared code of FoundationModelsExtras,
+    /// for example `INVALID_CURSOR` of a page. It encodes as the one tool
+    /// answer of the error, `CodedError.toolAnswer`: an object with `code`,
+    /// `message` and, when there is one, `correction`.
+    case coded(any CodedError)
+
     /// Encodes the outcome.
     ///
     /// `.success(_:)` encodes the value itself, through `OneBasedEncoder`: the
     /// engine counts lines and columns from 0, and the model from 1.
     /// `.corrective(_:)` encodes the message as one JSON string.
+    /// `.coded(_:)` encodes the object of `CodedError.toolAnswer`.
     ///
     /// - Parameter encoder: The encoder that receives the outcome.
-    /// - Throws: The error that `encoder` throws.
+    /// - Throws: The error that `encoder` throws, or a `DecodingError` when
+    ///   the tool answer of a coded error is not an object of strings.
     func encode(to encoder: any Encoder) throws {
         switch self {
         case .success(let value):
@@ -32,6 +41,9 @@ internal enum ToolOutcome<Success: Encodable & Sendable>: Encodable, Sendable {
         case .corrective(let message):
             var container = encoder.singleValueContainer()
             try container.encode(message)
+        case .coded(let error):
+            var container = encoder.singleValueContainer()
+            try container.encode(try JSONDecoder().decode([String: String].self, from: Data(error.toolAnswer.utf8)))
         }
     }
 }
@@ -321,17 +333,22 @@ internal enum ToolSupport {
     /// Runs one `CodeContext` call and gives its outcome.
     ///
     /// A recoverable `CodeContextError` becomes `.corrective(_:)` with the
-    /// message of `correctiveMessage(for:)`. Each other error is thrown again.
+    /// message of `correctiveMessage(for:)`. A `PageError` of a page that the
+    /// call cuts becomes `.coded(_:)`, with its shared code. Each other error
+    /// is thrown again.
     ///
     /// - Parameter call: The `CodeContext` call.
     /// - Returns: `.success(_:)` with the result of `call`, or
-    ///   `.corrective(_:)` when `call` threw a recoverable error.
+    ///   `.corrective(_:)` or `.coded(_:)` when `call` threw a recoverable
+    ///   error.
     /// - Throws: The error that `call` threw, when the model cannot correct it.
     static func outcome<Success: Encodable & Sendable>(
         of call: () async throws -> Success
     ) async throws -> ToolOutcome<Success> {
         do {
             return .success(try await call())
+        } catch let error as PageError {
+            return .coded(error)
         } catch let error as CodeContextError {
             guard let message = correctiveMessage(for: error) else {
                 throw error

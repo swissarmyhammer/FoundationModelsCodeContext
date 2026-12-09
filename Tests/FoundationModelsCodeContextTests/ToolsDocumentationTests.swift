@@ -12,11 +12,13 @@ struct ToolsDocumentationTests {
     /// The root directory of the package.
     private static let packageRoot = PackagePaths.packageRoot
 
-    /// The alias tables of the three tools, with the name of each tool.
+    /// The alias tables of the three tools and of the `code` noun tool, with
+    /// the name of each tool.
     private static let aliasTables: [(tool: String, verbAliases: [String: String], nounAliases: [String: String])] = [
         (tool: CodeSearchTool.name, verbAliases: CodeSearchTool.verbAliases, nounAliases: CodeSearchTool.nounAliases),
         (tool: CodeNavigationTool.name, verbAliases: CodeNavigationTool.verbAliases, nounAliases: CodeNavigationTool.nounAliases),
         (tool: CodeIndexTool.name, verbAliases: CodeIndexTool.verbAliases, nounAliases: CodeIndexTool.nounAliases),
+        (tool: CodeTool.name, verbAliases: CodeTool.verbAliases, nounAliases: CodeTool.nounAliases),
     ]
 
     /// Reads one document of the package.

@@ -140,12 +140,6 @@ struct CodeSearchToolTests {
                         try TestJSON.encodedText(symbol)
                     ),
                     (
-                        GeneratedContent(properties: [
-                            "op": "search symbols", "query": "helper", "kind": "Function", "maxResults": 1,
-                        ]),
-                        try TestJSON.encodedText(matches)
-                    ),
-                    (
                         GeneratedContent(properties: ["op": "list symbol", "file": Self.fixtureFile]),
                         try TestJSON.encodedText(locations)
                     ),
@@ -161,6 +155,17 @@ struct CodeSearchToolTests {
                         ]),
                         try TestJSON.encodedText(radius)
                     ),
+                ],
+                on: tool
+            )
+            try await ToolTest.expectEachPage(
+                [
+                    (
+                        GeneratedContent(properties: [
+                            "op": "search symbols", "query": "helper", "kind": "Function", "maxResults": 1,
+                        ]),
+                        try TestJSON.toolArray(matches)
+                    )
                 ],
                 on: tool
             )
@@ -191,11 +196,11 @@ struct CodeSearchToolTests {
                         GeneratedContent(properties: ["op": "get symbol", "query": "greet"]),
                         try TestJSON.encodedText(symbol)
                     ),
-                    (
-                        GeneratedContent(properties: ["op": "search symbols", "query": "greet"]),
-                        try TestJSON.encodedText(matches)
-                    ),
                 ],
+                on: tool
+            )
+            try await ToolTest.expectEachPage(
+                [(GeneratedContent(properties: ["op": "search symbols", "query": "greet"]), try TestJSON.toolArray(matches))],
                 on: tool
             )
         }
@@ -374,6 +379,7 @@ struct CodeSearchToolTests {
             let symbol = try TestJSON.encodedText(try await context.getSymbol(query: "greet"))
             let radius = try TestJSON.encodedText(try await context.blastRadius(file: Self.fixtureFile))
             let locations = try TestJSON.encodedText(try await context.listSymbols(file: Self.fixtureFile))
+            let matches = try TestJSON.toolArray(try await context.searchSymbol(query: "greet"))
 
             try await ToolTest.expectEachCall(
                 [
@@ -385,6 +391,10 @@ struct CodeSearchToolTests {
                     (GeneratedContent(properties: ["op": "list symbol", "path": Self.fixtureFile]), locations),
                     (GeneratedContent(properties: ["op": "ls symbols", "file": Self.fixtureFile]), locations),
                 ],
+                on: tool
+            )
+            try await ToolTest.expectEachPage(
+                [(GeneratedContent(properties: ["op": "search symbol", "query": "greet"]), matches)],
                 on: tool
             )
         }
@@ -584,12 +594,6 @@ struct CodeSearchToolTests {
                     ),
                     (
                         GeneratedContent(properties: [
-                            "op": "search code", "query": Self.searchText, "topK": Self.callTopK,
-                        ]),
-                        try TestJSON.encodedText(hits)
-                    ),
-                    (
-                        GeneratedContent(properties: [
                             "op": "find duplicates", "file": Self.fixtureFile,
                             "minSimilarity": Self.callMinSimilarity, "minChunkBytes": Self.callMinChunkBytes,
                             "maxPerChunk": Self.callMaxPerChunk,
@@ -603,6 +607,17 @@ struct CodeSearchToolTests {
                         ]),
                         try TestJSON.encodedText(ast)
                     ),
+                ],
+                on: tool
+            )
+            try await ToolTest.expectEachPage(
+                [
+                    (
+                        GeneratedContent(properties: [
+                            "op": "search code", "query": Self.searchText, "topK": Self.callTopK,
+                        ]),
+                        try TestJSON.toolArray(hits.hits)
+                    )
                 ],
                 on: tool
             )
@@ -624,10 +639,6 @@ struct CodeSearchToolTests {
                         try TestJSON.encodedText(grep)
                     ),
                     (
-                        GeneratedContent(properties: ["op": "search code", "query": Self.searchText]),
-                        try TestJSON.encodedText(hits)
-                    ),
-                    (
                         GeneratedContent(properties: ["op": "find duplicates"]),
                         try TestJSON.encodedText(duplicates)
                     ),
@@ -640,6 +651,10 @@ struct CodeSearchToolTests {
                 ],
                 on: tool
             )
+            try await ToolTest.expectEachPage(
+                [(GeneratedContent(properties: ["op": "search code", "query": Self.searchText]), try TestJSON.toolArray(hits.hits))],
+                on: tool
+            )
         }
     }
 
@@ -647,9 +662,9 @@ struct CodeSearchToolTests {
     func newOperationAliasesDispatch() async throws {
         try await Self.withIndexedTool { tool, context in
             let grep = try TestJSON.encodedText(try await context.grepCode(pattern: Self.grepPattern))
-            let hits = try TestJSON.encodedText(try await context.searchCode(query: Self.searchText))
-            let limited = try TestJSON.encodedText(
-                try await context.searchCode(query: Self.searchText, topK: Self.callMaxResults)
+            let hits = try TestJSON.toolArray(try await context.searchCode(query: Self.searchText).hits)
+            let limited = try TestJSON.toolArray(
+                try await context.searchCode(query: Self.searchText, topK: Self.callMaxResults).hits
             )
             let duplicates = try TestJSON.encodedText(try await context.findDuplicates())
             let ast = try TestJSON.encodedText(
@@ -665,13 +680,18 @@ struct CodeSearchToolTests {
                         ast
                     ),
                     (GeneratedContent(properties: ["op": "grep code", "regex": Self.grepPattern]), grep),
+                    (GeneratedContent(properties: ["op": "find dupes"]), duplicates),
+                ],
+                on: tool
+            )
+            try await ToolTest.expectEachPage(
+                [
                     (
                         GeneratedContent(properties: [
-                            "op": "search code", "query": Self.searchText, "limit": Self.callMaxResults,
+                            "op": "search code", "query": Self.searchText, "k": Self.callMaxResults,
                         ]),
                         limited
                     ),
-                    (GeneratedContent(properties: ["op": "find dupes"]), duplicates),
                     (GeneratedContent(properties: ["op": "search source", "query": Self.searchText]), hits),
                 ],
                 on: tool

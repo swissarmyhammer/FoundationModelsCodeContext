@@ -30,6 +30,10 @@ enum ToolTest {
     /// broken or when it names a different parameter or scope.
     typealias CorrectiveCall = ExpectedCall<[String]>
 
+    /// One tool call that gives one page, and the items, as a parsed JSON
+    /// array, that the page must hold.
+    typealias PageCall = ExpectedCall<NSArray>
+
     /// The process identifier of the fake language-server connection.
     private static let fakeProcessIdentifier: Int32 = 1
 
@@ -144,6 +148,24 @@ enum ToolTest {
     static func expectEachCall(_ calls: [Call], on tool: OperationTool<CodeContextToolContext>) async throws {
         try await checkEachOutput(of: calls, on: tool) { output, expected, arguments in
             #expect(output == expected, "arguments: \(arguments.jsonString)")
+        }
+    }
+
+    /// Calls `tool` with the arguments of each call, and expects one page
+    /// whose `items` are the items of that call.
+    ///
+    /// The items are the engine list, made with `TestJSON.toolArray(_:)`, so
+    /// the check needs no copy of the page code.
+    ///
+    /// - Parameters:
+    ///   - calls: The tool calls and the items of their pages.
+    ///   - tool: The tool to call.
+    /// - Throws: The error that the tool throws, or a `DecodingError` when an
+    ///   output is not JSON.
+    static func expectEachPage(_ calls: [PageCall], on tool: OperationTool<CodeContextToolContext>) async throws {
+        try await checkEachOutput(of: calls, on: tool) { output, items, arguments in
+            let page = try JSONSerialization.jsonObject(with: Data(output.utf8)) as? NSDictionary
+            #expect(page?["items"] as? NSArray == items, "arguments: \(arguments.jsonString), output: \(output)")
         }
     }
 

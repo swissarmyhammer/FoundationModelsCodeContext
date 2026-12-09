@@ -396,6 +396,22 @@ enum TestJSON {
         try encodedObject(ToolOutcome.success(value))
     }
 
+    /// Encodes a list as a tool gives the items of a page, and parses the
+    /// JSON array again.
+    ///
+    /// A test compares the result with the `items` of a page that a tool
+    /// gives, thus it checks the items of the page against the engine result
+    /// with no copy of the page code.
+    ///
+    /// - Parameter values: The engine items.
+    /// - Returns: The parsed JSON array, with each line and each column from 1.
+    /// - Throws: An `EncodingError` when `values` cannot be encoded, or an
+    ///   expectation failure when the JSON is not an array.
+    static func toolArray<Value: Encodable & Sendable>(_ values: [Value]) throws -> NSArray {
+        try #require(
+            try JSONSerialization.jsonObject(with: try JSONEncoder().encode(ToolOutcome.success(values))) as? NSArray)
+    }
+
     /// Encodes `value` and parses the JSON object again.
     ///
     /// The result is an `NSDictionary`, thus a test can read a nested value with

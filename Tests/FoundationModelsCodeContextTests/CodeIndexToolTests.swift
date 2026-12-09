@@ -163,7 +163,8 @@ struct CodeIndexToolTests {
 
             let output = try await tool.call(arguments: GeneratedContent(properties: ["op": "detect projects"]))
 
-            #expect(output == (try TestJSON.encodedText(projects)))
+            try await ToolTest.expectEachPage(
+                [(GeneratedContent(properties: ["op": "detect projects"]), try TestJSON.toolArray(projects))], on: tool)
             #expect(output.contains(Self.swiftLanguageName))
         }
     }
@@ -191,7 +192,7 @@ struct CodeIndexToolTests {
             try write(Self.swiftProjectMarkerSource, to: Self.swiftProjectMarker, in: context.rootDirectory)
             let status = try TestJSON.encodedText(await context.indexStatus())
             let servers = try TestJSON.encodedText(await context.lspStatus())
-            let projects = try TestJSON.encodedText(try await context.detectProjects())
+            let projects = try TestJSON.toolArray(try await context.detectProjects())
             let rebuild = try TestJSON.encodedText(try await context.rebuildIndex(layer: .treeSitter))
 
             try await ToolTest.expectEachCall(
@@ -200,9 +201,6 @@ struct CodeIndexToolTests {
                     (GeneratedContent(properties: ["op": "get servers"]), servers),
                     (GeneratedContent(properties: ["op": "check state"]), status),
                     (GeneratedContent(properties: ["op": "get progress"]), status),
-                    (GeneratedContent(properties: ["op": "scan projects"]), projects),
-                    (GeneratedContent(properties: ["op": "list project"]), projects),
-                    (GeneratedContent(properties: ["op": "discover projects"]), projects),
                     (
                         GeneratedContent(properties: ["op": "refresh index", "layer": Self.treeSitterLayerName]),
                         rebuild
@@ -213,6 +211,14 @@ struct CodeIndexToolTests {
                         ]),
                         rebuild
                     ),
+                ],
+                on: tool
+            )
+            try await ToolTest.expectEachPage(
+                [
+                    (GeneratedContent(properties: ["op": "scan projects"]), projects),
+                    (GeneratedContent(properties: ["op": "list project"]), projects),
+                    (GeneratedContent(properties: ["op": "discover projects"]), projects),
                 ],
                 on: tool
             )

@@ -32,7 +32,10 @@ internal enum CodeSearchTool {
     /// The noun aliases of the tool, from the alias to the real noun.
     ///
     /// No key is a real noun of the tool, for the same reason as
-    /// `verbAliases`.
+    /// `verbAliases`. `symbols` is not a key, because it is the real noun of
+    /// `search symbols`; the resolver gives the singular and the plural of
+    /// each noun, so `get symbols` still runs `get symbol`, and `search
+    /// symbol` runs `search symbols`.
     static let nounAliases: [String: String] = [
         "graph": "callgraph",
         "calls": "callgraph",

@@ -85,7 +85,7 @@ struct CodeContextToolsTests {
         let operations: [AnyOperation<CodeContextToolContext>]
     }
 
-    /// The tables of the three tools.
+    /// The tables of the three tools and of the `code` noun tool.
     private static let toolTables = [
         ToolTables(
             name: CodeSearchTool.name,
@@ -104,6 +104,12 @@ struct CodeContextToolsTests {
             verbAliases: CodeIndexTool.verbAliases,
             nounAliases: CodeIndexTool.nounAliases,
             operations: CodeIndexTool.operations()
+        ),
+        ToolTables(
+            name: CodeTool.name,
+            verbAliases: CodeTool.verbAliases,
+            nounAliases: CodeTool.nounAliases,
+            operations: CodeTool.operations()
         ),
     ]
 
