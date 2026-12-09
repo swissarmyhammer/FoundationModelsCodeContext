@@ -3,12 +3,9 @@ import Testing
 
 @testable import FoundationModelsCodeContext
 
-/// Tests for `BoundedEmbedder`: an embed call ends at a cancel or at its deadline, also when the
+/// Tests for `BoundedEmbedder`: an embed call ends at its result or at a cancel, also when the
 /// embedder it wraps does not answer, and the wrapper forwards what it does not change.
 struct BoundedEmbedderTests {
-    /// The deadline of each embed call in these tests, on a `ManualClock`.
-    private static let timeout: Duration = .seconds(1)
-
     /// The length of the vectors of `FakeEmbedder` in these tests.
     private static let vectorLength = 4
 
@@ -18,20 +15,10 @@ struct BoundedEmbedderTests {
     /// The texts of each embed call in these tests.
     private static let texts = ["func greet() {}"]
 
-    /// Returns `true` when `error` is `CodeContextError.timeout`.
-    /// - Parameter error: The error that an `#expect(throws:)` call gives, or `nil`.
-    /// - Returns: `true` only for `CodeContextError.timeout`.
-    private static func isTimeout(_ error: CodeContextError?) -> Bool {
-        if case .timeout = error {
-            return true
-        }
-        return false
-    }
-
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func anEmbedCallGivesTheVectorsOfTheEmbedderThatItWraps() async throws {
         let base = FakeEmbedder(vectorLength: Self.vectorLength)
-        let bounded = BoundedEmbedder(embedder: base, timeout: Self.timeout, clock: ManualClock())
+        let bounded = BoundedEmbedder(embedder: base)
 
         let vectors = try await bounded.embed(texts: Self.texts)
 
@@ -39,26 +26,22 @@ struct BoundedEmbedderTests {
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func anEmbedCallThatOutlivesItsDeadlineThrowsTimeout() async throws {
+    func anEmbedCallThatNobodyCancelsWaitsForASlowEmbedderAndGivesItsVectors() async throws {
         let base = StuckEmbedder()
-        let clock = ManualClock()
-        let bounded = BoundedEmbedder(embedder: base, timeout: Self.timeout, clock: clock)
+        let bounded = BoundedEmbedder(embedder: base)
         let call = Task { try await bounded.embed(texts: Self.texts) }
-        await clock.waitForWaiter()
+        try await waitUntil { base.inFlightCallCount >= 1 }
 
-        clock.advance(by: Self.timeout)
-
-        let error = await #expect(throws: CodeContextError.self) {
-            _ = try await call.value
-        }
         await base.release()
-        #expect(Self.isTimeout(error), "the call ends at its deadline with a timeout, got \(String(describing: error))")
+
+        let vectors = try await call.value
+        #expect(vectors == (try await FakeEmbedder(vectorLength: StuckEmbedder.vectorLength).embed(texts: Self.texts)))
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aCancelledEmbedCallThrowsCancellationWhileTheEmbedderIgnoresTheCancel() async throws {
         let base = StuckEmbedder()
-        let bounded = BoundedEmbedder(embedder: base, timeout: Self.timeout, clock: ManualClock())
+        let bounded = BoundedEmbedder(embedder: base)
         let call = Task { try await bounded.embed(texts: Self.texts) }
         try await waitUntil { base.inFlightCallCount >= 1 }
 
@@ -72,21 +55,21 @@ struct BoundedEmbedderTests {
 
     @Test
     func theWrapperForwardsTheIdentityOfTheEmbedder() {
-        let bounded = BoundedEmbedder(embedder: TokenReportingEmbedder(), timeout: Self.timeout, clock: ManualClock())
+        let bounded = BoundedEmbedder(embedder: TokenReportingEmbedder())
 
         #expect(bounded.embeddingIdentity == TokenReportingEmbedder.identity)
     }
 
     @Test
     func theWrapperForwardsTheTokenLimitOfTheEmbedder() async throws {
-        let bounded = BoundedEmbedder(embedder: TokenReportingEmbedder(), timeout: Self.timeout, clock: ManualClock())
+        let bounded = BoundedEmbedder(embedder: TokenReportingEmbedder())
 
         #expect(try await bounded.tokenLimit() == Self.tokenLimit)
     }
 
     @Test
     func theWrapperForwardsTheTokenCountsOfTheEmbedder() async throws {
-        let bounded = BoundedEmbedder(embedder: TokenReportingEmbedder(), timeout: Self.timeout, clock: ManualClock())
+        let bounded = BoundedEmbedder(embedder: TokenReportingEmbedder())
 
         #expect(try await bounded.tokenCounts(of: Self.texts) == Self.texts.map(\.count))
     }

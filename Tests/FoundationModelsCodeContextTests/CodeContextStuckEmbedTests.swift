@@ -17,15 +17,25 @@ struct CodeContextStuckEmbedTests {
     private static let fakeServerPid: Int32 = 1
 
     /// The longest real time that a test waits for a call to end, or for a dropped context to
-    /// deinit. A call that ends does so in some milliseconds.
+    /// deinit.
+    ///
+    /// Source: with the fix in, the call returns, and the context deinits, in milliseconds. Thus
+    /// this bound only sets how long a red run takes to fail; a green run never reaches it.
     private static let endTimeout: Duration = .seconds(10)
-
-    /// The real time that a test waits to see that the index loop of a dropped context does not
-    /// sleep again after the clock advances.
-    private static let noTickWait: Duration = .seconds(1)
 
     /// The idle sleep of the index loop between two passes.
     private static let indexLoopIdleSleep: Duration = .milliseconds(CodeContextTiming.indexLoopIdleSleepMilliseconds)
+
+    /// The number of idle ticks of the index loop in `noTickWait`.
+    ///
+    /// Source: the wait must be longer than one tick, so that a live loop, which wakes at the
+    /// advance of the clock and sleeps again after one pass, would add one sleep call in it. Two
+    /// ticks is the smallest whole number of ticks that is longer than one.
+    private static let noTickWaitTickCount = 2
+
+    /// The real time that a test waits to see that the index loop of a dropped context does not
+    /// sleep again after the clock advances: `noTickWaitTickCount` idle ticks of the loop.
+    private static let noTickWait: Duration = indexLoopIdleSleep * noTickWaitTickCount
 
     /// Makes a `CodeContext` for `rootDirectory` with a fake event source and a fake LSP
     /// connection factory.

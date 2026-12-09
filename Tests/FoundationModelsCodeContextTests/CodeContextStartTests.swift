@@ -774,7 +774,10 @@ struct CodeContextStartTests {
     // MARK: - A context that the host drops
 
     /// The longest real time that a test waits for a dropped context to deinit, or for a stream
-    /// that `stop()` ends to end. Each of them occurs in some milliseconds.
+    /// that `stop()` ends to end.
+    ///
+    /// Source: with the fix in, the context deinits, and the stream ends, in milliseconds. Thus
+    /// this bound only sets how long a red run takes to fail; a green run never reaches it.
     private static let endTimeout: Duration = .seconds(10)
 
     /// Starts a context that manages one Rust server, waits for its first index pass, and drops it

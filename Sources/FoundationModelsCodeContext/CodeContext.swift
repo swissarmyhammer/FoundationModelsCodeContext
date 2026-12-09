@@ -253,8 +253,6 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     ///   - connectionFactory: Spawns a fresh connection for every LSP daemon the supervisor
     ///     creates. Production code passes `LSPDaemon.processConnectionFactory()`; tests pass one
     ///     backed by `FakeLanguageServerConnection`.
-    ///   - embedCallTimeout: The longest time that one embed call waits for `embedder`. Defaults
-    ///     to `CodeContextTiming.embedCallTimeout`. See `BoundedEmbedder`.
     /// - Throws: `CodeContextError.storage` if the index store can't be opened or migrated.
     init(
         rootDirectory: URL,
@@ -268,14 +266,11 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         metrics: CodeContextMetrics = CodeContextMetrics(),
         tracer: (any Tracer)? = nil,
         serverSpecs: @escaping ServerSpecsForProjects = ProjectDetection.serverSpecs(for:),
-        connectionFactory: @escaping ConnectionFactory<Connection>,
-        embedCallTimeout: Duration = CodeContextTiming.embedCallTimeout
+        connectionFactory: @escaping ConnectionFactory<Connection>
     ) async throws {
         self.rootDirectory = rootDirectory
-        // The deadline sleeps on a clock of its own, not on `clock`: a test that drives `clock`
-        // counts the sleepers of the index loop and of the watcher on it.
         measuredEmbedder = embedder.map { embedder in
-            MeasuredEmbedder(embedder: BoundedEmbedder(embedder: embedder, timeout: embedCallTimeout, clock: ContinuousClock()))
+            MeasuredEmbedder(embedder: BoundedEmbedder(embedder: embedder))
         }
         self.selection = selection
         self.clock = clock
@@ -1456,21 +1451,6 @@ public actor CodeContext<Connection: LanguageServerConnection> {
 internal enum CodeContextTiming {
     /// The number of milliseconds in the idle sleep of the index loop between two passes.
     static let indexLoopIdleSleepMilliseconds = 300
-
-    /// The number of minutes in `embedCallTimeout`.
-    static let embedCallTimeoutMinutes = 10
-
-    /// The longest time that one embed call of a context waits for the embedder of the host.
-    ///
-    /// The deadline is long on purpose. One call embeds one batch of
-    /// `TreeSitterWorker.defaultEmbeddingBatchSize` texts, and the first call of an embedder can
-    /// load, or download, its model. A slow call that times out is not lost: the pass skips its
-    /// files, and a later pass embeds them again. The deadline is for an embedder that does not
-    /// answer at all; `stop()` does not wait for it, because each call also ends at a cancel.
-    static let embedCallTimeout: Duration = .seconds(embedCallTimeoutMinutes * secondsPerMinute)
-
-    /// The number of seconds in a minute.
-    private static let secondsPerMinute = 60
 }
 
 extension CodeContext where Connection == ProcessLanguageServerConnection {

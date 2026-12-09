@@ -11,7 +11,7 @@ import Synchronization
 /// task of the test stays suspended after the test.
 struct StuckEmbedder: PooledEmbedding {
     /// The length of the vectors that a released call returns.
-    private static let vectorLength = 8
+    static let vectorLength = 8
 
     /// The gate that holds each call. A cancel does not open it.
     private let gate = AsyncGate()
