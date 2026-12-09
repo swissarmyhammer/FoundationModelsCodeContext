@@ -121,4 +121,55 @@ struct LspSupervisorShutdownDuringStartTests {
         #expect(!(await processState.isAlive), "the process of the new daemon must not run after the shutdown")
         #expect(clock.waiterCount == 0, "no health loop may sleep on the clock after the shutdown")
     }
+
+    /// A `shutdown()` that begins while a `start()` triggers the install of a missing server
+    /// starts no install: the installer runs zero times.
+    ///
+    /// The install trigger of the spawn round waits at a gate after it marks the daemon
+    /// `.installing` and before it starts the install task. The `shutdown()` begins there, then
+    /// the gate opens. An install task that the round started after that point would run the
+    /// installer (a package manager from the network) after the shutdown began.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aShutdownThatBeginsDuringTheInstallTriggerOfAStartStartsNoInstall() async throws {
+        try await withTemporaryWorkspace { root in
+            let gate = AsyncGate()
+            let arrivals = Counter()
+            let runner = FakeInstallRunner()
+            let supervisor = LspSupervisor<FakeLanguageServerConnection>(
+                workspaceRoot: root,
+                clock: ManualClock(),
+                autoInstall: .withoutFailureRecord,
+                installRunner: runner,
+                serverSpecs: { _ in [Self.missingServerSpec()] },
+                connectionFactory: fakeConnectionFactory(pid: Self.fakeServerPid, processState: ProcessState())
+            )
+            await supervisor.setInstallTriggerHookForTesting {
+                await arrivals.increment()
+                await gate.waitUntilOpen()
+            }
+
+            let start = Task { try await supervisor.start() }
+            try await Self.waitForTheSpawnAtTheGate(arrivals: arrivals)
+            let shutdown = Task { await supervisor.shutdown() }
+            try await Task.sleep(for: Self.settleWindow)
+            await gate.open()
+            await shutdown.value
+            _ = try? await start.value
+
+            #expect(await runner.invocations.isEmpty, "no install may start after a shutdown began")
+        }
+    }
+
+    /// Makes the spec of a server whose binary is on no search path, with an installer whose
+    /// tool, `true`, is on the PATH of each machine. The spy runner of the test does not run it.
+    /// - Returns: The spec, with a new command for each call.
+    private static func missingServerSpec() -> ServerSpec {
+        let command = "fake-missing-language-server-\(UUID().uuidString)"
+        return ServerSpec(
+            command: command,
+            languageIDs: ["fake"],
+            installHint: "install \(command) by hand",
+            installer: ServerSpec.InstallSpec(tool: "true")
+        )
+    }
 }

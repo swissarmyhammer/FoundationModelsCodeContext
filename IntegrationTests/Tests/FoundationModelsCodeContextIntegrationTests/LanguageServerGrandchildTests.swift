@@ -86,6 +86,7 @@ internal struct LanguageServerGrandchildTests {
             let spec = try GrandchildScript.serverSpec(steps: Self.serverSteps(pidFile: pidFile))
             let supervisor = LspSupervisor<ProcessLanguageServerConnection>(
                 workspaceRoot: root,
+                autoInstall: LspAutoInstall(isEnabled: false),
                 serverSpecs: { _ in [spec] },
                 connectionFactory: LSPDaemon<ProcessLanguageServerConnection>.processConnectionFactory()
             )

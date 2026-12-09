@@ -103,7 +103,7 @@ struct InstallFailureRecordTests {
     func aSecondInstallerSharingTheRecordDoesNotRunAFailedInstallerAgain() async throws {
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner()
-            let policy = LspAutoInstall(failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureRecordDirectory: directory)
             let spec = Self.serverSpec(command: Self.uniqueCommand("second-session"))
 
             let first = await ServerInstaller(policy: policy, runner: runner).install(spec: spec)
@@ -119,7 +119,7 @@ struct InstallFailureRecordTests {
     func aFailureOlderThanTheBackoffWindowRunsTheInstallerAgain() async throws {
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner()
-            let policy = LspAutoInstall(failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
             let spec = Self.serverSpec(command: Self.uniqueCommand("backoff-elapsed"))
 
             _ = await ServerInstaller(policy: policy, runner: runner, now: { Self.firstInstallTime }).install(spec: spec)
@@ -133,7 +133,7 @@ struct InstallFailureRecordTests {
     func aFailureInsideTheBackoffWindowDoesNotRunTheInstallerAgain() async throws {
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner()
-            let policy = LspAutoInstall(failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
             let spec = Self.serverSpec(command: Self.uniqueCommand("backoff-running"))
 
             _ = await ServerInstaller(policy: policy, runner: runner, now: { Self.firstInstallTime }).install(spec: spec)
@@ -147,7 +147,7 @@ struct InstallFailureRecordTests {
     func changedInstallerArgumentsRunTheInstallerAgain() async throws {
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner()
-            let policy = LspAutoInstall(failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureRecordDirectory: directory)
             let command = Self.uniqueCommand("changed-arguments")
 
             _ = await ServerInstaller(policy: policy, runner: runner).install(spec: Self.serverSpec(command: command))
@@ -162,7 +162,7 @@ struct InstallFailureRecordTests {
     func aSuccessClearsTheRecord() async throws {
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner()
-            let policy = LspAutoInstall(failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
             let spec = Self.serverSpec(command: Self.uniqueCommand("success-clears"))
 
             _ = await ServerInstaller(policy: policy, runner: runner, now: { Self.firstInstallTime }).install(spec: spec)
@@ -181,7 +181,7 @@ struct InstallFailureRecordTests {
     func theRecordHoldsTheFailureTimeTheExitCodeAndTheNpmErrorCode() async throws {
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner(output: Self.npmCertificateFailureOutput)
-            let policy = LspAutoInstall(failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureRecordDirectory: directory)
             let spec = Self.serverSpec(command: Self.uniqueCommand("record-content"))
 
             _ = await ServerInstaller(policy: policy, runner: runner, now: { Self.firstInstallTime }).install(spec: spec)
@@ -199,7 +199,7 @@ struct InstallFailureRecordTests {
         try await withTemporaryWorkspace { directory in
             let runner = FakeInstallRunner()
             await runner.updateResult(.failure(SimulatedTimeout()))
-            let policy = LspAutoInstall(failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureRecordDirectory: directory)
             let spec = Self.serverSpec(command: Self.uniqueCommand("thrown-run"))
 
             _ = await ServerInstaller(policy: policy, runner: runner).install(spec: spec)
@@ -217,7 +217,7 @@ struct InstallFailureRecordTests {
         try await withTemporaryWorkspace { directory in
             try Self.writeCorruptRecord(in: directory)
             let runner = FakeInstallRunner()
-            let policy = LspAutoInstall(failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureRecordDirectory: directory)
             let spec = Self.serverSpec(command: Self.uniqueCommand("corrupt-record"))
 
             let succeeded = await ServerInstaller(policy: policy, runner: runner).install(spec: spec)
@@ -251,7 +251,7 @@ struct InstallFailureRecordTests {
             let blockingFile = directory.appendingPathComponent("not-a-directory")
             try Data().write(to: blockingFile)
             let runner = await Self.failingRunner()
-            let policy = LspAutoInstall(failureRecordDirectory: blockingFile.appendingPathComponent("record"))
+            let policy = LspAutoInstall(isEnabled: true, failureRecordDirectory: blockingFile.appendingPathComponent("record"))
             let spec = Self.serverSpec(command: Self.uniqueCommand("unwritable-record"))
 
             let first = await ServerInstaller(policy: policy, runner: runner).install(spec: spec)
@@ -281,7 +281,7 @@ struct InstallFailureRecordTests {
         _ = CapturedLogRecords.handler
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner(output: Self.npmCertificateFailureOutput)
-            let policy = LspAutoInstall(failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
+            let policy = LspAutoInstall(isEnabled: true, failureBackoff: Self.shortBackoff, failureRecordDirectory: directory)
             let command = Self.uniqueCommand("skip-log")
             let spec = Self.serverSpec(command: command)
 
@@ -304,19 +304,19 @@ struct InstallFailureRecordTests {
 
     @Test
     func theDefaultBackoffWindowIsOneDay() {
-        #expect(LspAutoInstall().failureBackoff == .seconds(Self.defaultBackoffSeconds))
+        #expect(LspAutoInstall(isEnabled: true).failureBackoff == .seconds(Self.defaultBackoffSeconds))
     }
 
     @Test
     func theDefaultTimeoutIsFiveMinutes() {
         #expect(LspAutoInstall.defaultTimeout == .seconds(Self.defaultTimeoutSeconds))
-        #expect(LspAutoInstall().timeout == LspAutoInstall.defaultTimeout)
+        #expect(LspAutoInstall(isEnabled: true).timeout == LspAutoInstall.defaultTimeout)
     }
 
     @Test
     func theDefaultRecordDirectoryIsBelowTheUserCachesDirectory() throws {
         let caches = try #require(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
-        let directory = try #require(LspAutoInstall().failureRecordDirectory)
+        let directory = try #require(LspAutoInstall(isEnabled: true).failureRecordDirectory)
 
         #expect(directory.deletingLastPathComponent().standardizedFileURL == caches.standardizedFileURL)
         #expect(directory.lastPathComponent == "FoundationModelsCodeContext")

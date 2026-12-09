@@ -31,10 +31,11 @@ import FoundationModelsExtras
 /// ## What this file does and does not exercise
 ///
 /// The intent is the same as `CodeContextExample`: few dependencies, and compile verification. A real
-/// `swift run ManagerExample [parent] [query]` needs language servers on `PATH`. Like `CodeContext`, `CodeContextManager` auto-installs the missing server of a
-/// detected language by default and gives the same policy to each root it opens. Give
-/// `autoInstall: LspAutoInstall(isEnabled: false)` to opt out (see the "Language servers" section of the package
-/// README). This example uses the default.
+/// `swift run ManagerExample [parent] [query]` needs language servers on `PATH`. Like `CodeContext`, `CodeContextManager` takes a
+/// required `autoInstall:`, which the host states from the person's setting, and gives the same policy to each root it
+/// opens. This example states `LspAutoInstall(isEnabled: true)`, so the session start of each root installs the missing
+/// server of a detected language; give `LspAutoInstall(isEnabled: false)` to install none (see the "Language servers"
+/// section of the package README).
 
 /// Runs the whole walkthrough. The state lives in this function and not in top-level globals.
 ///
@@ -62,6 +63,8 @@ func runExample() async throws {
     let manager = await CodeContextManager(
         embedder: embedder,
         selection: selection,
+        // The person's "install language servers" setting; this example turns it on.
+        autoInstall: LspAutoInstall(isEnabled: true),
         eventSource: FSEventsFileEventSource(watcher: folderWatcher)
     )
 

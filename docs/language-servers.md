@@ -2,8 +2,8 @@
 
 `start()` finds the languages below the root directory, maps each language
 to its language server, and starts one daemon for each server binary. When a
-server binary is not on `$PATH`, `CodeContext` **installs it automatically
-by default**. It runs the native global installer of that ecosystem
+server binary is not on `$PATH` and the `autoInstall` policy is on,
+`CodeContext` **installs it automatically**. It runs the native global installer of that ecosystem
 (`rustup`, `go`, `pipx`, `npm`, or `brew`). Each command runs only if that
 installer tool is present. Then `CodeContext` does the check again and
 starts the server.
@@ -40,11 +40,22 @@ installation". A machine that already has TypeScript 7 as its global
 `typescript` keeps it, because `typescript-language-server` is on `$PATH` and
 no install runs. Run `npm install -g typescript@6` one time on that machine.
 
+## Who may cause an install
+
+The person's `autoInstall` setting governs each install, for each caller.
+When the setting is on, a start installs a missing server: the host's
+session start (`start()`), and each `startLanguageServers()`, whether a
+person or a model asks for it through the `codeContext` endpoint. When the
+setting is off, no start installs. The host states the setting from the
+person's choice; there is no default.
+
 ## How to control auto-install
 
 Give an `LspAutoInstall` when you construct a `CodeContext` or a
-`CodeContextManager`. With it you can stop auto-install, or change the
-maximum time an installation can run before it is a failure:
+`CodeContextManager`. The argument is required, and `isEnabled` has no
+default: the host states both from the person's setting. With it you can
+stop auto-install, or change the maximum time an installation can run before
+it is a failure:
 
 ```swift
 // Never auto-install; give install-hint-only guidance for each server.
@@ -61,14 +72,12 @@ let context = try await CodeContext(
 let manager = await CodeContextManager(
     embedder: embedder,
     selection: selection,
-    autoInstall: LspAutoInstall(timeout: .seconds(120)),
+    autoInstall: LspAutoInstall(isEnabled: true, timeout: .seconds(120)),
     eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
 )
 ```
 
-The default `LspAutoInstall()` is on and has a 300-second time limit for
-each installation. Callers that do not give the argument get auto-install
-with no code change.
+The default time limit of each installation is 300 seconds.
 
 An installation runs in the background: `start()` does not wait for it, and
 `stop()` stops it. A host that runs for a short time, for example an agent
@@ -120,6 +129,7 @@ let manager = await CodeContextManager(
     embedder: embedder,
     selection: selection,
     autoInstall: LspAutoInstall(
+        isEnabled: true,
         failureBackoff: .seconds(60 * 60),
         failureRecordDirectory: URL(fileURLWithPath: "/shared/cache/code-context")
     ),

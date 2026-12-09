@@ -236,9 +236,9 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     ///     to turn the watcher off. It has no default: the host gives
     ///     `FSEventsFileEventSource(watcher:)` with its one `FolderWatcher`, and tests inject
     ///     `FakeFileEventSource`.
-    ///   - autoInstall: The opt-out policy gating whether the supervisor may auto-install a
-    ///     `.notFound` server's binary via its `ServerSpec.installer`. Defaults to
-    ///     `LspAutoInstall()` (enabled, 300-second timeout); existing callers compile unchanged.
+    ///   - autoInstall: The policy gating whether the supervisor may auto-install a `.notFound`
+    ///     server's binary via its `ServerSpec.installer`, for each start of the language servers.
+    ///     It has no default: the host states it from the person's setting.
     ///   - installRunner: The process-running seam the supervisor's `ServerInstaller` drives.
     ///     Defaults to `ProcessInstallRunner()`; tests inject a scripted `FakeInstallRunner` so an
     ///     auto-install integration test never spawns (or has any real side effect from) a real
@@ -263,7 +263,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         selection: @escaping SelectionFactory,
         clock: any Clock<Duration> = ContinuousClock(),
         eventSource: (any FileEventSource)?,
-        autoInstall: LspAutoInstall = LspAutoInstall(),
+        autoInstall: LspAutoInstall,
         installRunner: any InstallRunner = ProcessInstallRunner(),
         metrics: CodeContextMetrics = CodeContextMetrics(),
         tracer: (any Tracer)? = nil,
@@ -1478,9 +1478,9 @@ extension CodeContext where Connection == ProcessLanguageServerConnection {
     ///     ids of the candidates. It is required, with no default and no `nil`: the host picks the
     ///     selection model, and this package ships none. A selection error is the error of
     ///     `searchCode(...)`. See `SelectionFactory`.
-    ///   - autoInstall: The opt-out policy gating whether the supervisor may auto-install a
-    ///     `.notFound` server's binary via its `ServerSpec.installer`. Defaults to
-    ///     `LspAutoInstall()` (enabled, 300-second timeout).
+    ///   - autoInstall: The policy gating whether the supervisor may auto-install a `.notFound`
+    ///     server's binary via its `ServerSpec.installer`, for each start of the language servers.
+    ///     It is required, with no default: the host states it from the person's setting.
     ///   - eventSource: The raw filesystem-change event source of the watcher. It is required,
     ///     with no default: this package makes no `FolderWatcher`. The host gives
     ///     `FSEventsFileEventSource(watcher:)` with the one `FolderWatcher` of its process, so the
@@ -1496,7 +1496,7 @@ extension CodeContext where Connection == ProcessLanguageServerConnection {
         rootDirectory: URL,
         embedder: PooledEmbedding?,
         selection: @escaping SelectionFactory,
-        autoInstall: LspAutoInstall = LspAutoInstall(),
+        autoInstall: LspAutoInstall,
         eventSource: (any FileEventSource)?,
         indexDirectory: URL? = nil
     ) async throws {

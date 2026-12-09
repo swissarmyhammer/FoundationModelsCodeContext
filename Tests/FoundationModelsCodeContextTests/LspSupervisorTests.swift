@@ -57,6 +57,7 @@ struct LspSupervisorTests {
             let supervisor = LspSupervisor<FakeLanguageServerConnection>(
                 workspaceRoot: root,
                 clock: ManualClock(),
+                autoInstall: LspAutoInstall(isEnabled: false),
                 connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
             )
 
@@ -87,6 +88,7 @@ struct LspSupervisorTests {
             let supervisor = LspSupervisor<FakeLanguageServerConnection>(
                 workspaceRoot: root,
                 clock: ManualClock(),
+                autoInstall: LspAutoInstall(isEnabled: false),
                 connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
             )
 
@@ -128,6 +130,7 @@ struct LspSupervisorTests {
             let supervisor = LspSupervisor<FakeLanguageServerConnection>(
                 workspaceRoot: root,
                 clock: ManualClock(),
+                autoInstall: LspAutoInstall(isEnabled: false),
                 connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
             )
 
@@ -148,6 +151,7 @@ struct LspSupervisorTests {
             let supervisor = LspSupervisor<FakeLanguageServerConnection>(
                 workspaceRoot: root,
                 clock: ManualClock(),
+                autoInstall: LspAutoInstall(isEnabled: false),
                 connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
             )
 
@@ -263,6 +267,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: clock,
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 1, processState: processState)
         )
         // Keyed under the real registry command so `Languages.module(forFileExtension:)`'s routing
@@ -284,6 +289,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: ManualClock(),
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
         )
 
@@ -296,6 +302,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: ManualClock(),
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
         )
 
@@ -318,6 +325,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: clock,
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 1, processState: processState)
         )
         await supervisor.insertDaemonForTesting(spec: Self.serverSpec(command: "true"), daemon: daemon)
@@ -355,6 +363,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: clock,
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 0, processState: ProcessState())
         )
         await supervisor.insertDaemonForTesting(spec: healthySpec, daemon: healthyDaemon)
@@ -397,6 +406,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: ManualClock(),
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
         )
 
@@ -427,6 +437,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: clock,
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 9, processState: processState)
         )
         await supervisor.insertDaemonForTesting(spec: Self.serverSpec(command: "true"), daemon: daemon)
@@ -463,6 +474,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: clock,
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 0, processState: ProcessState())
         )
         await supervisor.insertDaemonForTesting(spec: Self.serverSpec(command: "true"), daemon: daemonA)
@@ -521,6 +533,7 @@ struct LspSupervisorTests {
         let supervisor = LspSupervisor<GatedConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: clock,
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: gatedFactory
         )
         await supervisor.insertDaemonForTesting(spec: deadSpec, daemon: deadDaemon)

@@ -34,6 +34,7 @@ struct CodeContextE2ETests {
             embedder: embedder,
             selection: selection,
             eventSource: FakeFileEventSource(),
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
         )
     }

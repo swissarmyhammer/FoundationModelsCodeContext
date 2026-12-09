@@ -33,6 +33,7 @@ struct DiagnosticsReportPublicVisibilityTests {
                 rootDirectory: root,
                 embedder: FakeEmbedder(vectorLength: 8),
                 selection: unusedSelection,
+                autoInstall: LspAutoInstall(isEnabled: false),
                 eventSource: nil
             )
             try await context.start()

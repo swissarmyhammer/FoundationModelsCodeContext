@@ -36,7 +36,7 @@ struct ServerInstallerTests {
 
         #expect(succeeded)
         let invocations = await runner.invocations
-        #expect(invocations == [FakeInstallRunner.Invocation(tool: "true", arguments: ["--flag"], timeout: LspAutoInstall().timeout)])
+        #expect(invocations == [FakeInstallRunner.Invocation(tool: "true", arguments: ["--flag"], timeout: LspAutoInstall.defaultTimeout)])
     }
 
     @Test

@@ -45,11 +45,11 @@ import FoundationModelsExtras
 /// document the public surface of the package. It holds no library logic.
 ///
 ///   - Live LSP-backed ops and full indexing need the language servers of the
-///     workspace on `PATH`. By default `CodeContext` auto-installs a missing
-///     server for a detected language (opt out with
-///     `CodeContext(..., selection: selection, autoInstall: LspAutoInstall(isEnabled: false), eventSource: ...)`; see
-///     the "Language servers" section of the package README). Thus this example
-///     needs no extra code for this, and gives no `autoInstall:` argument.
+///     workspace on `PATH`. `autoInstall:` is required: the host states it from
+///     the person's setting. This example states `LspAutoInstall(isEnabled: true)`,
+///     so the session start (`start()`) installs a missing server for a detected
+///     language; give `LspAutoInstall(isEnabled: false)` to install none (see the
+///     "Language servers" section of the package README).
 ///
 /// Run with `swift run CodeContextExample [root] [query]`.
 
@@ -78,6 +78,8 @@ let context = try await CodeContext(
     rootDirectory: rootDirectory,
     embedder: embedder,
     selection: selection,
+    // The person's "install language servers" setting; this example turns it on.
+    autoInstall: LspAutoInstall(isEnabled: true),
     eventSource: FSEventsFileEventSource(watcher: folderWatcher)
 )
 try await context.start()

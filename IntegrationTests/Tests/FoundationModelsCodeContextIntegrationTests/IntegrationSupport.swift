@@ -136,6 +136,7 @@ func withLiveContext<T: Sendable>(
         embedder: FakeEmbedder(vectorLength: liveEmbeddingDimension),
         selection: unusedSelection,
         eventSource: nil,
+        autoInstall: LspAutoInstall(isEnabled: true),
         connectionFactory: connectionFactory
     )
     return try await withAsyncCleanup {

@@ -361,6 +361,7 @@ struct LiveOpsExtendedTests {
     ) async throws -> WorkspaceSymbolsResult {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: root, clock: ManualClock(),
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: 2, processState: ProcessState())
         )
         for server in servers {
@@ -477,6 +478,7 @@ struct LiveOpsExtendedTests {
         try await withTemporaryWorkspace { root in
             let supervisor = LspSupervisor<FakeLanguageServerConnection>(
                 workspaceRoot: root, clock: ManualClock(),
+                autoInstall: LspAutoInstall(isEnabled: false),
                 connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
             )
 
@@ -505,6 +507,7 @@ struct LiveOpsExtendedTests {
 
             let supervisor = LspSupervisor<FakeLanguageServerConnection>(
                 workspaceRoot: root, clock: ManualClock(),
+                autoInstall: LspAutoInstall(isEnabled: false),
                 connectionFactory: fakeConnectionFactory(pid: 42, processState: processState)
             )
             await supervisor.insertDaemonForTesting(spec: Self.serverSpec(command: "true"), daemon: daemon)
@@ -522,6 +525,7 @@ struct LiveOpsExtendedTests {
         try await withTemporaryWorkspace { root in
             let supervisor = LspSupervisor<FakeLanguageServerConnection>(
                 workspaceRoot: root, clock: ManualClock(),
+                autoInstall: LspAutoInstall(isEnabled: false),
                 connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
             )
 

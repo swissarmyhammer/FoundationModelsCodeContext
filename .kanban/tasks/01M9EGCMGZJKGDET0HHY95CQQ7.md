@@ -42,6 +42,22 @@ comments:
   id: 01m9egjb3at2mpg8xrfh5ekb8w
   text: The start/install rule and the autoInstall defaults are split out to ^a1tsvzd (no Extras dependency; it goes before the window). This card keeps the marks (personOnly/parentOnly with one-line reasons), the other required values, and the modelChanges(of:) paste.
   timestamp: 2026-12-09T23:00:12.010018+00:00
+- actor: claude-code
+  id: 01m9ej8jhr5g2rkyf85g24yfj5
+  text: |-
+    ### also: Extras `numbers-required` 8a4fddc (after safety-required)
+    - `GraphQLGate.check` requires `schema: GraphQLGateSchema`: build `GraphQLGateSchema(endpoint: self)` ONE time in CodeContextGraph.init and pass it at the doors' gate call (CodeContextGraph.swift ~244) and in the test (CodeContextGraphFieldMarksTests ~95, CodeContextGraphGateTests).
+    - `OperationTool` lost `retryCap:` (no use found in this repo by `git grep retryCap`).
+  timestamp: 2026-12-09T23:29:49.112011+00:00
+- actor: claude-code
+  id: 01m9ejc550ewrsrcvhctcjeapz
+  text: |-
+    ### marks — FINAL source: /tmp/sah-shared/model-change-rule.md (replaces the earlier rulings), rows 13-15 of model-change-table.md
+    - startLanguageServers, stopLanguageServers, rebuildIndex: personOnly false, parentOnly false — the behaviour of main before 2026-12-09 (no gate on the code endpoint then; a model and a child run could run all three). Do not narrow.
+    - The one-line reason in the code for each `false`: "as before 2026-12-09: a model/child run could run it (D100 (a))".
+    - parentOnly true for stop/rebuild is a FOR THE USER row, not built.
+    - Paste modelChanges(of:) output beside rows 13-15 before the merge.
+  timestamp: 2026-12-09T23:31:46.464853+00:00
 depends_on:
 - 01M9EER4W7VGCSX08SKBMZ1W43
 position_column: todo

@@ -25,10 +25,13 @@ import FoundationModelsRanker
 // `LanguageModel`. It is required.
 // `hostFolderWatcher` is the one `FolderWatcher` (FolderWatch) of your
 // process. The event source is required: give `nil` for no watch.
+// `autoInstall` is required too: the person's setting of whether a start of
+// the language servers installs a missing one.
 let context = try await CodeContext(
     rootDirectory: URL(fileURLWithPath: "/path/to/repo", isDirectory: true),
     embedder: embedder,
     selection: { _ in SelectionConfig(model: SystemLanguageModel.default) },
+    autoInstall: LspAutoInstall(isEnabled: personInstallsLanguageServers),
     eventSource: FSEventsFileEventSource(watcher: hostFolderWatcher)
 )
 try await context.start()  // monitor files, start LSP servers, start the index in the background
@@ -78,7 +81,8 @@ Above the indexed layer, `CodeContext` gives live LSP operations —
 `definition`, `hover`, `references`, `renameEdits`, and `codeActions` — and
 an `@Observable` `CodeContextState` (server status, index progress,
 diagnostics) that SwiftUI views can bind to. When a language server binary
-is missing, `CodeContext` installs it automatically by default. A failed
+is missing, `CodeContext` installs it when the person's `autoInstall`
+setting, which the host states, is on. A failed
 installation is recorded per user in
 `~/Library/Caches/FoundationModelsCodeContext/install-failures.json` and is
 not tried again for 24 hours; delete that file to try again now. See

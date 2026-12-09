@@ -106,7 +106,7 @@ enum BinaryLookup {
 /// The opt-out policy governing whether `ServerInstaller` may run a language server's
 /// machine-actionable installer (`ServerSpec.installer`) automatically.
 ///
-/// On by default. When a spec carries an `InstallSpec`, running its installer means running the
+/// The host states `isEnabled` from the person's setting; there is no default. When a spec carries an `InstallSpec`, running its installer means running the
 /// ecosystem's *native global installer* directly on the user's machine — `npm install -g`,
 /// `rustup component add`, `go install`, `pipx install`, or `brew install`, exactly the commands
 /// captured on each `ServerSpec.InstallSpec` (see `Languages/ServerSpec.swift`). That is a real,
@@ -148,7 +148,8 @@ public struct LspAutoInstall: Sendable, Equatable {
             .appendingPathComponent(failureRecordDirectoryName, isDirectory: true)
     }
 
-    /// Whether `ServerInstaller` may run a spec's installer automatically. Defaults to `true`.
+    /// Whether `ServerInstaller` may run a spec's installer automatically. It has no default: the
+    /// host states it from the person's setting.
     public var isEnabled: Bool
 
     /// How long one install command may run before it is treated as failed and force-terminated.
@@ -169,7 +170,8 @@ public struct LspAutoInstall: Sendable, Equatable {
 
     /// Creates an auto-install policy.
     /// - Parameters:
-    ///   - isEnabled: Whether auto-install is permitted. Defaults to `true`.
+    ///   - isEnabled: Whether auto-install is permitted. It has no default: the host states it from
+    ///     the person's setting.
     ///   - timeout: How long one install command may run before it is force-terminated as failed.
     ///     Defaults to `defaultTimeout` (300 seconds).
     ///   - failureBackoff: How long after a failed install the same installer command is not
@@ -177,7 +179,7 @@ public struct LspAutoInstall: Sendable, Equatable {
     ///   - failureRecordDirectory: The directory of the record of failed installs, or `nil` to
     ///     keep no record. Defaults to `defaultFailureRecordDirectory`.
     public init(
-        isEnabled: Bool = true,
+        isEnabled: Bool,
         timeout: Duration = defaultTimeout,
         failureBackoff: Duration = defaultFailureBackoff,
         failureRecordDirectory: URL? = defaultFailureRecordDirectory
@@ -463,14 +465,13 @@ actor ServerInstaller {
 
     /// Creates a server installer.
     /// - Parameters:
-    ///   - policy: The opt-out policy gating auto-install. Defaults to `LspAutoInstall()`
-    ///     (enabled, 300-second timeout, 24-hour failure backoff, record in the user caches
-    ///     directory).
+    ///   - policy: The policy gating auto-install. It has no default: the host states it from the
+    ///     person's setting.
     ///   - runner: The process-running seam. Defaults to `ProcessInstallRunner()`.
     ///   - now: Gives the current time for the failure record. Defaults to the system time;
     ///     tests give a fixed time.
     init(
-        policy: LspAutoInstall = LspAutoInstall(),
+        policy: LspAutoInstall,
         runner: any InstallRunner = ProcessInstallRunner(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {

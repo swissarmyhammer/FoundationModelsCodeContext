@@ -73,6 +73,10 @@ The management fields of the endpoint are the operations of the `code_index` too
 
 The endpoint has no trust check: a valid call has full access to each query and each mutation.
 
+## The install of a missing language server
+
+The person's `autoInstall` setting governs each install of a missing language server, for each caller. The host states it: `LspAutoInstall.init(isEnabled:)` and the `autoInstall:` of `CodeContext`, `CodeContextManager` and `LspSupervisor` have no default, so a host that forgets the setting does not compile, and never installs by accident. When the setting is on, a start installs a missing server, whether the host's session start (`start()`), a person, or a model (through the `codeContext` endpoint) asks for it. When it is off, no start installs. An install never starts after a `shutdown()` of the supervisor began.
+
 ## Retrieval and selection
 
 `searchCode` retrieves candidates, and then a language model selects from them. The host supplies both models. This package ships no model.

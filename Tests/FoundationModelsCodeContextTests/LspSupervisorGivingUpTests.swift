@@ -85,6 +85,7 @@ extension LspSupervisorTests {
         let supervisor = LspSupervisor<FakeLanguageServerConnection>(
             workspaceRoot: Self.workspaceRoot,
             clock: clock,
+            autoInstall: LspAutoInstall(isEnabled: false),
             connectionFactory: fakeConnectionFactory(pid: Self.givingUpPid, processState: ProcessState())
         )
         await supervisor.insertDaemonForTesting(

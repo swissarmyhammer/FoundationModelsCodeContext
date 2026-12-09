@@ -32,6 +32,7 @@ struct CodeContextManagerTests {
             embedder: embedder,
             selection: unusedSelection,
             eventSource: FakeFileEventSource(),
+            autoInstall: LspAutoInstall(isEnabled: false),
             indexDirectory: indexDirectory,
             connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
         )

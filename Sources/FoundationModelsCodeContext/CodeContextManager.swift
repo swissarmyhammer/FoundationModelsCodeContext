@@ -83,7 +83,7 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
     /// manager creates.
     private let eventSource: (any FileEventSource)?
 
-    /// The opt-out policy handed to every `CodeContext` this manager creates, gating whether that
+    /// The policy handed to every `CodeContext` this manager creates, gating whether that
     /// context's supervisor may auto-install a `.notFound` server's binary via its
     /// `ServerSpec.installer`.
     private let autoInstall: LspAutoInstall
@@ -133,9 +133,8 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
     ///     manager creates, or `nil` to turn the watcher of each context off. It has no default:
     ///     the host gives `FSEventsFileEventSource(watcher:)` with its one `FolderWatcher`, and
     ///     tests inject `FakeFileEventSource`.
-    ///   - autoInstall: The opt-out policy handed to every `CodeContext` this manager creates.
-    ///     Defaults to `LspAutoInstall()` (enabled, 300-second timeout); existing callers compile
-    ///     unchanged.
+    ///   - autoInstall: The policy handed to every `CodeContext` this manager creates. It has no
+    ///     default: the host states it from the person's setting.
     ///   - installRunner: The process-running seam handed to every `CodeContext` this manager
     ///     creates, which its supervisor's `ServerInstaller` drives. Defaults to
     ///     `ProcessInstallRunner()`; tests inject a scripted `FakeInstallRunner` so an auto-install
@@ -152,7 +151,7 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
         selection: @escaping SelectionFactory,
         clock: any Clock<Duration> = ContinuousClock(),
         eventSource: (any FileEventSource)?,
-        autoInstall: LspAutoInstall = LspAutoInstall(),
+        autoInstall: LspAutoInstall,
         installRunner: any InstallRunner = ProcessInstallRunner(),
         indexDirectory: (@Sendable (URL) -> URL)? = nil,
         tracer: (any Tracer)? = nil,
@@ -495,8 +494,9 @@ extension CodeContextManager where Connection == ProcessLanguageServerConnection
     ///     candidates. It is required, with no default and no `nil`: the host picks the selection
     ///     model, and this package ships none. A selection error is the error of `searchCode`.
     ///     See `SelectionFactory`.
-    ///   - autoInstall: The opt-out policy handed to every `CodeContext` this manager creates.
-    ///     Defaults to `LspAutoInstall()` (enabled, 300-second timeout).
+    ///   - autoInstall: The policy handed to every `CodeContext` this manager creates: whether each
+    ///     start of the language servers of a context installs a missing server. It is required,
+    ///     with no default: the host states it from the person's setting.
     ///   - eventSource: The raw filesystem-change event source of the watcher of each
     ///     `CodeContext` that this manager creates. It is required, with no default: this package
     ///     makes no `FolderWatcher`. The host gives `FSEventsFileEventSource(watcher:)` with the one
@@ -509,7 +509,7 @@ extension CodeContextManager where Connection == ProcessLanguageServerConnection
     public init(
         embedder: PooledEmbedding?,
         selection: @escaping SelectionFactory,
-        autoInstall: LspAutoInstall = LspAutoInstall(),
+        autoInstall: LspAutoInstall,
         eventSource: (any FileEventSource)?,
         indexDirectory: (@Sendable (URL) -> URL)? = nil
     ) async {

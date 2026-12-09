@@ -98,6 +98,13 @@ actor LspSupervisor<Connection: LanguageServerConnection> {
     /// `connectionFactory`, which `LSPDaemon.start()` only calls once its `$PATH` lookup succeeds.
     private var daemonConstructedHookForTesting: (@Sendable (ServerSpec) -> Void)?
 
+    /// Test-only hook that `triggerAutoInstallIfNeeded(spec:daemon:)` awaits after it marks a
+    /// `.notFound` daemon `.installing` and before it starts the install task.
+    ///
+    /// Test-only seam, like `daemonConstructedHookForTesting`: a test holds the trigger at this
+    /// suspension point to begin a `shutdown()` there, which no other seam can reach.
+    private var installTriggerHookForTesting: (@Sendable () async -> Void)?
+
     /// The in-flight `start()` spawn round, if one is running.
     ///
     /// `start()`'s body reads `managedDaemons` to compute which specs are new, then suspends for
@@ -150,8 +157,8 @@ actor LspSupervisor<Connection: LanguageServerConnection> {
     ///   - workspaceRoot: The workspace root passed to project detection and every daemon's `rootUri`.
     ///   - clock: The clock every managed daemon and this supervisor's health loops sleep against.
     ///     Defaults to `ContinuousClock()`; tests inject a `ManualClock`.
-    ///   - autoInstall: The opt-out policy gating whether a `.notFound` daemon's binary is ever
-    ///     auto-installed. Defaults to `LspAutoInstall()` (enabled, 300-second timeout).
+    ///   - autoInstall: The policy gating whether a `.notFound` daemon's binary is ever
+    ///     auto-installed. It has no default: the host states it from the person's setting.
     ///   - installRunner: The process-running seam `installer` drives. Defaults to
     ///     `ProcessInstallRunner()`; tests inject a scripted `FakeInstallRunner`.
     ///   - metrics: Goes to each daemon this supervisor creates, which records its restarts in it.
@@ -162,7 +169,7 @@ actor LspSupervisor<Connection: LanguageServerConnection> {
     init(
         workspaceRoot: URL,
         clock: any Clock<Duration> = ContinuousClock(),
-        autoInstall: LspAutoInstall = LspAutoInstall(),
+        autoInstall: LspAutoInstall,
         installRunner: any InstallRunner = ProcessInstallRunner(),
         metrics: CodeContextMetrics = CodeContextMetrics(),
         serverSpecs: @escaping ServerSpecsForProjects = ProjectDetection.serverSpecs(for:),
@@ -307,6 +314,10 @@ actor LspSupervisor<Connection: LanguageServerConnection> {
     /// minutes, so this must not block `start()` — tracked as `installTask` on that daemon's
     /// managed entry and cancelled+awaited by `shutdown()`, mirroring the per-daemon health-check
     /// tasks.
+    ///
+    /// The method suspends before it starts the task. When a `shutdown()` began meanwhile, or a
+    /// new daemon replaced this one, it starts no install: an install never starts after a
+    /// shutdown began, and never restarts a daemon that the shutdown stopped.
     /// - Parameters:
     ///   - spec: The spec the daemon was spawned from.
     ///   - daemon: The freshly spawned (and already-registered) daemon to check.
@@ -315,6 +326,8 @@ actor LspSupervisor<Connection: LanguageServerConnection> {
         guard await daemon.state() == .notFound else { return }
 
         await daemon.noteInstalling()
+        await installTriggerHookForTesting?()
+        guard acceptsNewDaemons, managedDaemons[spec.command]?.daemon === daemon else { return }
         managedDaemons[spec.command]?.installTask = startInstallTask(spec: spec, daemon: daemon)
     }
 
@@ -635,6 +648,15 @@ actor LspSupervisor<Connection: LanguageServerConnection> {
         daemonConstructedHookForTesting = hook
     }
 
+    /// Installs (or clears) `installTriggerHookForTesting`.
+    ///
+    /// Test-only seam; see `installTriggerHookForTesting`'s documentation.
+    /// - Parameter hook: Awaited once per install trigger, before the install task starts. Pass
+    ///   `nil` to remove a previously installed hook.
+    func setInstallTriggerHookForTesting(_ hook: (@Sendable () async -> Void)?) {
+        installTriggerHookForTesting = hook
+    }
+
     /// Directly inserts an already-configured daemon into this supervisor's managed fleet and
     /// starts its health-check loop, bypassing `start()`'s project-detection step.
     ///
@@ -685,14 +707,14 @@ extension LspSupervisor where Connection == ProcessLanguageServerConnection {
     ///   - workspaceRoot: The workspace root passed to project detection and every daemon's `rootUri`.
     ///   - clock: The clock every managed daemon and this supervisor's health loops sleep against.
     ///     Defaults to `ContinuousClock()`.
-    ///   - autoInstall: The opt-out policy gating whether a `.notFound` daemon's binary is ever
-    ///     auto-installed. Defaults to `LspAutoInstall()` (enabled, 300-second timeout).
+    ///   - autoInstall: The policy gating whether a `.notFound` daemon's binary is ever
+    ///     auto-installed. It has no default: the host states it from the person's setting.
     /// - Returns: A supervisor whose `connectionFactory` spawns real child processes via
     ///   `LSPDaemon.processConnectionFactory(clock:)`.
     static func production(
         workspaceRoot: URL,
         clock: any Clock<Duration> = ContinuousClock(),
-        autoInstall: LspAutoInstall = LspAutoInstall()
+        autoInstall: LspAutoInstall
     ) -> LspSupervisor {
         LspSupervisor(
             workspaceRoot: workspaceRoot,

@@ -39,6 +39,7 @@ struct ManagerQueriesTests {
             embedder: FakeEmbedder(vectorLength: 8),
             selection: selection,
             eventSource: FakeFileEventSource(),
+            autoInstall: LspAutoInstall(isEnabled: false),
             tracer: tracer,
             connectionFactory: fakeConnectionFactory(pid: 1, processState: ProcessState())
         )
