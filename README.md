@@ -89,7 +89,9 @@ let session = LanguageModelSession(tools: tools, instructions: instructions)
 ```
 
 Each tool fuses its operations into one schema. The model selects an operation
-with the `op` parameter, for example `get symbol`. `CodeContextTools.toolNames`
+with the `op` parameter, for example `search symbols`. A model sees only
+`search symbols`, `search code` and `detect projects`; each other operation is
+GraphQL only, a field of the group `code`. `CodeContextTools.toolNames`
 gives the three names, and `CodeContextTools.operationNames` gives the op
 strings of each tool. For each operation, each parameter and each alias, see
 [docs/tools.md](docs/tools.md).

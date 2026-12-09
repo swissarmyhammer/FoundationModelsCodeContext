@@ -10,7 +10,8 @@ import Operations
     verb: "get",
     noun: "callgraph",
     description: "Walk the call graph from one symbol: to the callers, to the callees, or in the two directions.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetCallgraphOperation {
     /// The symbol where the walk starts.

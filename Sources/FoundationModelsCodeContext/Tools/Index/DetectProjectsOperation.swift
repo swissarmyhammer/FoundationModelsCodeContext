@@ -10,7 +10,8 @@ import Operations
     verb: "detect",
     noun: "projects",
     description: "Find the marker file of each language in the workspace, for example Package.swift, and give one project for each language.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .both
 )
 internal struct DetectProjectsOperation {}
 

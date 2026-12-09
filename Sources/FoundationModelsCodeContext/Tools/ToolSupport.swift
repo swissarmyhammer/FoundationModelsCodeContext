@@ -162,7 +162,7 @@ internal enum ToolSupport {
     static func correctiveMessage(for error: CodeContextError) -> String? {
         switch error {
         case .embeddingDisabled:
-            "The embedding layer is off for this workspace, thus this operation is not available. Use `grep code` or `search symbol` instead."
+            "The embedding layer is off for this workspace, thus this operation is not available. Use `grep code` or `search symbols` instead."
         case .notFound(let reason):
             "Not found: \(reason). Make sure that the name or the path is correct, then try again."
         case .pattern(let reason):

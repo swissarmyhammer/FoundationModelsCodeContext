@@ -152,7 +152,7 @@ struct ToolSupportTests {
 
         #expect(message.contains("embedding layer is off"), "message: \(message)")
         #expect(message.contains("`grep code`"), "message: \(message)")
-        #expect(message.contains("`search symbol`"), "message: \(message)")
+        #expect(message.contains("`search symbols`"), "message: \(message)")
     }
 
     @Test

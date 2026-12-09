@@ -10,7 +10,8 @@ import Operations
     verb: "get",
     noun: "hover",
     description: "Give the type, the signature or the documentation of the symbol at a position in a file.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetHoverOperation {
     /// The file that holds the position.

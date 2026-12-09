@@ -10,13 +10,14 @@ import Operations
     verb: "search",
     noun: "code",
     description: "Find the code chunks that are near a free-text query. The rank uses the words of the text and the meaning of the text.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .both
 )
 internal struct SearchCodeOperation {
     /// The text to search for.
     @Guide(
         description:
-            "Text to search for: a symbol name for `get symbol` and `search symbol`, or free text for `search code`."
+            "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`."
     )
     @OperationParam(aliases: ["text", "q"])
     var query: String

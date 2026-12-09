@@ -10,7 +10,8 @@ import Operations
     verb: "get",
     noun: "rename_edits",
     description: "Give the edits of a rename of the symbol at a position in a file. The operation changes no file.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetRenameEditsOperation {
     /// The file that holds the position.

@@ -14,7 +14,8 @@ import Operations
     verb: "get",
     noun: "code_actions",
     description: "Find the code actions of a range in a file, for example a quick fix or a refactor.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetCodeActionsOperation {
     /// The file that holds the range.

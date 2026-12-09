@@ -11,13 +11,14 @@ import Operations
     noun: "symbol",
     description:
         "Find the symbols whose name matches the query, and give the location and the source text of each symbol. A `Class.member` query also finds a member that the class inherits from a base class, and a `module.Name` query finds `Name` in the file or directory `module`. With no match, `candidates` lists near names.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetSymbolOperation {
     /// The text to search for.
     @Guide(
         description:
-            "Text to search for: a symbol name for `get symbol` and `search symbol`, or free text for `search code`."
+            "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`."
     )
     @OperationParam(aliases: ["name", "symbol"])
     var query: String

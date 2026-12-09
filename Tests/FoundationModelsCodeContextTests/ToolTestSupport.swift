@@ -8,8 +8,11 @@ import Testing
 /// The shared helpers of the FoundationModels tool tests.
 ///
 /// Each tool test indexes a small fixture, makes its tool, and calls the tool
-/// as the model calls it. These helpers hold that shared work, so each suite
-/// gives only its own fixture and its own tool factory.
+/// as a host calls it, with `perform(_:)`: most operations are GraphQL only
+/// (`exposure: .graphQL`), so a model call of them gets the corrective of the
+/// group, and the host path runs each operation of the tool. These helpers
+/// hold that shared work, so each suite gives only its own fixture and its
+/// own tool factory.
 enum ToolTest {
     /// One tool call, and the expectation that its output must meet.
     typealias ExpectedCall<Expected> = (arguments: GeneratedContent, expected: Expected)
@@ -196,8 +199,9 @@ enum ToolTest {
         }
     }
 
-    /// Calls `tool` with the arguments of each call, and gives each raw
-    /// output to `check` with the expectation of its call.
+    /// Calls `tool` as a host calls it (`perform(_:)`) with the arguments of
+    /// each call, and gives each raw output to `check` with the expectation
+    /// of its call.
     ///
     /// - Parameters:
     ///   - calls: The tool calls and their expectations.
@@ -211,7 +215,7 @@ enum ToolTest {
         _ check: (String, Expected, GeneratedContent) throws -> Void
     ) async throws {
         for call in calls {
-            let output = try await tool.call(arguments: call.arguments)
+            let output = try await tool.perform(call.arguments)
             try check(output, call.expected, call.arguments)
         }
     }

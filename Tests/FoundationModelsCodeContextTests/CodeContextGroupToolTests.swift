@@ -25,14 +25,15 @@ struct CodeContextGroupToolTests {
         }
         """
 
-    /// A call that lists the symbols of the fixture.
-    private static let listCall = GeneratedContent(properties: ["op": "list symbol", "file": fixtureFile])
+    /// A call that searches the symbols of the fixture: an operation of the
+    /// model view of the tool.
+    private static let searchCall = GeneratedContent(properties: ["op": "search symbols", "query": "greet"])
 
-    /// A call with a verb alias of the tool: `lookup` is `get`.
-    private static let aliasCall = GeneratedContent(properties: ["op": "lookup symbol", "query": "greet"])
+    /// A call with a noun alias of the tool: `source` is `code`.
+    private static let aliasCall = GeneratedContent(properties: ["op": "search source", "query": "greet"])
 
     /// The op string that ``aliasCall`` runs.
-    private static let aliasedOperation = "get symbol"
+    private static let aliasedOperation = "search code"
 
     // MARK: - Tests
 
@@ -40,9 +41,9 @@ struct CodeContextGroupToolTests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aModelCallGivesTheResultOfTheToolBeneath() async throws {
         try await Self.withGroupTool { tool in
-            let result = try await tool.call(arguments: Self.listCall)
+            let result = try await tool.call(arguments: Self.searchCall)
 
-            #expect(result == (try await tool.operationTool.call(arguments: Self.listCall)))
+            #expect(result == (try await tool.operationTool.call(arguments: Self.searchCall)))
         }
     }
 
@@ -50,9 +51,9 @@ struct CodeContextGroupToolTests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aHostCallGivesTheResultOfTheToolBeneath() async throws {
         try await Self.withGroupTool { tool in
-            let result = try await tool.perform(Self.listCall)
+            let result = try await tool.perform(Self.searchCall)
 
-            #expect(result == (try await tool.operationTool.perform(Self.listCall)))
+            #expect(result == (try await tool.operationTool.perform(Self.searchCall)))
         }
     }
 
@@ -60,14 +61,14 @@ struct CodeContextGroupToolTests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aCallHasTheMountOfTheToolBeneath() async throws {
         try await Self.withGroupTool { tool in
-            #expect(tool.mount(for: Self.listCall) == tool.operationTool.mount(for: Self.listCall))
+            #expect(tool.mount(for: Self.searchCall) == tool.operationTool.mount(for: Self.searchCall))
         }
     }
 
-    /// The operation of a call with a verb alias is the operation that the
+    /// The operation of a call with a noun alias is the operation that the
     /// tool beneath runs for it.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func aVerbAliasFindsTheOperationOfTheToolBeneath() async throws {
+    func aNounAliasFindsTheOperationOfTheToolBeneath() async throws {
         try await Self.withGroupTool { tool in
             #expect(tool.operationDescriptor(for: Self.aliasCall)?.opString == Self.aliasedOperation)
         }

@@ -9,7 +9,8 @@ import Operations
     verb: "find",
     noun: "duplicates",
     description: "Find the code chunks that are near-duplicates of each other. You can compare the chunks of one file only.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct FindDuplicatesOperation {
     /// The file to compare, or `nil` for all the files.

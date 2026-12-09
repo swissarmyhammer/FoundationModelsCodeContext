@@ -67,7 +67,7 @@ struct CodeContextGraphTests {
 
     /// The noun of the standard search of the group `code`: the symbols that
     /// `search` (the root field `searchSymbols`) finds, and that the
-    /// operation `search symbol` of the tool finds.
+    /// operation `search symbols` of the tool finds.
     private static let searchNoun = NounAliasTable(singular: "symbol", plural: "symbols")
 
     /// The columns of ``searchNoun``: it has its search, and no other column

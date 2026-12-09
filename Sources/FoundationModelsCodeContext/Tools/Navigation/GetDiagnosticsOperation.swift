@@ -10,7 +10,8 @@ import Operations
     verb: "get",
     noun: "diagnostics",
     description: "Give the errors and the warnings of a scope: the working tree, one file or a glob, or the files that a commit changed.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetDiagnosticsOperation {
     /// The name of the scope to diagnose.

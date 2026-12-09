@@ -31,7 +31,7 @@ extension CodeContextGraphResolver {
     /// from it, thus a one-letter word finds only an equal word. A query
     /// with no plain word gives each symbol that passes its field terms and
     /// the filter. The fuzzy match of a name is the tool operation
-    /// `search symbol` and the field `symbol(name:)`.
+    /// `search symbols` and the field `symbol(name:)`.
     ///
     /// - Parameter arguments: The query, the filter and the page.
     /// - Returns: One page of the symbols, with the count of the matches and

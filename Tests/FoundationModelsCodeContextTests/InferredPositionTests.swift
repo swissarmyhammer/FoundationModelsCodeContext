@@ -82,7 +82,7 @@ struct InferredPositionTests {
                     try await context.definition(filePath: fixtureFile, line: line, character: character)
                 )
                 for call in arguments {
-                    let output = try await tool.call(arguments: call)
+                    let output = try await tool.perform(call)
                     let object = try #require(
                         try JSONSerialization.jsonObject(with: Data(output.utf8), options: .fragmentsAllowed) as? NSDictionary,
                         "output: \(output)"

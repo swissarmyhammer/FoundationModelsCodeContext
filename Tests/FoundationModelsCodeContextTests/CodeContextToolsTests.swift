@@ -36,6 +36,28 @@ struct CodeContextToolsTests {
     /// The number of operations of the `code_index` tool.
     private static let indexOperationCount = 6
 
+    /// The op strings of the model view of each tool (`exposure: .both`),
+    /// with the name of the tool as the key: the operations that a model
+    /// also sees in the noun tool `code` (Extras `docs/SHARED-SURFACES.md`,
+    /// "The unified namespace", part 2). Each other operation is GraphQL
+    /// only, so `code_navigation` has no model operation.
+    private static let expectedModelOperations: [String: [String]] = [
+        CodeSearchTool.name: ["search symbols", "search code"],
+        CodeNavigationTool.name: [],
+        CodeIndexTool.name: ["detect projects"],
+    ]
+
+    /// The noun that the exposure diagnostics of the group check read: the
+    /// symbols of the standard search of the group `code`.
+    private static let groupNoun = NounAliasTable(singular: "symbol", plural: "symbols")
+
+    /// The old op string of `search symbols`, which a model call still
+    /// selects.
+    private static let oldSearchSymbolsOp = "search symbol"
+
+    /// The op string of the fuzzy search of the symbols.
+    private static let searchSymbolsOp = "search symbols"
+
     /// The instructions of the session of
     /// `toolsCanBeRegisteredOnALanguageModelSession`.
     private static let sessionInstructions = "Test session"
@@ -144,6 +166,50 @@ struct CodeContextToolsTests {
                     "tool: \(fused.name)"
                 )
             }
+        }
+    }
+
+    // MARK: - The exposure
+
+    /// The group check gives no exposure diagnostic for any tool: each
+    /// operation states its exposure.
+    @Test
+    func eachOperationStatesItsExposure() async throws {
+        try await Self.withTools { tools in
+            let groups = tools.compactMap { tool in tool as? any GraphQLCatalogGroupProviding }.flatMap(\.graphQLGroups)
+            let group = try #require(groups.first)
+            let diagnostics = tools.compactMap { tool in tool as? any OperationDescribing }.flatMap { tool in
+                GraphQLCatalogGroupConformance.diagnostics(group: group, tool: tool, noun: Self.groupNoun)
+            }
+
+            #expect(diagnostics == [])
+        }
+    }
+
+    /// The model view of each tool has only its operations with the
+    /// exposure `.both`.
+    @Test
+    func theModelViewOfEachToolIsItsOperationsOfBothSurfaces() async throws {
+        try await Self.withTools { tools in
+            let modelViews = Dictionary(
+                uniqueKeysWithValues: tools.compactMap { tool in tool as? any OperationDescribing }.map { tool in
+                    (tool.name, tool.modelOperationDescriptors.map(\.opString))
+                })
+
+            #expect(modelViews == Self.expectedModelOperations)
+        }
+    }
+
+    /// A model call of the old op string `search symbol` runs
+    /// `search symbols`.
+    @Test
+    func theOldSearchSymbolOpRunsSearchSymbols() async throws {
+        try await Self.withTools { tools in
+            let tool = try #require(tools.first { tool in tool.name == CodeSearchTool.name } as? any OperationDescribing)
+            let descriptor = tool.operationDescriptor(
+                for: GeneratedContent(properties: ["op": Self.oldSearchSymbolsOp, "query": "greet"]))
+
+            #expect(descriptor?.opString == Self.searchSymbolsOp)
         }
     }
 

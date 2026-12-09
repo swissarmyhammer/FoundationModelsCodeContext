@@ -9,7 +9,8 @@ import Operations
     verb: "get",
     noun: "definition",
     description: "Find the place where the program declares the symbol at a position in a file.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetDefinitionOperation {
     /// The file that holds the position.

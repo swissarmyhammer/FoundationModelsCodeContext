@@ -10,7 +10,8 @@ import Operations
     noun: "lsp",
     description: "Start the language servers of the workspace again after `stop lsp`. The workspace detects its projects again and installs a missing server when the auto install is on.",
     // The auto install of a missing server runs a package manager (brew, npm, pipx, go install): network.
-    facts: [.change, .network]
+    facts: [.change, .network],
+    exposure: .graphQL
 )
 internal struct StartLspOperation {}
 

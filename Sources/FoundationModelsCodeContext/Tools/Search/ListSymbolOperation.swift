@@ -9,7 +9,8 @@ import Operations
     verb: "list",
     noun: "symbol",
     description: "Give each symbol of one file, with its location, in the order of the file, as `{ file, symbols }`.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct ListSymbolOperation {
     /// The file whose symbols to give.

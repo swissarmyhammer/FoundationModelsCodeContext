@@ -23,6 +23,26 @@ host needs no other import.
 | `code_navigation` | 10 | Move through the code from a position in a file. |
 | `code_index` | 6 | Report the state of the index and of the language servers, stop and start the language servers, and rebuild the index. |
 
+## What a model sees, and what GraphQL gives
+
+Each operation states its exposure (FoundationModelsExtras
+`docs/SHARED-SURFACES.md`, "The unified namespace", part 1). A model sees only
+the operations with the exposure `.both`, the model view of each tool. Each
+other operation has the exposure `.graphQL`: it is a field of the group `code`
+of the GraphQL namespace, and a model call of it gets a corrective that names
+the group and the `graphql` tool. The host still runs each operation with
+`perform(_:)`.
+
+| Tool | The model view (`.both`) | GraphQL only (`.graphQL`) |
+|---|---|---|
+| `code_search` | `search symbols`, `search code` | each other operation |
+| `code_navigation` | none: a host does not mount it (`hasModelOperations` is `false`) | each operation |
+| `code_index` | `detect projects` | each other operation |
+
+The field marks of the endpoint `codeContext` come from the field view of each
+tool, the operations with the exposure `.graphQL` or `.both`, so the rule gate
+reads the op string and the facts of each field.
+
 `make` also takes `includesSchemaInInstructions`. It is `true` by default. Make
 it `false` when the host gives the operations to the model in its own
 instructions.
@@ -47,6 +67,9 @@ again.
 - An op string and a parameter name ignore the letter case, `_` and `-`. Thus
   `get type_definition`, `get typeDefinition`, `GET TYPE-DEFINITION` and
   `get typedefinition` all select the same operation.
+- A noun matches in either number when no operation has the noun as given.
+  Thus `search symbol` selects `search symbols`, and `get symbols` selects
+  `get symbol`.
 - The verb and the noun can be in the two orders. Thus `get typedefinition` and
   `type_definition get` select the same operation.
 - Each tool also accepts the verb aliases and the noun aliases of its tables
@@ -76,7 +99,7 @@ again.
 | Op string | What it does |
 |---|---|
 | `get symbol` | Find the symbols whose name matches the query. Each result gives the location and the source text. |
-| `search symbol` | Find the symbols whose name is near the query, with a fuzzy match. |
+| `search symbols` | Find the symbols whose name is near the query, with a fuzzy match. |
 | `list symbol` | Give each symbol of one file, in the order of the file. |
 | `get callgraph` | Walk the call graph from one symbol. |
 | `get blastradius` | Find the symbols and the files that a change can affect. The scope is file (one file, one symbol of that file, or the files of a glob), working (each file that the working tree changes) or sha (the files that a commit changes). |
@@ -91,9 +114,9 @@ again.
 |---|---|---|---|---|
 | `get symbol` | `query` | `name`, `symbol` | yes | The symbol name to search for. |
 | `get symbol` | `maxResults` | `limit`, `max` | no (default 50) | The maximum number of results. |
-| `search symbol` | `query` | `name`, `symbol` | yes | The symbol name to search for. |
-| `search symbol` | `kind` | `symbolKind`, `type` | no (all the kinds) | One of function, method, type or other. |
-| `search symbol` | `maxResults` | `limit`, `max` | no (default 50) | The maximum number of results. |
+| `search symbols` | `query` | `name`, `symbol` | yes | The symbol name to search for. |
+| `search symbols` | `kind` | `symbolKind`, `type` | no (all the kinds) | One of function, method, type or other. |
+| `search symbols` | `maxResults` | `limit`, `max` | no (default 50) | The maximum number of results. |
 | `list symbol` | `file` | `path`, `filePath`, `filename` | yes | The file whose symbols to give. |
 | `get callgraph` | `symbol` | `name`, `locator` | yes | A symbol name, or a `<file>:<line>:<column>` locator. |
 | `get callgraph` | `direction` | `dir` | no (default outbound) | One of inbound (to the callers), outbound (to the callees) or both. |
@@ -129,7 +152,6 @@ again.
 
 | Noun alias | Real noun |
 |---|---|
-| `symbols` | `symbol` |
 | `graph` | `callgraph` |
 | `calls` | `callgraph` |
 | `impact` | `blastradius` |

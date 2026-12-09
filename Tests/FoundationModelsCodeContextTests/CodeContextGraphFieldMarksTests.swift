@@ -1,5 +1,6 @@
 import FoundationModelsExtras
 import GraphQL
+import Operations
 import Testing
 
 @testable import FoundationModelsCodeContext
@@ -44,6 +45,12 @@ struct CodeContextGraphFieldMarksTests {
         "Position.codeActions": "get code_actions",
         "Position.renameEdits": "get rename_edits",
     ]
+
+    /// The coordinate of the root field of the hover of a position.
+    private static let hoverCoordinate = "Query.hover"
+
+    /// The description of the tool of ``aToolOnlyOperationGivesNoMark()``.
+    private static let toolOnlyToolDescription = "A tool with a tool-only hover."
 
     // MARK: - Group check
 
@@ -144,6 +151,24 @@ struct CodeContextGraphFieldMarksTests {
             }
 
             #expect(acting == [])
+        }
+    }
+
+    // MARK: - The field view
+
+    /// The marks read the field view of each tool: a field whose operation a
+    /// tool gives a model only (`exposure: .tool`) gets no mark.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aToolOnlyOperationGivesNoMark() async throws {
+        try await CodeContextGraphTests.withGraph { graph, context in
+            let tool = try OperationTool(
+                name: CodeNavigationTool.name, description: Self.toolOnlyToolDescription,
+                context: CodeContextToolContext(operating: context),
+                operations: [AnyOperation(ToolOnlyHoverOperation.self)])
+
+            let marks = CodeContextGraph.marks(of: graph.group(marks: .none), tools: [tool])
+
+            #expect(marks[Self.hoverCoordinate] == nil)
         }
     }
 

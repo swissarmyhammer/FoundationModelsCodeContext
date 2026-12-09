@@ -9,7 +9,8 @@ import Operations
     verb: "get",
     noun: "lsp_status",
     description: "Give the state of each language server that the workspace manages.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetLspStatusOperation {}
 

@@ -224,8 +224,8 @@ struct CodeIndexToolTests {
     @Test
     func anInvalidLayerGivesTheCorrectiveOutput() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "rebuild index", "layer": Self.invalidLayerName])
+            let output = try await tool.perform(
+                GeneratedContent(properties: ["op": "rebuild index", "layer": Self.invalidLayerName])
             )
 
             #expect(try ToolTest.decodedString(output) == Self.invalidLayerMessage)

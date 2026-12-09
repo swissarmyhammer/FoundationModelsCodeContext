@@ -10,7 +10,8 @@ import Operations
     verb: "get",
     noun: "type_definition",
     description: "Find the place where the program declares the type of the symbol at a position in a file.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetTypeDefinitionOperation {
     /// The file that holds the position.

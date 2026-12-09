@@ -39,7 +39,7 @@ extension CodeContextGraph {
     /// only finds the column of a position and leaves each navigation call to
     /// a field below it.
     static let markOperations: [String: [String]] = [
-        GraphQLCatalogGroup.Standard.search: [SearchSymbolOperation.opString],
+        GraphQLCatalogGroup.Standard.search: [SearchSymbolsOperation.opString],
         "hover": [GetHoverOperation.opString],
         "definition": [GetDefinitionOperation.opString],
         "symbols": [ListSymbolOperation.opString],
@@ -87,42 +87,65 @@ extension CodeContextGraph {
         "Position.renameEdits": GetRenameEditsOperation.opString,
     ]
 
-    /// The tools whose operations do the work of the fields, each with the
-    /// descriptors of its operations, which hold the declared facts.
-    private static let markTools: [(name: String, descriptors: [OperationDescriptor])] = [
-        (CodeSearchTool.name, OperationDescriptor.descriptors(of: CodeSearchTool.operations())),
-        (CodeNavigationTool.name, OperationDescriptor.descriptors(of: CodeNavigationTool.operations())),
-        (CodeIndexTool.name, OperationDescriptor.descriptors(of: CodeIndexTool.operations())),
-    ]
+    /// Makes the tools whose operations do the work of the fields, over the
+    /// operations of the endpoint. The marks read the field view of each tool
+    /// (`OperationDescribing.fieldOperationDescriptors`), the operations that
+    /// state the exposure `.graphQL` or `.both`, with the declared facts.
+    ///
+    /// - Parameter operating: The operations that each query of the endpoint
+    ///   calls.
+    /// - Returns: The `code_search`, `code_navigation` and `code_index` tools.
+    /// - Throws: `SchemaFusionError` or `GenerationSchema.SchemaError` when
+    ///   the schema fusion of a tool fails.
+    static func markTools(operating: any CodeContextOperating) throws -> [any OperationDescribing] {
+        let context = CodeContextToolContext(operating: operating)
+        return [
+            try CodeSearchTool.make(context: context),
+            try CodeNavigationTool.make(context: context),
+            try CodeIndexTool.make(context: context),
+        ]
+    }
 
-    /// Gives the marks of the endpoint and of its group: the marks that the
-    /// group derives from the operations of the three tools
+    /// Gives the marks of the endpoint and of its group from the field view
+    /// of each tool: the marks that the group derives from the operations of
+    /// the field views
     /// (`GraphQLCatalogGroup.derivedFieldMarks(toolName:descriptors:operations:)`),
     /// a mark with no operation for each field of ``unmarkedReadFields``, and
-    /// the mark of each field of ``contentFieldOperations``.
+    /// the mark of each field of ``contentFieldOperations``. An operation
+    /// with the exposure `.tool` is in no field view, thus its field gets no
+    /// mark from it.
     ///
-    /// - Parameter group: The group of the endpoint with no marks.
+    /// - Parameters:
+    ///   - group: The group of the endpoint with no marks.
+    ///   - tools: The tools whose operations do the work of the fields
+    ///     (``markTools(operating:)``).
     /// - Returns: The marks.
-    static func marks(of group: GraphQLCatalogGroup) -> GraphQLFieldMarks {
-        let derived = markTools.reduce(into: [String: GraphQLFieldMark]()) { marks, tool in
+    static func marks(of group: GraphQLCatalogGroup, tools: [any OperationDescribing]) -> GraphQLFieldMarks {
+        let fieldViews = tools.map { tool in (name: tool.name, descriptors: tool.fieldOperationDescriptors) }
+        let derived = fieldViews.reduce(into: [String: GraphQLFieldMark]()) { marks, view in
             marks.merge(
-                group.derivedFieldMarks(toolName: tool.name, descriptors: tool.descriptors, operations: markOperations)
+                group.derivedFieldMarks(toolName: view.name, descriptors: view.descriptors, operations: markOperations)
             ) { first, _ in first }
         }
         let reads = unmarkedReadFields.map { field in ("\(queryRoot).\(field)", GraphQLFieldMark()) }
         return GraphQLFieldMarks(
-            derived.merging(reads) { derived, _ in derived }.merging(contentMarks()) { derived, _ in derived })
+            derived.merging(reads) { derived, _ in derived }.merging(contentMarks(of: fieldViews)) { derived, _ in
+                derived
+            })
     }
 
     /// Gives the mark of each field of ``contentFieldOperations``: its
-    /// operation, from the tool that declares it.
+    /// operation, from the field view of the tool that declares it.
     ///
+    /// - Parameter fieldViews: The name and the field view of each tool.
     /// - Returns: The marks, by the coordinate of the field.
-    private static func contentMarks() -> [String: GraphQLFieldMark] {
+    private static func contentMarks(
+        of fieldViews: [(name: String, descriptors: [OperationDescriptor])]
+    ) -> [String: GraphQLFieldMark] {
         contentFieldOperations.compactMapValues { opString in
-            markTools.lazy.compactMap { tool in
-                tool.descriptors.first { descriptor in descriptor.opString == opString }.map { descriptor in
-                    GraphQLFieldOperation(tool: tool.name, descriptor: descriptor)
+            fieldViews.lazy.compactMap { view in
+                view.descriptors.first { descriptor in descriptor.opString == opString }.map { descriptor in
+                    GraphQLFieldOperation(tool: view.name, descriptor: descriptor)
                 }
             }.first.map { operation in GraphQLFieldMark(operations: [operation]) }
         }

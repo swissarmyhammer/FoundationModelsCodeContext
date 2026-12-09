@@ -34,7 +34,7 @@ struct CodeSearchToolTests {
 
     /// The shared description of the `query` parameter.
     private static let queryDescription =
-        "Text to search for: a symbol name for `get symbol` and `search symbol`, or free text for `search code`."
+        "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`."
 
     /// The shared description of the `symbol` parameter.
     private static let symbolDescription =
@@ -109,7 +109,7 @@ struct CodeSearchToolTests {
             #expect(tool.name == "code_search")
             #expect(
                 tool.operations.map(\.opString) == [
-                    "get symbol", "search symbol", "list symbol", "get callgraph", "get blastradius",
+                    "get symbol", "search symbols", "list symbol", "get callgraph", "get blastradius",
                     "grep code", "search code", "find duplicates", "query ast",
                 ]
             )
@@ -141,7 +141,7 @@ struct CodeSearchToolTests {
                     ),
                     (
                         GeneratedContent(properties: [
-                            "op": "search symbol", "query": "helper", "kind": "Function", "maxResults": 1,
+                            "op": "search symbols", "query": "helper", "kind": "Function", "maxResults": 1,
                         ]),
                         try TestJSON.encodedText(matches)
                     ),
@@ -192,7 +192,7 @@ struct CodeSearchToolTests {
                         try TestJSON.encodedText(symbol)
                     ),
                     (
-                        GeneratedContent(properties: ["op": "search symbol", "query": "greet"]),
+                        GeneratedContent(properties: ["op": "search symbols", "query": "greet"]),
                         try TestJSON.encodedText(matches)
                     ),
                 ],
@@ -395,8 +395,8 @@ struct CodeSearchToolTests {
     @Test
     func anUnknownSymbolForGetCallgraphGivesACorrectiveString() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get callgraph", "symbol": "noSuchSymbol"])
+            let output = try await tool.perform(
+                GeneratedContent(properties: ["op": "get callgraph", "symbol": "noSuchSymbol"])
             )
 
             #expect(
@@ -409,8 +409,8 @@ struct CodeSearchToolTests {
     @Test
     func anInvalidDirectionGivesACorrectiveString() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.call(
-                arguments: GeneratedContent(properties: [
+            let output = try await tool.perform(
+                GeneratedContent(properties: [
                     "op": "get callgraph", "symbol": "greet", "direction": "sideways",
                 ])
             )
@@ -475,8 +475,8 @@ struct CodeSearchToolTests {
     @Test
     func getBlastradiusWithAnInvalidScopeGivesACorrectiveString() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get blastradius", "scope": "everything"])
+            let output = try await tool.perform(
+                GeneratedContent(properties: ["op": "get blastradius", "scope": "everything"])
             )
 
             #expect(
@@ -488,11 +488,12 @@ struct CodeSearchToolTests {
 
     // MARK: - The fused schema
 
+    /// Each operation of the tool that has a shared parameter gives it the
+    /// shared text, also an operation that is GraphQL only and thus not in
+    /// the fused schema of the model.
     @Test
     func sharedParameterDescriptionsAreTheSharedText() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let schema = try TestJSON.encodedObject(tool.parameters)
-            let properties = try #require(schema["properties"] as? [String: Any])
             let descriptions: [(name: String, expected: String)] = [
                 (name: "query", expected: Self.queryDescription),
                 (name: "symbol", expected: Self.symbolDescription),
@@ -500,20 +501,47 @@ struct CodeSearchToolTests {
             ]
 
             for parameter in descriptions {
-                let property = try #require(properties[parameter.name] as? [String: Any], "parameter: \(parameter.name)")
-                #expect(property["description"] as? String == parameter.expected, "parameter: \(parameter.name)")
+                let texts = Set(
+                    tool.operationDescriptors.flatMap(\.parameters).filter { $0.name == parameter.name }.map(\.description))
+                #expect(texts == [parameter.expected], "parameter: \(parameter.name)")
             }
         }
     }
 
+    /// The fused schema of the model gives `query`, the parameter of the
+    /// model view, with the shared text.
     @Test
-    func fusedSchemaHasAstQueryParameter() async throws {
+    func theFusedSchemaGivesTheSharedQueryText() async throws {
         try await Self.withIndexedTool { tool, _ in
             let schema = try TestJSON.encodedObject(tool.parameters)
             let properties = try #require(schema["properties"] as? [String: Any])
-            let astQuery = try #require(properties["astQuery"] as? [String: Any])
+            let query = try #require(properties["query"] as? [String: Any])
 
-            #expect(astQuery["description"] as? String == Self.astQueryDescription)
+            #expect(query["description"] as? String == Self.queryDescription)
+        }
+    }
+
+    /// `query ast` takes its S-expression in `astQuery`, with its own text.
+    @Test
+    func queryAstHasTheAstQueryParameter() async throws {
+        try await Self.withIndexedTool { tool, _ in
+            let queryAst = try #require(tool.operationDescriptors.first { $0.opString == "query ast" })
+            let astQuery = try #require(queryAst.parameters.first { $0.name == "astQuery" })
+
+            #expect(astQuery.description == Self.astQueryDescription)
+        }
+    }
+
+    /// The fused schema of the model has no parameter of a GraphQL-only
+    /// operation: `query ast` is not in the model view, so `astQuery` is not
+    /// in the schema.
+    @Test
+    func theFusedSchemaHasNoParameterOfAGraphQLOnlyOperation() async throws {
+        try await Self.withIndexedTool { tool, _ in
+            let schema = try TestJSON.encodedObject(tool.parameters)
+            let properties = try #require(schema["properties"] as? [String: Any])
+
+            #expect(properties["astQuery"] == nil)
         }
     }
 
@@ -672,8 +700,8 @@ struct CodeSearchToolTests {
     @Test
     func anInvalidGrepPatternGivesACorrectiveString() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "grep code", "pattern": "("])
+            let output = try await tool.perform(
+                GeneratedContent(properties: ["op": "grep code", "pattern": "("])
             )
             let message = try ToolTest.decodedString(output)
 
@@ -685,8 +713,8 @@ struct CodeSearchToolTests {
     @Test
     func anInvalidAstQueryGivesACorrectiveString() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.call(
-                arguments: GeneratedContent(properties: [
+            let output = try await tool.perform(
+                GeneratedContent(properties: [
                     "op": "query ast", "language": Self.fixtureLanguage, "astQuery": "(not_a_valid_node_type @x)",
                 ])
             )

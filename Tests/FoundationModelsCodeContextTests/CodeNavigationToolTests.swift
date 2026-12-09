@@ -303,16 +303,22 @@ struct CodeNavigationToolTests {
 
     // MARK: - The corrective output
 
+    /// A host call with no `line` is refused with the missing parameter
+    /// `line`: `get hover` is GraphQL only, so the host path runs it, and that
+    /// path throws the refusal.
     @Test
-    func aMissingLineGivesTheCorrectiveOutput() async throws {
+    func aMissingLineIsRefusedWithTheMissingParameter() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.call(
-                arguments: GeneratedContent(properties: [
-                    "op": "get hover", "file": Self.fixtureFile, "character": Self.toolCharacter,
-                ])
-            )
-
-            #expect(output == "Missing required parameter(s): line.")
+            await #expect {
+                try await tool.perform(
+                    GeneratedContent(properties: [
+                        "op": "get hover", "file": Self.fixtureFile, "character": Self.toolCharacter,
+                    ])
+                )
+            } throws: { error in
+                guard case OperationError.missingRequired(let parameters) = error else { return false }
+                return parameters == ["line"]
+            }
         }
     }
 
@@ -461,7 +467,7 @@ struct CodeNavigationToolTests {
                         inboundCalls
                     ),
                     (
-                        GeneratedContent(properties: ["op": "search symbol", "query": Self.symbolQuery]),
+                        GeneratedContent(properties: ["op": "search symbols", "query": Self.symbolQuery]),
                         workspaceSymbols
                     ),
                     (
@@ -481,17 +487,17 @@ struct CodeNavigationToolTests {
     @Test
     func theDiagnosticsScopeAndSeverityGiveTheCorrectiveOutput() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let missingFile = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get diagnostics", "scope": "file"])
+            let missingFile = try await tool.perform(
+                GeneratedContent(properties: ["op": "get diagnostics", "scope": "file"])
             )
-            let missingSha = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get diagnostics", "scope": "sha"])
+            let missingSha = try await tool.perform(
+                GeneratedContent(properties: ["op": "get diagnostics", "scope": "sha"])
             )
-            let unknownScope = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get diagnostics", "scope": "bogus"])
+            let unknownScope = try await tool.perform(
+                GeneratedContent(properties: ["op": "get diagnostics", "scope": "bogus"])
             )
-            let unknownSeverity = try await tool.call(
-                arguments: GeneratedContent(properties: [
+            let unknownSeverity = try await tool.perform(
+                GeneratedContent(properties: [
                     "op": "get diagnostics", "scope": "file", "file": Self.fixtureFile, "severity": "loud",
                 ])
             )
@@ -534,11 +540,11 @@ struct CodeNavigationToolTests {
     func theDiagnosticsAndTheBlastRadiusGiveOneMessageForTheScopeFileWithNoFile() async throws {
         try await Self.withIndexedTool { tool, context in
             let search = try CodeSearchTool.make(context: CodeContextToolContext(operating: context))
-            let diagnostics = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get diagnostics", "scope": "file"])
+            let diagnostics = try await tool.perform(
+                GeneratedContent(properties: ["op": "get diagnostics", "scope": "file"])
             )
-            let blastRadius = try await search.call(
-                arguments: GeneratedContent(properties: ["op": "get blastradius", "scope": "file"])
+            let blastRadius = try await search.perform(
+                GeneratedContent(properties: ["op": "get blastradius", "scope": "file"])
             )
 
             #expect(try ToolTest.decodedString(diagnostics) == (try ToolTest.decodedString(blastRadius)))
@@ -548,11 +554,11 @@ struct CodeNavigationToolTests {
     @Test
     func aGitFailureGivesTheCorrectiveOutput() async throws {
         try await Self.withIndexedTool { tool, _ in
-            let workingTree = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get diagnostics", "scope": "working"])
+            let workingTree = try await tool.perform(
+                GeneratedContent(properties: ["op": "get diagnostics", "scope": "working"])
             )
-            let unknownCommit = try await tool.call(
-                arguments: GeneratedContent(properties: [
+            let unknownCommit = try await tool.perform(
+                GeneratedContent(properties: [
                     "op": "get diagnostics", "scope": "sha", "sha": Self.badSha,
                 ])
             )

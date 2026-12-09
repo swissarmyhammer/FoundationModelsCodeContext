@@ -1,22 +1,23 @@
 import FoundationModels
 import Operations
 
-/// The `search symbol` operation of the `code_search` tool.
+/// The `search symbols` operation of the `code_search` tool.
 ///
 /// It finds the symbols whose name is near `query`, with a fuzzy match, and
 /// can keep only the symbols of one kind.
 @Generable
 @Operation(
     verb: "search",
-    noun: "symbol",
+    noun: "symbols",
     description: "Find the symbols whose name is near the query, with a fuzzy match. You can keep only one kind of symbol.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .both
 )
-internal struct SearchSymbolOperation {
+internal struct SearchSymbolsOperation {
     /// The text to search for.
     @Guide(
         description:
-            "Text to search for: a symbol name for `get symbol` and `search symbol`, or free text for `search code`."
+            "Text to search for: a symbol name for `get symbol` and `search symbols`, or free text for `search code`."
     )
     @OperationParam(aliases: ["name", "symbol"])
     var query: String
@@ -35,7 +36,7 @@ internal struct SearchSymbolOperation {
     var maxResults: Int?
 }
 
-extension SearchSymbolOperation {
+extension SearchSymbolsOperation {
     /// The allowed names of `kind`, and the symbol kind of each name.
     static let kindChoices = ToolSupport.choiceTable(for: SymbolMetaType.self)
 

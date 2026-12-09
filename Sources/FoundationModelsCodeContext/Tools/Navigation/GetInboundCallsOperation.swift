@@ -9,7 +9,8 @@ import Operations
     verb: "get",
     noun: "inbound_calls",
     description: "Find each function that calls the symbol at a position in a file.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct GetInboundCallsOperation {
     /// The file that holds the position.

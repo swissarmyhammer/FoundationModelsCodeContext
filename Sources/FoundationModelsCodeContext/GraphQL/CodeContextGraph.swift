@@ -131,7 +131,8 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// each endpoint over one context gives the same changes.
     ///
     /// - Parameter context: The code context of the session folder.
-    /// - Throws: An error of the schema builder.
+    /// - Throws: An error of the schema builder, or of the schema fusion of
+    ///   a tool whose field view gives the marks.
     public init<Connection: LanguageServerConnection>(context: CodeContext<Connection>) throws {
         try self.init(operating: context, rootDirectory: context.rootDirectory, changeLog: context.indexChanges)
     }
@@ -143,13 +144,14 @@ public struct CodeContextGraph: GraphQLEndpoint {
     ///   - rootDirectory: The session folder: the workspace root of
     ///     `operating`.
     ///   - changeLog: The change log of the index of `operating`.
-    /// - Throws: An error of the schema builder.
+    /// - Throws: An error of the schema builder, or of the schema fusion of
+    ///   a tool whose field view gives the marks.
     init(operating: any CodeContextOperating, rootDirectory: URL, changeLog: ChangeLog<ChangedIDs>) throws {
         api = try CodeContextGraphAPI(
             resolver: CodeContextGraphResolver(
                 operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
         fieldMarks = .none
-        fieldMarks = Self.marks(of: group(marks: .none))
+        fieldMarks = Self.marks(of: group(marks: .none), tools: try Self.markTools(operating: operating))
     }
 
     /// The schema of the endpoint in SDL.

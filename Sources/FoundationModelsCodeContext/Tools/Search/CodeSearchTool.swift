@@ -34,7 +34,6 @@ internal enum CodeSearchTool {
     /// No key is a real noun of the tool, for the same reason as
     /// `verbAliases`.
     static let nounAliases: [String: String] = [
-        "symbols": "symbol",
         "graph": "callgraph",
         "calls": "callgraph",
         "impact": "blastradius",
@@ -52,7 +51,7 @@ internal enum CodeSearchTool {
     static func operations() -> [AnyOperation<CodeContextToolContext>] {
         [
             AnyOperation(GetSymbolOperation.self),
-            AnyOperation(SearchSymbolOperation.self),
+            AnyOperation(SearchSymbolsOperation.self),
             AnyOperation(ListSymbolOperation.self),
             AnyOperation(GetCallgraphOperation.self),
             AnyOperation(GetBlastradiusOperation.self),

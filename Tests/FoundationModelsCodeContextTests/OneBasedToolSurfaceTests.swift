@@ -63,7 +63,7 @@ struct OneBasedToolSurfaceTests {
             make: make
         ) { tool, _ in
             for call in arguments {
-                let output = try await tool.call(arguments: call)
+                let output = try await tool.perform(call)
                 let object = try #require(
                     try JSONSerialization.jsonObject(with: Data(output.utf8), options: .fragmentsAllowed) as? NSDictionary,
                     "arguments: \(call.jsonString), output: \(output)"
@@ -112,13 +112,13 @@ struct OneBasedToolSurfaceTests {
             make: { try CodeSearchTool.make(context: $0) },
             { tool, _ in
                 let search = try JSONSerialization.jsonObject(
-                    with: Data(try await tool.call(arguments: GeneratedContent(properties: ["op": "search symbol", "query": "helper"])).utf8)
+                    with: Data(try await tool.perform(GeneratedContent(properties: ["op": "search symbols", "query": "helper"])).utf8)
                 )
                 let helper = try Self.named("helper", in: (search as? NSDictionary)?["symbols"] ?? search)
                 #expect(helper["startLine"] as? Int == Self.helperLine)
 
                 let grep = try JSONSerialization.jsonObject(
-                    with: Data(try await tool.call(arguments: GeneratedContent(properties: ["op": "grep code", "pattern": "def helper"])).utf8)
+                    with: Data(try await tool.perform(GeneratedContent(properties: ["op": "grep code", "pattern": "def helper"])).utf8)
                 )
                 let matches = try #require(((grep as? NSDictionary)?["matches"] ?? grep) as? [NSDictionary], "grep: \(grep)")
                 #expect(matches.map { $0["startLine"] as? Int } == [Self.helperLine])

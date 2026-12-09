@@ -33,7 +33,7 @@ Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPagi
 - `total` is the count of the whole list when the count is free. A ranked top-K list (`searchCode`, `duplicates`) gives null, through `uncountedPage`.
 - Each paged field gives its own `PageList`, named for the field and holding each argument that changes the set or the order of its items.
 - A field that takes `filter` gives the page of `filteredPageType`, which also has `unknownKeys`. The query and the filter use the one query syntax of FoundationModelsMetadataRegistry. Do not write a filter parser. This is why the package depends on FoundationModelsMetadataRegistry.
-- The standard search `searchSymbols` is the one search of the registry: `MetadataSearcher.searchPage`, with the retrieval tier only, over the catalog of each symbol of the index (`GraphQL/CodeContextGraphSymbolCatalog.swift`). The endpoint keeps one searcher for its life, and gives it the symbols again (`update(items:)`) at the first search after a newer change of the change log of the index. The page, its cursors, `unknownKeys` and `total` come from `searchPage`; the fuzzy match of a name stays in `symbol(name:)` and the tool operation `search symbol`.
+- The standard search `searchSymbols` is the one search of the registry: `MetadataSearcher.searchPage`, with the retrieval tier only, over the catalog of each symbol of the index (`GraphQL/CodeContextGraphSymbolCatalog.swift`). The endpoint keeps one searcher for its life, and gives it the symbols again (`update(items:)`) at the first search after a newer change of the change log of the index. The page, its cursors, `unknownKeys` and `total` come from `searchPage`; the fuzzy match of a name stays in `symbol(name:)` and the tool operation `search symbols`.
 
 ## The change log of the index
 
@@ -53,6 +53,8 @@ The package does not mount the endpoint. A host makes `CodeContextGraph(context:
 - The scope is `sessionFolder`. The group gives its own endpoint for each session, and a host maps a session to the endpoint of its folder with `with(endpoint:)`.
 - The group states its counted filter `""`: the `total` of `searchSymbols` is a number for each request. It states its own descriptions of `CodeQuery`, `CodeMutation` and the root field `code`.
 - The group only names root fields of the endpoint, thus a new or a renamed root field changes the group too. `CodeContextGraphGroupTests` compares the group with the root fields of the schema.
+
+Each operation of the three tools states its exposure. `search symbols`, `search code` and `detect projects` are `.both`; each other operation is `.graphQL`, so a model does not see it and `code_navigation` has no model operation (`hasModelOperations` is `false`). The marks of the endpoint come from the field view of each tool (`fieldOperationDescriptors`): `CodeContextGraph.markTools(operating:)` makes the three tools over the operations of the endpoint, and `marks(of:tools:)` derives a mark only from an operation of a field view.
 
 `CodeContextTools.make` gives the `code_search` tool as a `CodeContextGroupTool` (`Tools/CodeContextGroupTool.swift`): the fused tool, unchanged, with one endpoint over the same context, which gives the group through `GraphQLCatalogGroupProviding`. Only this tool gives the group, so a host that collects the groups of the tools gets it one time.
 

@@ -10,7 +10,8 @@ import Operations
     verb: "query",
     noun: "ast",
     description: "Run a tree-sitter S-expression query on the files of one language, and give each match with its captures.",
-    isReadOnly: true
+    isReadOnly: true,
+    exposure: .graphQL
 )
 internal struct QueryAstOperation {
     /// The language of the files to query.
