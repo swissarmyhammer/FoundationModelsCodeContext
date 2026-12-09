@@ -65,6 +65,15 @@ struct CodeContextGraphTests {
     /// The alias of ``symbolsField`` that the endpoint rewrites.
     private static let symbolsAlias = "listSymbols"
 
+    /// The noun of the standard search of the group `code`: the symbols that
+    /// `search` (the root field `searchSymbols`) finds, and that the
+    /// operation `search symbol` of the tool finds.
+    private static let searchNoun = NounAliasTable(singular: "symbol", plural: "symbols")
+
+    /// The columns of ``searchNoun``: it has its search, and no other column
+    /// of a catalog noun.
+    private static let searchColumns: Set<GraphQLCatalogColumn> = [.search]
+
     /// The golden file of the schema.
     private static let goldenFile = PackagePaths.testGoldens.appending(path: "codeContext.graphql")
 
@@ -85,6 +94,26 @@ struct CodeContextGraphTests {
                 codes: CodeContextGraphError.codes, exceptions: [])
 
             #expect(problems.isEmpty)
+        }
+    }
+
+    /// The group check of Extras (`docs/SHARED-SURFACES.md`, "The unified
+    /// namespace", part 5) finds no problem in the group `code` and the
+    /// model tool that gives it. It runs beside the old check
+    /// ``theEndpointConforms()`` until step 4 of the move.
+    @Test
+    func theGroupAndItsToolConform() async throws {
+        try await Self.withGraph { _, context in
+            let tool = try #require(
+                try CodeContextTools.make(context: context).lazy.compactMap { tool in
+                    tool as? any OperationDescribing & GraphQLCatalogGroupProviding
+                }.first)
+            let group = try #require(tool.graphQLGroups.first)
+
+            let problems = await GraphQLCatalogGroupConformance.problems(
+                group: group, tool: tool, noun: Self.searchNoun, columns: Self.searchColumns)
+
+            #expect(problems == [])
         }
     }
 
