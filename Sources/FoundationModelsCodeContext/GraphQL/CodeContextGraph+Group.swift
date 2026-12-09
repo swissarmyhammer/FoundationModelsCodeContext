@@ -66,21 +66,6 @@ extension CodeContextGraph {
     /// `name`, `qualifiedName`, `kind` and `path`.
     static let countedFilters = [""]
 
-    /// The texts of `CodeQuery`, `CodeMutation` and the root field `code`.
-    ///
-    /// The group states them, because the texts that Extras generates for a
-    /// group with no noun say that its mutations change the code, and no
-    /// mutation of this group changes a file.
-    static let groupDescriptions = GraphQLCatalogGroup.Descriptions(
-        queryType: "The reads of the code of the session folder: the search of the symbols, the symbols and the "
-            + "outline of a file, a position with its navigation edges, the search of the code, grep, near copies, "
-            + "tree-sitter queries, the blast radius of a change, the projects, the state of the index and of the "
-            + "language servers, and the cursor of the changes. The total of search is a number for each request.",
-        mutationType: "The control of the index and of the language servers of the session folder: start and stop "
-            + "the language servers, and rebuild the index. No mutation changes a file.",
-        field: "The code of the session folder as a graph: its files, symbols and positions, from the index and "
-            + "the language servers.")
-
     /// The root query fields that run no operation of a tool, and thus get a
     /// mark with no operation: `position` (see ``markOperations``).
     static let unmarkedReadFields = ["position"]
@@ -179,7 +164,6 @@ extension CodeContextGraph {
                 query: sameName(Self.extraQueryFields), mutation: sameName(Self.extraMutationFields)),
             feeds: GraphQLCatalogGroup.feeds(ofGroup: Self.groupName),
             fieldMarks: marks,
-            descriptions: Self.groupDescriptions,
             countedFilters: Self.countedFilters,
             endpoint: { [self] _ in self })
     }

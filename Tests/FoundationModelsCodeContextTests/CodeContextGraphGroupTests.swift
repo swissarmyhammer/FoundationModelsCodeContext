@@ -42,6 +42,13 @@ struct CodeContextGraphGroupTests {
     /// A document that each endpoint of the group runs.
     private static let cursorDocument = "{ cursor }"
 
+    /// The texts that Extras generates for the graph group `code`, whose
+    /// counted filters name each request.
+    private static let generatedDescriptions = GraphQLCatalogGroup.Descriptions(
+        queryType: "The queries of the group code. The total of list is a number for: each request.",
+        mutationType: "The mutations of the group code. Each one says what it does.",
+        field: "The group code.")
+
     // MARK: - The tools
 
     /// One tool of the three gives a group, so that a host composes the group
@@ -108,17 +115,13 @@ struct CodeContextGraphGroupTests {
         }
     }
 
-    /// The group states its own texts for `CodeQuery`, `CodeMutation` and
-    /// its root field, not the texts that Extras generates for a group with
-    /// no noun.
+    /// The group states no texts of its own: `CodeQuery`, `CodeMutation` and
+    /// its root field have the texts that Extras generates for a graph group,
+    /// which claim no change of items.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func theGroupStatesItsOwnDescriptions() async throws {
-        try await Self.withGroup { group, graph in
-            let generated = GraphQLCatalogGroup(
-                name: group.name, scope: group.scope, sdl: group.sdl, standardFields: group.standardFields,
-                feeds: group.feeds, fieldMarks: group.fieldMarks, endpoint: { _ in graph })
-
-            #expect(group.descriptions != generated.descriptions)
+    func theGroupHasTheGeneratedDescriptions() async throws {
+        try await Self.withGroup { group, _ in
+            #expect(group.descriptions == Self.generatedDescriptions)
         }
     }
 
