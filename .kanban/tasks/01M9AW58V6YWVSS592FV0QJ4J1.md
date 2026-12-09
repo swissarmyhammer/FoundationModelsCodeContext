@@ -60,14 +60,30 @@ comments:
     - evidence: 2 files — Tests/FoundationModelsCodeContextTests/Support/GroupDocument.swift, Tests/FoundationModelsCodeContextTests/GroupDocumentTests.swift (new). `/tmp/sah-build-first swift test` 1353 tests / 117 suites passed; IntegrationTests 23 tests / 16 suites passed; `swift format lint -s -r Sources Tests` clean; `swift build --build-tests` ok. Only warning: the allowed mlx-swift_Cmlx "missing creator", once per run. Both findings checked.
     - next: /review (task left in doing; the "Commit, push, send the commit id" item is the commit step)
   timestamp: 2026-12-09T07:00:37.341593+00:00
+- actor: claude-code
+  id: 01m9cswcmamf411x9yg6f0tjdj
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (1b38fea) — 0 findings (attempted 7, confirmed 0, refuted 0, failed 0); 2 Swift files reviewed, 4 .kanban files excluded by .reviewignore; both earlier findings (GroupDocument.swift:102, :104) checked. The code-hygiene validator has no `dead-code-swift` rule; its dead-code rules cover only dart, go, python, rust and typescript, plus the generic dead-code rule.
+    - next: orchestrator commits, pushes, and sends the commit id to swissarmyhammer-f0 (open subtask)
+  timestamp: 2026-12-09T07:04:29.578069+00:00
+- actor: claude-code
+  id: 01m9csx7evwtjbfmf9xw8jwakc
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 2 test files (fields cut from the source text with no printer; a new test keeps the text as written)
+    - test: green — sah-build-first swift test 1353 passed; IntegrationTests 23 passed; lint clean; build ok
+    - commit: 1b38fea (on top of f9c574c), pushed 990fbdf..1b38fea
+    - review: clean — 0 findings; the id was sent to swissarmyhammer-f0
+  timestamp: 2026-12-09T07:04:57.051306+00:00
 depends_on:
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD
 - 01M9ASB562D41NH0NTK09D8371
 - 01M9ASB91DPPGVE4HSMHPKKXME
 - 01M9ASBCGS25SABA2DY72Y971R
-position_column: doing
-position_ordinal: '8380'
+position_column: done
+position_ordinal: ffa180
 title: 'Skill text: rewrite code-analyzing, code-test and code-map for the code tool and the code graph'
 ---
 Asked by the coordinator (swissarmyhammer-f0), 2026-12-08. Start when the code graph tasks are on this package's `main` (see depends_on). Part of ^qyba2gf.
@@ -78,7 +94,7 @@ The repository `skills` (`/Users/wballard/github/swissarmyhammer/skills`) has a 
 - [x] Write the new calls for `skills/code-test/SKILL.md` and `skills/code-map/SKILL.md` in the same folder.
 - [x] Each GraphQL document in the text is RUN against this package's `codeContext` endpoint, with its result checked: `SkillDocumentsTests` reads every fenced `graphql` block (29), and checks no errors, the full shape and a real value.
 - [x] The documents use the group form `{ code { … } }`. The test strips the wrapper, runs the inner selection against `codeContext`, and says that the group delegates to it.
-- [ ] Commit, push, and send the commit id to swissarmyhammer-f0. #cross-repo #docs #tools
+- [x] Commit, push, and send the commit id to swissarmyhammer-f0: f9c574c, 1b38fea, pushed 990fbdf..1b38fea, sent 2026-12-09. #cross-repo #docs #tools
 
 ## Review Findings (2026-12-09 00:49)
 
