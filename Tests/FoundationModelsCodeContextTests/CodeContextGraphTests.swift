@@ -96,23 +96,71 @@ struct CodeContextGraphTests {
         }
     }
 
+    // MARK: - The group and the `code` noun tool
+
     /// The group check of Extras (`docs/SHARED-SURFACES.md`, "The unified
-    /// namespace", part 5) finds no problem in the group `code` and the
-    /// model tool that gives it. It runs beside the old check
-    /// ``theEndpointConforms()`` until step 4 of the move.
+    /// namespace", part 5) finds no problem in the group `code` and its
+    /// model tool, the noun tool `code` (`CodeTool`). It runs beside the old
+    /// check ``theEndpointConforms()`` until step 4 of the move.
     @Test
     func theGroupAndItsToolConform() async throws {
-        try await Self.withGraph { _, context in
-            let tool = try #require(
-                try CodeContextTools.make(context: context).lazy.compactMap { tool in
-                    tool as? any OperationDescribing & GraphQLCatalogGroupProviding
-                }.first)
-            let group = try #require(tool.graphQLGroups.first)
-
+        try await Self.withGroupAndCodeTool { group, tool in
             let problems = await GraphQLCatalogGroupConformance.problems(
                 group: group, tool: tool, noun: Self.searchNoun, columns: Self.searchColumns)
 
             #expect(problems == [])
+        }
+    }
+
+    /// The group check gives no diagnostic for the noun tool `code`: the
+    /// group states its owner, and each operation of the tool states its
+    /// exposure.
+    @Test
+    func theGroupCheckGivesNoDiagnosticForTheCodeTool() async throws {
+        try await Self.withGroupAndCodeTool { group, tool in
+            let diagnostics = GraphQLCatalogGroupConformance.diagnostics(
+                group: group, tool: tool, noun: Self.searchNoun)
+
+            #expect(diagnostics == [])
+        }
+    }
+
+    /// The `op` choices of the fused schema of the noun tool `code` are its
+    /// model view: the model form of each operation that the model calls.
+    @Test
+    func theOpChoicesOfTheCodeToolAreItsModelView() async throws {
+        try await Self.withGroupAndCodeTool { _, tool in
+            let schema = try TestJSON.encodedObject(tool.parameters)
+            let choices = try #require(schema.value(forKeyPath: "properties.op.enum") as? [String])
+
+            #expect(choices == Self.modelViewOps(of: tool))
+        }
+    }
+
+    /// The description of the noun tool `code` names each operation of its
+    /// model view, in the model form that the `op` choices give.
+    @Test
+    func theDescriptionOfTheCodeToolNamesEachOperationOfItsModelView() async throws {
+        try await Self.withGroupAndCodeTool { _, tool in
+            let unnamed = Self.modelViewOps(of: tool).filter { op in !tool.description.contains("`\(op)`") }
+
+            #expect(unnamed == [])
+        }
+    }
+
+    /// The description of the noun tool `code` has each line of the
+    /// generated guidance of the group (`toolGuidance(operations:)`), which
+    /// names each standard operation of the group that is GraphQL only for
+    /// the tool. The guidance check of `problems(group:tool:...)` of Extras
+    /// does not run this yet (Extras ^0dsdy3k), so the test runs it.
+    @Test
+    func theDescriptionOfTheCodeToolHasEachLineOfTheGroupGuidance() async throws {
+        try await Self.withGroupAndCodeTool { group, tool in
+            let missing = group.toolGuidance(operations: tool.operationDescriptors).filter { line in
+                !tool.description.contains(line)
+            }
+
+            #expect(missing == [])
         }
     }
 
@@ -356,6 +404,29 @@ struct CodeContextGraphTests {
     }
 
     // MARK: - Helpers
+
+    /// Indexes the fixture, and gives the group `code` of the endpoint and
+    /// the noun tool `code` over the same context to `body`, as a host
+    /// mounts the tool.
+    ///
+    /// - Parameter body: The test body.
+    /// - Throws: The error of the setup or of `body`.
+    private static func withGroupAndCodeTool(
+        _ body: (GraphQLCatalogGroup, any OperationDescribing) async throws -> Void
+    ) async throws {
+        try await withGraph { graph, context in
+            try await body(graph.catalogGroup, try CodeTool.make(context: context))
+        }
+    }
+
+    /// Gives the model form of each operation of the model view of a tool,
+    /// in the order of the tool.
+    ///
+    /// - Parameter tool: The tool.
+    /// - Returns: The `op` of each model form.
+    private static func modelViewOps(of tool: any OperationDescribing) -> [String] {
+        ModelOperationName.of(descriptors: tool.modelOperationDescriptors, inTool: tool.name).map(\.op)
+    }
 
     /// Indexes the fixture, makes the endpoint over the started context, and
     /// gives both to `body`.
