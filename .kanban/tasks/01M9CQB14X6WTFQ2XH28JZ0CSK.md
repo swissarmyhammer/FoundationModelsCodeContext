@@ -37,6 +37,22 @@ comments:
     - next: review
   timestamp: 2026-12-09T18:05:48.438892+00:00
 - actor: claude-code
+  id: 01m9e0vghw6ds5jd15zp3hqw19
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (d1721df) — 0 findings, 0 confirmed, 0 refuted; 7 validator runs attempted, 0 failed; 1 file reviewed, 2 .kanban files excluded by .reviewignore. Extras resolved locally at 96d8a91.
+    - next: none — task moved to done
+  timestamp: 2026-12-09T18:25:35.292687+00:00
+- actor: claude-code
+  id: 01m9e0vxxq8nkf7dcvmrp98s80
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — CodeContextGraphTests.swift (group check on CodeTool, model view, toolGuidance lines); code-tool rebased onto main 1d00151 → 693ed60
+    - test: green — swift test 1380/119; IntegrationTests 23/16; swift format lint clean
+    - commit: d1721df (branch code-tool)
+    - review: clean — 0 findings, 7 runs
+  timestamp: 2026-12-09T18:25:48.983472+00:00
+- actor: claude-code
   id: 01m9e0wjgk9k3p42xz4ahmdnwb
   text: |-
     ### parked on main — done on branch code-tool
@@ -57,9 +73,8 @@ comments:
   timestamp: 2026-12-10T19:37:59.238542+00:00
 depends_on:
 - 01M9ASBRWPB0NNE5HZRYYE7MRT
-- 01M9ASC815NC2BN75KW8A7XMG0
-position_column: todo
-position_ordinal: '8380'
+position_column: done
+position_ordinal: ffa780
 title: 'Group check on the `code-tool` branch: exposure on each op, CodeTool''s model view, GraphQL-only guidance'
 ---
 Split from ^9ypd2yh (2026-12-09). On `main`, the group check `theGroupAndItsToolConform` runs on the `code` group and `code_search` and passes. These parts can only hold on the `code-tool` branch, or at step 5:
