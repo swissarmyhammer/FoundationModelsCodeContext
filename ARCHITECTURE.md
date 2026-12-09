@@ -16,7 +16,7 @@ A process has one `FolderWatcher` of FolderWatch, because each watcher has its o
 
 - `FSEventsFileEventSource(watcher:)` takes the watcher with no default, and there is no shared watcher of this package.
 - Each public initializer that takes an event source (`CodeContext`, `CodeContextManager`, `Watcher`) takes it as a required argument with no default. A caller gives `FSEventsFileEventSource(watcher:)` with the host's watcher, its own `FileEventSource`, or `nil` for no watch.
-- A test gives its own watcher, or a fake source. `OneFolderWatcherTests` proves with `FolderWatcher.liveSystemWatcherCount` that a context and a manager make no watcher of the system.
+- A test gives its own watcher, or a fake source. The unit target makes no watcher of the system: its watchers get the fake service `GivenFolderEvents`. `OneFolderWatcherTests` in the `IntegrationTests` package proves with `FolderWatcher.liveSystemWatcherCount` that a context and a manager make no watcher of the system. It and `RealFSEventsWatcherTests` are children of the serialized suite `SystemFolderWatchers`, so no other watcher of the system changes the count while a test reads it.
 - `git grep -n -E "FolderWatcher\(|FSEventStreamCreate" -- Sources` finds nothing.
 
 ## Line numbers start at 1 at the tool boundary

@@ -62,7 +62,9 @@ let package = Package(
         .package(url: "git@github.com:swissarmyhammer/FoundationModelsExtras.git", branch: "main"),
         // The real FSEvents watcher test gives its own `FolderWatcher` to
         // `FSEventsFileEventSource`, and waits until the watcher proves the
-        // root live. Use the same URL and the same branch as
+        // root live. The one-watcher test reads
+        // `FolderWatcher.liveSystemWatcherCount` around a context and a
+        // manager that get a host watcher. Use the same URL and the same branch as
         // `../Package.swift`, thus SwiftPM resolves one copy.
         .package(url: "git@github.com:swissarmyhammer/FolderWatch.git", branch: "main"),
     ],
