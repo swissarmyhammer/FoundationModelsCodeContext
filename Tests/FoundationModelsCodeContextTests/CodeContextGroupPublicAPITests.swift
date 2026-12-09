@@ -23,9 +23,7 @@ struct CodeContextGroupPublicAPITests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func theToolsGiveTheGroupToAHost() async throws {
         try await Self.withContext { context in
-            let groups = try CodeContextTools.make(context: context).flatMap { tool in
-                (tool as? any GraphQLCatalogGroupProviding)?.graphQLGroups ?? []
-            }
+            let groups = try ToolGroups.collected(from: context)
 
             #expect(groups.map(\.name) == [Self.groupName])
         }

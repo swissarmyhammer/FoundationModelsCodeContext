@@ -78,6 +78,30 @@ comments:
     - For the coordinator / Extras: `countedFiltersLine` and `toolGuidance` say "The total of list is a number…", but a `.graph` group like `code` has no `list`. Part 8 says a hand-written description is an override that the group check names (not built at bf71d33). ACPAgent still builds its own `CodeContextGraph`, and it can map sessions with `with(endpoint:)`.
     - next: /review
   timestamp: 2026-12-09T05:59:27.979234+00:00
+- actor: claude-code
+  id: 01m9cpfkn9kfwc1yhdf0r1sshx
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (0000e3e); counts findings 1, confirmed 1, refuted 1, attempted 7, failed 0 — Tests/FoundationModelsCodeContextTests/CodeContextGraphGroupTests.swift:160 (reuse/reuse). Validator rule `code-hygiene/dead-code-swift` is unavailable (code-hygiene has dead-code-{dart,go,python,rust,typescript} and generic dead-code only).
+    - next: implement the unchecked item in `## Review Findings (2026-12-09 00:03)`, then re-review.
+  timestamp: 2026-12-09T06:05:05.065006+00:00
+- actor: claude-code
+  id: 01m9cpfxcrpp58mmdy1btk3ah6
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 9 files (public catalogGroup, CodeContextGroupTool wrapper, group tests)
+    - test: green — sah-build-first swift test 1347 passed; IntegrationTests 23 passed; lint clean; build ok
+    - commit: 0000e3e
+    - review: findings — CodeContextGraphGroupTests.swift:160
+  timestamp: 2026-12-09T06:05:15.032366+00:00
+- actor: claude-code
+  id: 01m9cpqy2sm5t70e22zg86j50j
+  text: |-
+    ### implement — changed
+    - Finding CodeContextGraphGroupTests.swift:160 (reuse/reuse) fixed: new test helper `Tests/FoundationModelsCodeContextTests/Support/ToolGroups.swift` — `ToolGroups.collected(from: context)` makes the tools and collects each `GraphQLCatalogGroupProviding` group. It uses a plain `import FoundationModelsCodeContext` (public API only), so the public-API test stays public-only. `CodeContextGraphGroupTests.withGroup` and `CodeContextGroupPublicAPITests.theToolsGiveTheGroupToAHost` both call it; no other test file held the lookup (`oneToolGivesTheGroup` filters providers by tool name, a different check). No production code changed.
+    - evidence: `/tmp/sah-build-first swift test` 1347 tests / 115 suites passed; IntegrationTests 23 tests / 16 suites passed; `swift format lint -s -r Sources Tests` clean; `swift build --build-tests` ok. Only warning: the allowed mlx-swift_Cmlx one.
+    - next: /review
+  timestamp: 2026-12-09T06:09:37.881581+00:00
 depends_on:
 - 01M9ASAZ17JSFK7QJRVNPS30RW
 - 01M9ASB2PZJT19ERXTFBXVTGRD
@@ -94,3 +118,16 @@ HELD until the coordinator releases step 3 for this package. Needs the Extras st
 - [x] Write the descriptions of `CodeQuery`, `CodeMutation` and the root group fields.
 - [x] Do NOT rename a root field of the endpoint; its resolvers and goldens stay (part 5).
 - [x] This package has no Trash, so the `EmptyTrashInput` → `EmptyTrash<Nouns>Input` rename of step 3 does not apply; say so in the group check exceptions if the check asks. (The `.graph` check asks for none; there is no standardExceptions list.) #cross-repo #tools
+
+## Review Findings (2026-12-09 00:03)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 7 file(s) reviewed, 4 not reviewed.
+
+> 2 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 2 file(s)
+
+> 2 file(s) not reviewed — no validator matched:
+> - `ARCHITECTURE.md` — no validator matches this file
+> - `docs/tools.md` — no validator matches this file
+
+- [x] `Tests/FoundationModelsCodeContextTests/CodeContextGraphGroupTests.swift:160` `reuse/reuse` — `withGroup` repeats the group-collection expression that `CodeContextGroupPublicAPITests.theToolsGiveTheGroupToAHost` also builds, so the group-from-tools lookup now lives in two test files. Use the same shared helper as the finding above for this lookup, so the rule that picks the group from the tools is written once.

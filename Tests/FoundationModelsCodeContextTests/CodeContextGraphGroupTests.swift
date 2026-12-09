@@ -157,10 +157,7 @@ struct CodeContextGraphGroupTests {
         try await ToolTest.withStartedContext(
             source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension
         ) { context in
-            let groups = try CodeContextTools.make(context: context).flatMap { tool in
-                (tool as? any GraphQLCatalogGroupProviding)?.graphQLGroups ?? []
-            }
-            let group = try #require(groups.first)
+            let group = try #require(try ToolGroups.collected(from: context).first)
             try await body(group, try CodeContextGraph(context: context))
         }
     }
