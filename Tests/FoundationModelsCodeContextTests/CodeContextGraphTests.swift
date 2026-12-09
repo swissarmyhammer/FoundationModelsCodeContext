@@ -487,6 +487,33 @@ struct CodeContextGraphTests {
         try await graph.execute(query: query, variables: [:], operationName: nil, viewer: viewer)
     }
 
+    /// Runs one document in the `ToolContext` of a model run, with no viewer:
+    /// the gate of the endpoint reads the origin of the call from `context`.
+    ///
+    /// - Parameters:
+    ///   - query: The document.
+    ///   - graph: The endpoint.
+    ///   - context: The context of the run that sends the document.
+    /// - Returns: The JSON text of the response.
+    /// - Throws: A fault of the endpoint.
+    static func run(_ query: String, on graph: CodeContextGraph, in context: ToolContext) async throws -> String {
+        try await ToolContext.$current.withValue(context) {
+            try await run(query, on: graph)
+        }
+    }
+
+    /// Runs one document as a root model run sends it: in the context of
+    /// ``RunContexts/modelRun()``, with no viewer.
+    ///
+    /// - Parameters:
+    ///   - query: The document.
+    ///   - graph: The endpoint.
+    /// - Returns: The JSON text of the response.
+    /// - Throws: A fault of the endpoint.
+    static func runAsModelRun(_ query: String, on graph: CodeContextGraph) async throws -> String {
+        try await run(query, on: graph, in: RunContexts.modelRun())
+    }
+
     /// Runs one document and reads the `data` object of its response.
     ///
     /// - Parameters:

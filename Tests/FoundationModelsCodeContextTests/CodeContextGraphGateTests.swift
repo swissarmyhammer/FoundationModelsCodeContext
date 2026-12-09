@@ -134,13 +134,9 @@ struct CodeContextGraphGateTests {
         case .person:
             return try await CodeContextGraphTests.run(document, on: graph, as: CodeContextGraphTests.person)
         case .rootModelRun:
-            return try await ToolContext.$current.withValue(RunContexts.modelRun()) {
-                try await graph.execute(query: document, variables: [:], operationName: nil, viewer: nil)
-            }
+            return try await CodeContextGraphTests.runAsModelRun(document, on: graph)
         case .childRun:
-            return try await ToolContext.$current.withValue(try await RunContexts.childRun()) {
-                try await graph.execute(query: document, variables: [:], operationName: nil, viewer: nil)
-            }
+            return try await CodeContextGraphTests.run(document, on: graph, in: try await RunContexts.childRun())
         }
     }
 }

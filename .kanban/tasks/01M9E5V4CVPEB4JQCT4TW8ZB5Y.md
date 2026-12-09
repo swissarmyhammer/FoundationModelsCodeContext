@@ -58,6 +58,43 @@ comments:
     - evidence: /tmp/sah-build swift test — 1369 tests in 118 suites passed, 0 failed, 0 skipped; swift test --package-path IntegrationTests — 23 tests in 16 suites passed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Package.swift — exit 0, no findings; only warning is the CLAUDE.md allowed mlx-swift_Cmlx "missing creator". No code changes were needed.
     - next: review/commit
   timestamp: 2026-12-09T21:33:13.908779+00:00
+- actor: claude-code
+  id: 01m9ebveshtwxdb2hwb1ybadpd
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~2..HEAD (f14b652, 877949f) — 2 findings (2 confirmed, 0 refuted): Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift:137, Tests/FoundationModelsCodeContextTests/SkillDocumentsTests.swift:119 (both duplication/duplication). Security checks asked by the orchestrator: (1) parse/select failure — GraphQLGate.check returns nil, the door then calls api.respond/api.subscribe on the same document, which fails to parse/select and gives the normal GraphQL error with no field run; (2) a denial returns denial.responseJSON() (execute) or a one-element stream (subscribe) before api.respond/api.subscribe, so nothing is applied — CodeContextGraphGateTests asserts the stop spy count stays 0; (3) child-run detection `ToolContext.current?.parentSessionID != nil` is the same expression as ACPAgent's ChildAgentRun.isCurrent; (4) the only `refusesUnknownCaller: false` in Sources/Tests is CodeContextGraphFieldMarksTests, which the card and Extras' doc name as the test of another rule; the other changed tests give a known origin (person viewer or root model run), they do not turn the rule off.
+    - next: implement the two duplication findings, then /review again; the last subtask (merge, send ids) stays the orchestrator's step after a clean review.
+  timestamp: 2026-12-09T21:37:47.825851+00:00
+- actor: claude-code
+  id: 01m9ebvy345111ke81a16crvzf
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — field-marks test arg (f14b652); gate on execute/subscribe + four-origin tests (7 files)
+    - test: green — swift test 1369/118; IntegrationTests 23/16, 0 skipped; lint clean
+    - commit: f14b652, 877949f (branch gate-required)
+    - review: findings — Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift:137, Tests/FoundationModelsCodeContextTests/SkillDocumentsTests.swift:119 (duplicated model-run wrapper)
+    - security checks held: fails closed on parse failure (the API rejects the same document), denial applies nothing, child-run detection matches ACPAgent, no rule turned off.
+  timestamp: 2026-12-09T21:38:03.492910+00:00
+- actor: claude-code
+  id: 01m9eby66pk1266zsnygkmv3fd
+  text: 'Picked up the two duplication findings. Research: across Tests and IntegrationTests (excluding .build checkouts) the shape `ToolContext.$current.withValue(<context>) { <run a document on the graph> }` has exactly three copies: CodeContextGraphGateTests.run(_:on:from:) `.rootModelRun` and `.childRun`, and SkillDocumentsTests.eachDocumentRunsWithTheShapeOfItsSelection. Plan: in CodeContextGraphTests, beside `run(_:on:as:)`, add `run(_:on:in:)` (the one binding of `ToolContext.$current`, it calls `run(_:on:)`) and `runAsModelRun(_:on:)` (calls it with `RunContexts.modelRun()`). Gate test `.rootModelRun` -> `runAsModelRun`, `.childRun` -> `run(_:on:in: try await RunContexts.childRun())`; SkillDocumentsTests -> `runAsModelRun`. No production code changes; refactor of tests, kept green by the existing tests (aKnownCallerRunsTheMutation per origin, eachDocumentRunsWithTheShapeOfItsSelection).'
+  timestamp: 2026-12-09T21:39:17.334775+00:00
+- actor: claude-code
+  id: 01m9ec9c3dxn3gew5vwavanhfp
+  text: |-
+    Implementation of the two duplication findings: `CodeContextGraphTests` now holds the one binding of `ToolContext.$current` for a document run, `run(_:on:in context: ToolContext)`, beside `runAsModelRun(_:on:)`, which calls it with `RunContexts.modelRun()`. CodeContextGraphGateTests `.rootModelRun` calls `runAsModelRun`, `.childRun` calls `run(_:on:in: try await RunContexts.childRun())`, `.person` is unchanged (viewer). SkillDocumentsTests.eachDocumentRunsWithTheShapeOfItsSelection calls `runAsModelRun`. `grep -rnF --exclude-dir=.build 'ToolContext.$current' Tests IntegrationTests` now finds only the helper. Both findings flipped to [x]. Refactor of tests only, so the existing tests are the guard: aKnownCallerRunsTheMutation (3 origins) and eachDocumentRunsWithTheShapeOfItsSelection (29 documents) pass.
+
+    ### implement — changed
+    - evidence: 3 files — Tests/FoundationModelsCodeContextTests/CodeContextGraphTests.swift, Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift, Tests/FoundationModelsCodeContextTests/SkillDocumentsTests.swift (+ card files). `/tmp/sah-build swift test --filter 'CodeContextGraph|SkillDocuments'`: 175 tests in 10 suites passed; `/tmp/sah-build swift test`: 1369 tests in 118 suites passed, 0 failed, 0 skipped; only the allowed mlx-swift_Cmlx missing-creator warning; `swift format lint -s` on the 3 files: exit 0.
+    - next: /review again; then the last subtask (merge, send the id) stays the orchestrator's step.
+  timestamp: 2026-12-09T21:45:23.821187+00:00
+- actor: claude-code
+  id: 01m9ec9x3kdq8fkm2aszb7pf82
+  text: |-
+    ### test — green
+    - evidence: /tmp/sah-build swift test 1369/118 passed, 0 failed, 0 skipped (implement step's full run on this tree); swift format lint -s -r Sources Tests IntegrationTests Package.swift exit 0. IntegrationTests not re-run: only unit-test files changed, which that package does not compile; it was 23/23 on 877949f with the same Sources.
+    - next: commit, review HEAD~1..HEAD
+  timestamp: 2026-12-09T21:45:41.235942+00:00
 depends_on:
 - 01M9E3W1C8B9SHKQF6ZACYEQWT
 position_column: doing
@@ -72,3 +109,13 @@ Asked by Extras (foundationmodelsextras-4c, 2026-12-09). Extras main 2dc506a mak
 - [ ] Full run, review, merge to main, send the id to Extras, foundationmodelsacpagent-76 and the coordinator.
 
 The coordinator's point 3 (the watch service as a safety value) is card ^4dn9tr9 (one shared FolderWatcher), right after this one. #cross-repo
+
+## Review Findings (2026-12-09 15:33)
+
+> Scope: `review sha HEAD~2..HEAD` — reviewed the diffs only — lines this change added or modified. 8 file(s) reviewed, 10 not reviewed.
+
+> 10 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 10 file(s)
+
+- [x] `Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift:137` `duplication/duplication` — The `.rootModelRun` and `.childRun` cases of `run(_:on:from:)` repeat the same body: `ToolContext.$current.withValue(...) { try await graph.execute(query: document, variables: [:], operationName: nil, viewer: nil) }`. Only the context value differs. Any change to how these calls are made must be applied in two places, and the two copies can drift apart. Extract one helper that takes the context as a value or an async closure, e.g. `runInContext(_ context: ToolContext, document:, graph:)`. Call it from both cases with `RunContexts.modelRun()` and `try await RunContexts.childRun()`. Keep the `.person` case, which uses a viewer and not a `ToolContext`.
+- [x] `Tests/FoundationModelsCodeContextTests/SkillDocumentsTests.swift:119` `duplication/duplication` — The root-model-run wrapping, `ToolContext.$current.withValue(RunContexts.modelRun()) { try await CodeContextGraphTests.run(...) }`, is the same shape as the `.rootModelRun` case in CodeContextGraphGateTests. Each copy hard-codes how a model run is simulated, so a change to that setup has to be repeated in both places. Move the model-run wrapper into `CodeContextGraphTests` or `RunContexts`, for example `runAsModelRun(_:on:)`. Call it from this test and from the gate test's `.rootModelRun` case, so the wrapping is defined once.
