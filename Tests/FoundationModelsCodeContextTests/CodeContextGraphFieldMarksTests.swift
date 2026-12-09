@@ -85,13 +85,16 @@ struct CodeContextGraphFieldMarksTests {
     // MARK: - Mutations
 
     /// The gate lets each mutation of the endpoint run: it does not refuse it
-    /// with `UNMARKED_MUTATION`.
+    /// with `UNMARKED_MUTATION`. The call has no viewer, no tool context and
+    /// no child run, so the unknown-caller rule is off: it would refuse each
+    /// mutation with `UNKNOWN_CALLER` before the gate reads the marks.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: mutationDocuments.keys.sorted())
     func theGateAllowsTheMutation(coordinate: String) async throws {
         let document = try #require(Self.mutationDocuments[coordinate])
         try await CodeContextGraphTests.withGraph { graph, _ in
             let denial = await GraphQLGate.check(
-                query: document, variables: [:], operationName: nil, endpoint: graph, viewer: nil, checks: [])
+                query: document, variables: [:], operationName: nil, endpoint: graph, viewer: nil, checks: [],
+                refusesUnknownCaller: false)
 
             #expect(denial == nil)
         }

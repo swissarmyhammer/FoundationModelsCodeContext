@@ -13,6 +13,13 @@ comments:
     (b) remove them, through an mlx-swift or toolchain pin, or a build setting this repo can own. A package cannot pass `unsafeFlags` to a dependency's target, so the likely route is an upstream fix or a pin.
     Until then the lanes rerun a cold build warm and report both runs.
   timestamp: 2026-12-09T07:38:41.820732+00:00
+- actor: claude-code
+  id: 01m9e6j86kd3nrqt8kpw3pydem
+  text: |-
+    ### answered — a fix, not an exception
+    - coordinator (2026-12-09), /tmp/sah-shared/NOTES-for-lanes.md note 40: the user's mlx fork `swissarmyhammer/mlx-swift` `stable` is now 6ba624b (was 42565652); a clean build prints only the allowed "missing creator ... mlx-swift_Cmlx.bundle" line. No CLAUDE.md exception.
+    - next: `swift package update mlx-swift` (root and IntegrationTests), ONE cold build, count the warnings, close with the count. Runs after ^tw8zb5y (shared .build).
+  timestamp: 2026-12-09T20:05:23.283094+00:00
 position_column: doing
 position_ordinal: '8380'
 title: IntegrationTests remote build prints mlx-swift Metal -Wc++17-extensions warnings
