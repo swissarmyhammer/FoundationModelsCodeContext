@@ -28,7 +28,11 @@ struct CodeToolPublicAPITests {
         try await withTemporaryWorkspace { root in
             let embedder = CallerDefinedEmbedder(vectorLength: embeddingDimension)
             let manager = await CodeContextManager(
-                embedder: embedder, selection: unusedSelection, autoInstall: LspAutoInstall(isEnabled: false))
+                embedder: embedder,
+                selection: unusedSelection,
+                autoInstall: LspAutoInstall(isEnabled: false),
+                eventSource: nil
+            )
             try await withAsyncCleanup {
                 try body(try CodeTool.make(context: try await manager.context(for: root)))
             } cleanup: {
