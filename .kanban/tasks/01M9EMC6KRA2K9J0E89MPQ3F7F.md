@@ -44,8 +44,25 @@ comments:
     - evidence: /tmp/sah-build swift test — 1380 tests in 119 suites passed, 0 failed, 0 skipped; swift test --package-path IntegrationTests (venv PATH) — 25 tests in 18 suites passed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift — clean. Only warning in either build: the allowed mlx "missing creator" one. isReadyIsFalseWhile... passed (8.193 s under load ~50); noted on ^7bc372z, left open.
     - next: review/commit
   timestamp: 2026-12-10T00:28:58.424588+00:00
-position_column: doing
-position_ordinal: '8680'
+- actor: claude-code
+  id: 01m9enr96qcfqhj79n0xn05h80
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (972cb6d) — 0 findings, 0 confirmed, 0 refuted (7 attempted, 0 failed); 2 Swift files reviewed, 6 .kanban files excluded by .reviewignore. Checked each mark against its resolver: Symbol/Position hover, definition, typeDefinition, references and implementations go through hoverText/definitionLocations/typeDefinitionLocations/referencePage/implementationPage, which call operating.hover/definition/typeDefinition/references/implementations. Position.callers goes through inboundCallEdges, which calls operating.inboundCalls. CodeFile.symbols goes through outline. Position.symbol and the symbol edge of every CodeContextGraphPlace conformer (Location, CodeMatch, GrepMatch, AstMatch, CodeDiagnostic, FileEdit) go through narrowestSymbol. Both outline and narrowestSymbol call operating.listSymbols. LanguageServer.projects runs DetectProjectsOperation through detectedProjects. Project.languageServer runs GetLspStatusOperation through languageServer(ofLanguage:). The fields that stay unmarked (the file edges, CallEdge.symbol/location, BlastRadius*, Duplicate.a/b, CodeAction.edits) only return objects that already exist. nestedFieldOperations feeds only nestedMarks/fieldMarks. No exposure, schema or golden changed.
+    - next: none — task done
+  timestamp: 2026-12-10T00:30:49.559394+00:00
+- actor: claude-code
+  id: 01m9enrm57nrvdnexsht1ntyt5
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — 21 nested fields get their operation's read mark; tables in CodeContextGraph+Group.swift; tests over 27 marked / 17 unmarked fields
+    - test: green — swift test 1380/119, 0 skipped; IntegrationTests 25/18, 0 skipped; lint clean
+    - commit: 972cb6d (branch nested-marks)
+    - review: clean — 0 findings
+    - merge: to main now.
+  timestamp: 2026-12-10T00:31:00.775475+00:00
+position_column: done
+position_ordinal: ffb080
 title: 'Field marks: nested navigation fields that run `code_navigation` ops (`get inbound_calls`, `get references`, `get implementations`, `get type_definition`) have no mark'
 ---
 Found while working ^ctjzsdm. `Position.callers` runs `get inbound_calls`; `Symbol`/`Position` `references`, `implementations` and `typeDefinition` run `get references`, `get implementations` and `get type_definition`. Each of those operations states `exposure: .graphQL`, yet no stated mark (`CodeContextGraph.markOperations`, `contentFieldOperations`, `callGraphFieldOperations` in GraphQL/CodeContextGraph+Group.swift) names them. The Extras d40bd70 check (`GraphQLCatalogGroupCheck.unfieldedOperationProblems`) only runs today with the first group-providing tool (`code_search`), so it does not flag them; a check with `code_navigation` would report each as "no field of the group code runs it".
