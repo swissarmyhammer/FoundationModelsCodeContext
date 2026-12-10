@@ -73,8 +73,8 @@ comments:
   timestamp: 2026-12-10T19:37:59.238542+00:00
 depends_on:
 - 01M9ASBRWPB0NNE5HZRYYE7MRT
-position_column: done
-position_ordinal: ffa780
+position_column: review
+position_ordinal: '8180'
 title: 'Group check on the `code-tool` branch: exposure on each op, CodeTool''s model view, GraphQL-only guidance'
 ---
 Split from ^9ypd2yh (2026-12-09). On `main`, the group check `theGroupAndItsToolConform` runs on the `code` group and `code_search` and passes. These parts can only hold on the `code-tool` branch, or at step 5:
