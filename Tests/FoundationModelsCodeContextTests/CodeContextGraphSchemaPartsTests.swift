@@ -52,7 +52,9 @@ struct CodeContextGraphSchemaPartsTests {
         let schemaOnly = try CodeContextGraph.schemaOnlyGroup()
 
         try await CodeContextGraphTests.withGraph { graph, _ in
-            #expect(await GraphQLSchemaOnlyGroupCheck.problems(schemaOnly: schemaOnly, live: graph.catalogGroup) == [])
+            let problems = await GraphQLSchemaOnlyGroupCheck.problems(
+                schemaOnly: schemaOnly, live: graph.catalogGroup, liveEndpointNameHints: graph.nameHints)
+            #expect(problems == [])
         }
     }
 
