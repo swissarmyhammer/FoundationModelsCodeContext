@@ -102,6 +102,20 @@ comments:
     - evidence: review sha HEAD~1..HEAD (7c03445) — 0 findings, 0 confirmed, 0 refuted; 7 attempted, 0 failed; 8 files reviewed, 2 .kanban files excluded by .reviewignore. All 11 prior findings checked. Note: validator rule `code-hygiene/dead-code-swift` is unavailable (code-hygiene has dead-code, -dart, -go, -python, -rust, -typescript only).
     - next: orchestrator sends foundationmodelsmultitool-29 and swissarmyhammer-f0 the commit id and type name after the branch is pushed (the one unchecked subtask).
   timestamp: 2026-12-09T05:19:48.019321+00:00
+- actor: claude-code
+  id: 01m9eqkh14pyvhdw36cvd9apqb
+  text: |-
+    ### implement — changed
+    - evidence: code-tool rebased onto main 420d78b → head 679d1f7 (fd78968, 1a61d04, 2b52b57, f44d048, 5a292cd, 679d1f7). Conflicts were only in .kanban/tasks/01M9CQB14X6WTFQ2XH28JZ0CSK.{jsonl,md}, at d1721df and again at f094776. The jsonl is the union of both sides' lines in timestamp order. The md has the branch's comments, then main's "parked on main" comment, with the card in `done` as on the branch. CodeContextGraphTests.swift merged without a conflict and already uses main's `withGraph`. Fix commit 679d1f7: CodeToolPublicAPITests passes main's required `eventSource: nil`. `/tmp/sah-build swift test`: 1406 tests in 121 suites passed, and the only warning was the mlx "missing creator" one that CLAUDE.md allows. `swift format lint -s -r Sources Tests`: clean. Not pushed.
+    - next: review
+  timestamp: 2026-12-10T01:03:10.884210+00:00
+- actor: claude-code
+  id: 01m9eqqjan4reectgv9wb8q112
+  text: |-
+    ### test — green
+    - evidence: `swift test --package-path IntegrationTests` (via /tmp/sah-build) — 25 tests in 18 suites passed, 0 failed, 0 skipped; `swift build` (incl. Examples) complete; `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift` clean; only warning is the allowed mlx "missing creator". Unit suite earlier: 1406 green.
+    - next: review / commit
+  timestamp: 2026-12-10T01:05:23.285672+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
