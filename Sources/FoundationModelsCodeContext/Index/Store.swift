@@ -104,7 +104,10 @@ public final class Store: Sendable {
     /// records their paths in `changed` with `recordIndexedFiles(_:)`, one change for each pass
     /// or batch. `deleteFile(filePath:)` records the path in `removed` when a row was deleted.
     /// The index does not tell a new file from a changed file, thus `added` stays empty.
-    let indexChanges = ChangeLog<ChangedIDs>()
+    ///
+    /// The path is also the key of the change (`IndexChangeLog`): a reader that is behind gets the
+    /// newest change of each file, and no number of changes bounds how far behind it can be.
+    let indexChanges = IndexChangeLog()
 
     /// Opens (creating if necessary) the store for `rootDirectory`.
     ///

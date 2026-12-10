@@ -62,7 +62,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
 
     /// The change log of the index: the feed of the `changes` subscription of the `codeContext`
     /// GraphQL endpoint. See `Store.indexChanges`.
-    nonisolated var indexChanges: ChangeLog<ChangedIDs> {
+    nonisolated var indexChanges: IndexChangeLog {
         store.indexChanges
     }
 

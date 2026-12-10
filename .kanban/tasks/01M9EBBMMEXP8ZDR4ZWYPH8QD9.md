@@ -47,13 +47,42 @@ comments:
     - Additive, not window-bound. Meaning as ChangeLog: each live stream ends with no error (a waiting read too); the log stays open; kept changes and cursors unchanged; a change that waited unread is given again to a new subscription after its cursor. Extras test: KeyedChangeLogTests.finishAllEndsEachStream.
     - Next: `swift package update FoundationModelsExtras` to 83cd10a (or newer main), then move Store.indexChanges to KeyedChangeLog<ChangedIDs, String> per the research comment; no capacity number. Runs after ^mpq3f7f.
   timestamp: 2026-12-10T00:22:40.548032+00:00
+- actor: claude-code
+  id: 01m9enwbpjpdjwmm7wsgb4ej9w
+  text: |-
+    ### picked up — Extras moved to 83cd10a
+    - `swift package update FoundationModelsExtras` (root and IntegrationTests): d694dea -> 83cd10a in both Package.resolved (gitignored, so no diff in git). No other pin moved: FolderWatch 7239247, mlx-swift 6ba624b unchanged (diffed both files).
+    - Extras log d694dea..83cd10a: 4501e4c (PersonNotice, additive: new defaulted `personNoticeSink`/`notices` params), 9cbb447 (internal RunList refactor), 83cd10a (KeyedChangeLog.finishAll). Nothing breaks our sources by reading; the build confirms.
+    - Uses of the index log: Store.indexChanges, CodeContext.indexChanges (+ stop's finishAll), CodeContextGraph.init(operating:rootDirectory:changeLog:), CodeContextGraphResolver.changeLog/cursor/changes, the `changes` SubscriptionField (ChangeLogEntry -> IDChange), tests IndexChangeLogTests, CodeContextStartTests.stopEndsEachChangesSubscription, CodeContextGraphGateTests (`changeLog: ChangeLog()`).
+    - KeyedChangeLog.cursor(for:) throws, so Query.cursor's resolver becomes `async throws`.
+  timestamp: 2026-12-10T00:33:03.186229+00:00
+- actor: claude-code
+  id: 01m9ep50qq82hw3myacxr3db0p
+  text: |-
+    ### implement — changed
+    - What landed: `Store.indexChanges` is now `IndexChangeLog` = `KeyedChangeLog<ChangedIDs, String>` (new `Index/IndexChangeLog.swift`). An extension `append(_ ids: ChangedIDs)` makes the first path the key and the rest `relatedKeys`, in the order added, changed, removed. The audience is `.trusted` everywhere: `Query.cursor` (its resolver is now `async throws`), `searchSymbols`' catalog cursor, and `Subscription.changes` (`changes(after:for: .trusted)`, entry -> `IDChange(cursor:at:ids:)`). `CodeContext.stop()` still calls `indexChanges.finishAll()`, which is now the keyed log's. No capacity number is used anywhere.
+    - Golden: one change only, the sentence "A reader that is behind gets the newest change of each file." added to the `changes` description (the sentence the research comment named). ARCHITECTURE.md "The change log of the index" now describes the keyed log.
+    - Tests (IndexChangeLogTests): aResumeAfterACursorGivesOnlyTheLaterChanges, aCursorOfAnotherLogGivesResyncRequired, aFileChangedManyTimesIsOneEntry, aReaderFarBehindGetsTheNewestChangeOfEachPath, aReaderFarBehindGetsTheDeleteOfAFile. RED on the old ChangeLog: the 3 behavior tests failed, 2 with RESYNC_REQUIRED "left the buffer of the newest 1024 changes" and 1 with 3 entries where 1 was expected. GREEN after the move. The far-behind count (2048) is a test constant, documented as twice Extras' default `ChangeLog.init(capacity:)` of 1024. `stopEndsEachChangesSubscription` passes.
+    - evidence: `/tmp/sah-build swift test`: 1385 tests in 119 suites passed, and the only warning is the allowed mlx-swift_Cmlx "missing creator". IntegrationTests was not run: none of its sources use the change log, and only its Extras pin moved.
+    - Card description boxes are not checked. Box 1 (state a capacity) is replaced by the keyed log, which the coordinator chose. Box 2 (merge window) is for the commit/merge steps.
+    - next: /review, then commit, then merge in the window with ^ctjzsdm.
+  timestamp: 2026-12-10T00:37:46.871878+00:00
+- actor: claude-code
+  id: 01m9epj036psn0vjdk8n0fnq16
+  text: |-
+    ### test — green
+    - evidence: `/tmp/sah-build swift test`: 1385 tests in 119 suites passed, 0 failed, 0 skipped. `swift test --package-path IntegrationTests` (venv on PATH): 25 tests in 18 suites passed, 0 skipped. `swift build`: Build complete. `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift`: clean. Only warning: the allowed mlx-swift_Cmlx "missing creator".
+    - first run was red: CodeContextE2ETests.isReadyIsFalseWhileAnAutoInstallIsPendingAndTrueOnceItResolves failed under load (24 s run) with `Expectation failed: isReady` and `finalState == .notFound`; it passed alone in 0.06 s (the load-sensitive test of ^7bc372z).
+    - fix (deterministic, no larger timeout): that test and CodeContextManagerTests.injectedInstallRunnerReachesEachPerRootContextSupervisor now wait for isReady with `waitUntil` with no timer, and carry `.timeLimit(.minutes(testTimeLimitMinutes))` to stop a wait that cannot end. The constants readyAfterInstallTimeout and readyAfterInstallTimeoutSeconds in TestSupport.swift were removed (no readers left).
+    - next: review
+  timestamp: 2026-12-10T00:44:52.198473+00:00
 depends_on:
 - 01M9E7CGC8MRCNN2F844DN9TR9
 position_column: doing
 position_ordinal: '8580'
-title: 'Extras `ChangeLog.init(capacity:)` has no default: state the index change log''s capacity with its source'
+title: The index change log is a KeyedChangeLog by file path (no capacity number)
 ---
-Asked by Extras (foundationmodelsextras-4c, 2026-12-09). Extras branch `changelog-capacity` 044f7ef removes the default capacity 1024 of `ChangeLog.init(capacity:)` (no named source; the user's rule: no number without a source). It merges in a window the coordinator gives; until then the argument keeps its default on Extras main.
+Asked by Extras (foundationmodelsextras-4c, 2026-12-09): `ChangeLog.init(capacity:)` loses its default (branch `changelog-capacity`); a capacity needs a named source, and none exists in this feed (see the research comment). The coordinator's alternative: Extras' `KeyedChangeLog` with the item id as key, no number. Extras main 83cd10a added `KeyedChangeLog.finishAll()` (ChangeLog's meaning), which `CodeContext.stop()` needs.
 
-- [ ] Sources/FoundationModelsCodeContext/Index/Store.swift:107 `ChangeLog<ChangedIDs>()` (check the line; also `git grep -n "ChangeLog<"` for every other one in Sources, Tests, IntegrationTests): state a capacity, with its reason in a doc comment — how many changes a reader (a `changes(after:)` subscriber) can fall behind before it gets RESYNC_REQUIRED. Derive it from a measured or named source (for example: each entry is one index pass or one batch; how many passes can happen while a reader is away), not a guess; if no source exists, say so on the card and ask.
-- [ ] When Extras main has it: build on that main, full run, review, merge, send the id to Extras and the coordinator. Behind the security work (^tw8zb5y, ^4dn9tr9). #cross-repo
+- [x] Move `Store.indexChanges` from `ChangeLog<ChangedIDs>()` to `KeyedChangeLog<ChangedIDs, String>` keyed by file path (Extras main 83cd10a); no capacity number. Keep the `changes(after:)` contract: RESYNC_REQUIRED for a bad/foreign/ahead cursor; a reader far behind gets each path's newest change; `stop()` ends each subscription (finishAll).
+- [ ] Full run, review, merge to main, send the id to Extras and the coordinator. #cross-repo

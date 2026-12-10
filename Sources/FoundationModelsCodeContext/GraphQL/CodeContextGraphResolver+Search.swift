@@ -47,7 +47,7 @@ extension CodeContextGraphResolver {
             try SearchQuery(parsing: text, timeZone: .current)
         }
         let operating = operating
-        let searcher = try await symbolCatalog.searcher(at: await changeLog.cursor) {
+        let searcher = try await symbolCatalog.searcher(at: try await changeLog.cursor(for: .trusted)) {
             try await operating.allSymbols()
         }
         let page = try await searcher.searchPage(

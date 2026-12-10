@@ -575,7 +575,7 @@ struct CodeContextManagerTests {
     /// The two roots are opened sequentially, not concurrently: `FakeInstallRunner`'s single shared
     /// gate preconditions against two concurrent gated calls (its at-most-once regression guard),
     /// so each root's gated install is fully driven back to `.notFound` before the next root opens.
-    @Test(.enabled(if: CodeContextManagerTests.canExercisePHPAutoInstall, "gated on npm present and intelephense absent from $PATH"))
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), .enabled(if: CodeContextManagerTests.canExercisePHPAutoInstall, "gated on npm present and intelephense absent from $PATH"))
     func injectedInstallRunnerReachesEachPerRootContextSupervisor() async throws {
         try await withTemporaryWorkspace { root in
             let firstRoot = root.appendingPathComponent("alpha")
@@ -612,10 +612,10 @@ struct CodeContextManagerTests {
 
                 await runner.openGate()
 
-                // Wait (real time, with a limit) until the forced restart after the failed
-                // install gives `.notFound` again.
-                let isReady = try await waitUntil(timeout: readyAfterInstallTimeout) { await context.state.isReady }
-                #expect(isReady)
+                // Wait until the forced restart after the failed install gives `.notFound`
+                // again. The wait has no timeout of its own: a timer would fail this test under
+                // load, so the time limit of the test stops a wait that cannot end.
+                try await waitUntil { await context.state.isReady }
                 #expect(await context.lspStatus().first { $0.command == "intelephense" }?.state == .notFound)
             }
 

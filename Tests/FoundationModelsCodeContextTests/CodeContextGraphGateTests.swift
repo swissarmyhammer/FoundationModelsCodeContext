@@ -212,7 +212,7 @@ struct CodeContextGraphGateTests {
     /// - Throws: An error of the schema builder.
     private static func graph(over operating: StopSpyOperating) throws -> CodeContextGraph {
         try CodeContextGraph(
-            operating: operating, rootDirectory: FileManager.default.temporaryDirectory, changeLog: ChangeLog())
+            operating: operating, rootDirectory: FileManager.default.temporaryDirectory, changeLog: IndexChangeLog())
     }
 
     /// Runs a denied document through `execute`, from its caller.

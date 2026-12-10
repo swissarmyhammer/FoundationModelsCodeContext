@@ -46,7 +46,10 @@ Each list of the endpoint that comes in pages uses `GraphQL/CodeContextGraphPagi
 
 ## The change log of the index
 
-`Store.indexChanges` is a `ChangeLog` of FoundationModelsExtras. It is the feed of the `changes` subscription of the `codeContext` endpoint. Each id is the path of a file, relative to the workspace root.
+`Store.indexChanges` is a `KeyedChangeLog` of FoundationModelsExtras (`IndexChangeLog`, `Index/IndexChangeLog.swift`). It is the feed of the `changes` subscription of the `codeContext` endpoint, for the trusted audience. Each id is the path of a file, relative to the workspace root, and each path of a change is a key of it.
+
+- The log keeps the newest change of each path. A reader that is behind gets the newest change of each file, a delete included, with no `RESYNC_REQUIRED` for an older change that it missed; no number of changes bounds how far behind it can be. `RESYNC_REQUIRED` stays for a cursor that does not open, is of another log, or is after the newest change. The memory is one change for each path that the store saw.
+- `CodeContext.stop()` ends each live subscription with `finishAll()`; the log stays open.
 
 - A tree-sitter pass and an LSP batch record the files that they indexed as one change, in `changed` (`Store.recordIndexedFiles(_:)`).
 - `Store.deleteFile(filePath:)` records the path in `removed` when it deleted a row. `Store.deleteFiles(atOrBelow:)` (the watcher) and `Store.deleteFiles(filePaths:)` (the reconcile) record each deleted path in `removed` of one change.

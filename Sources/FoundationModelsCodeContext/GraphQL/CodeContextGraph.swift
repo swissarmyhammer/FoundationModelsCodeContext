@@ -143,7 +143,7 @@ public struct CodeContextGraph: GraphQLEndpoint {
     ///   - changeLog: The change log of the index of `operating`.
     /// - Throws: An error of the schema builder, or of the schema fusion of
     ///   a tool whose field view gives the marks.
-    init(operating: any CodeContextOperating, rootDirectory: URL, changeLog: ChangeLog<ChangedIDs>) throws {
+    init(operating: any CodeContextOperating, rootDirectory: URL, changeLog: IndexChangeLog) throws {
         api = try CodeContextGraphAPI(
             resolver: CodeContextGraphResolver(
                 operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
@@ -518,9 +518,9 @@ struct CodeContextGraphAPI: API {
             .addSubscription {
                 SubscriptionField(
                     "changes",
-                    at: { (entry: ChangeLogEntry<ChangedIDs>) in
+                    at: { (entry: KeyedChangeLogEntry<ChangedIDs, String>) in
                         { (_: CodeContextGraphContext, _: CodeContextGraphChangesArguments) async throws -> IDChange in
-                            IDChange(entry)
+                            IDChange(cursor: entry.cursor, at: entry.at, ids: entry.event)
                         }
                     },
                     atSub: CodeContextGraphResolver.changes
@@ -530,7 +530,8 @@ struct CodeContextGraphAPI: API {
                 }
                 .description(
                     "One change for each index pass or LSP batch that indexes files, and for each file that leaves "
-                        + "the index. A cursor that cannot resume gives RESYNC_REQUIRED.")
+                        + "the index. A reader that is behind gets the newest change of each file. A cursor that "
+                        + "cannot resume gives RESYNC_REQUIRED.")
             }
             .build()
     }

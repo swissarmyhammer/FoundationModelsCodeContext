@@ -998,7 +998,7 @@ type Mutation {
 
 type Subscription {
   """
-  One change for each index pass or LSP batch that indexes files, and for each file that leaves the index. A cursor that cannot resume gives RESYNC_REQUIRED.
+  One change for each index pass or LSP batch that indexes files, and for each file that leaves the index. A reader that is behind gets the newest change of each file. A cursor that cannot resume gives RESYNC_REQUIRED.
   """
   changes(
     """

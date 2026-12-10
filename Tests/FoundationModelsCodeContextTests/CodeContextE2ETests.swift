@@ -291,7 +291,7 @@ struct CodeContextE2ETests {
         BinaryLookup.isOnPath("npm") && !BinaryLookup.isOnPath("intelephense")
     }
 
-    @Test(.enabled(if: CodeContextE2ETests.canExercisePHPAutoInstall, "gated on npm present and intelephense absent from $PATH"))
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), .enabled(if: CodeContextE2ETests.canExercisePHPAutoInstall, "gated on npm present and intelephense absent from $PATH"))
     func isReadyIsFalseWhileAnAutoInstallIsPendingAndTrueOnceItResolves() async throws {
         try await withTemporaryWorkspace { root in
             try write("{\"name\": \"fixture/fixture\"}", to: "composer.json", in: root)
@@ -332,10 +332,10 @@ struct CodeContextE2ETests {
             // Release the gated install now that the pending-install assertions above are made.
             await runner.openGate()
 
-            // Wait (real time, with a limit) until the forced restart after the failed install
-            // gives `.notFound` again. Then isReady must be true again.
-            let isReady = try await waitUntil(timeout: readyAfterInstallTimeout) { await context.state.isReady }
-            #expect(isReady, "isReady must become true again once the failed auto-install resolves and the daemon re-settles")
+            // Wait until the forced restart after the failed install gives `.notFound` again. The
+            // wait has no timeout of its own: a timer would fail this test under load, so the time
+            // limit of the test stops a wait that cannot end. Then isReady must be true again.
+            try await waitUntil { await context.state.isReady }
 
             let finalState = await context.lspStatus().first { $0.command == "intelephense" }?.state
             #expect(finalState == .notFound, "the daemon must re-settle at .notFound, not .running or .failed")

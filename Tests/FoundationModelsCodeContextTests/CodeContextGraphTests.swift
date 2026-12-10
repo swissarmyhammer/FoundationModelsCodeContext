@@ -330,7 +330,7 @@ struct CodeContextGraphTests {
         try await Self.withGraph { graph, context in
             let start = try #require(try await Self.data(of: "{ cursor }", on: graph)["cursor"] as? String)
             try await context.rebuildIndex(layer: .treeSitter)
-            // A live stream does not end, thus the read waits only for a change that is in the buffer.
+            // A live stream does not end, thus the read waits only for a change that the log keeps.
             #expect(try await Self.data(of: "{ cursor }", on: graph)["cursor"] as? String != start)
 
             let stream = try await graph.subscribe(

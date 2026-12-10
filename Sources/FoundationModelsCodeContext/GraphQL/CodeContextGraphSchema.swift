@@ -649,7 +649,7 @@ struct CodeContextGraphResolver: Sendable {
     let root: WorkspaceRoot
 
     /// The change log of the index of ``operating``.
-    let changeLog: ChangeLog<ChangedIDs>
+    let changeLog: IndexChangeLog
 
     /// The one catalog of the symbols of the index, for the standard search
     /// `searchSymbols`. Each copy of the resolver shares it.
@@ -658,8 +658,9 @@ struct CodeContextGraphResolver: Sendable {
     /// Resolves `Query.cursor`.
     ///
     /// - Returns: The cursor of the newest change of the index.
-    func cursor(context _: CodeContextGraphContext, arguments _: NoArguments) async -> String {
-        await changeLog.cursor
+    /// - Throws: The error of the cursor of the change log.
+    func cursor(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> String {
+        try await changeLog.cursor(for: .trusted)
     }
 
     /// Resolves the source stream of `Subscription.changes`.
@@ -670,8 +671,8 @@ struct CodeContextGraphResolver: Sendable {
     ///   log cannot resume after the cursor.
     func changes(
         context _: CodeContextGraphContext, arguments: CodeContextGraphChangesArguments
-    ) async -> ChangeLog<ChangedIDs>.Changes {
-        await changeLog.changes(after: arguments.after)
+    ) async -> IndexChangeLog.Changes {
+        await changeLog.changes(after: arguments.after, for: .trusted)
     }
 
     /// Resolves `Query.hover`.
