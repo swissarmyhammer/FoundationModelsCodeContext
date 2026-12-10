@@ -205,6 +205,49 @@ struct CodeContextLateEventTests {
         }
     }
 
+    /// Suspends until the task of the caller is cancelled: it sleeps on a `ManualClock` that no
+    /// test advances, and that sleep ends only at the cancel.
+    private static func waitUntilCancelled() async {
+        try? await ManualClock().sleep(for: watcherDebounceInterval)
+    }
+
+    /// An index pass that the index loop requests after `stop()` cancelled the loop writes nothing
+    /// to the store after the stop returned.
+    ///
+    /// The hook holds the request of the first pass of the index loop until the stop cancels the
+    /// loop, thus the loop requests its pass while the stop waits for the loop. The test then
+    /// waits for each pass task that the stop left, and the index status must be the status
+    /// before the stop: the dirty file of the reconcile stays dirty.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func anIndexPassThatTheLoopRequestsDuringAStopWritesNoStoreAfterTheStopReturned() async throws {
+        try await withTemporaryWorkspace { root in
+            try write("fn main() {}\n", to: Self.sourceFileName, in: root)
+            let arrivals = Counter()
+            let context = try await CodeContext<FakeLanguageServerConnection>(
+                rootDirectory: root,
+                embedder: nil,
+                selection: selectingEveryCandidateFactory(),
+                clock: ManualClock(),
+                eventSource: nil,
+                autoInstall: LspAutoInstall(isEnabled: false),
+                connectionFactory: fakeConnectionFactory(pid: FakeRustServer.pid, processState: ProcessState())
+            )
+            await context.setIndexPassRequestHookForTesting {
+                await arrivals.increment()
+                await Self.waitUntilCancelled()
+            }
+            try await context.start()
+            try await waitUntil { await arrivals.value > 0 }
+            let statusBeforeTheStop = await context.indexStatus()
+
+            await context.stop()
+            await context.waitForIndexPassTaskForTesting()
+            let statusAfterTheStop = await context.indexStatus()
+
+            #expect(statusAfterTheStop == statusBeforeTheStop)
+        }
+    }
+
     /// After `shutdown()` of the manager returns, a late event and the late flush trigger start no
     /// index work in the context that the manager closed.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))

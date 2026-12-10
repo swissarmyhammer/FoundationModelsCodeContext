@@ -132,9 +132,27 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     @usableFromInline
     static var defaultIncludeSource: Bool { CodeContextDefaults.includeSource }
 
-    /// Whether `start()` has completed and `stop()` has not yet been called; guards both methods
-    /// against being run twice or out of order.
-    private var isStarted = false
+    /// The phase of the lifecycle of a context.
+    private enum LifecyclePhase {
+        /// Before `start()`, after a `start()` that threw, and after `stop()` returned.
+        case idle
+
+        /// After `start()` began, and before `stop()` began.
+        case started
+
+        /// While `stop()` tears the context down. No index pass task starts in this phase, thus
+        /// the stop cancels and awaits each pass task that exists.
+        case stopping
+    }
+
+    /// The phase of the lifecycle of this context. It guards `start()` and `stop()` against
+    /// being run twice or out of order, and `requestIndexPass()` against a pass during a stop.
+    private var lifecyclePhase = LifecyclePhase.idle
+
+    /// Whether `start()` has begun and `stop()` has not yet begun.
+    private var isStarted: Bool {
+        lifecyclePhase == .started
+    }
 
     /// The last lifecycle call: `start()`, `stop()`, `stopLanguageServers()` or
     /// `startLanguageServers()`. Each lifecycle call waits until the call before it is complete
@@ -198,6 +216,10 @@ public actor CodeContext<Connection: LanguageServerConnection> {
 
     /// The wait identifier of the subsequent `requestIndexPassAndWait()` call.
     private var nextIndexPassWaiterID = 0
+
+    /// Test-only: called at the start of each `requestIndexPassAndWait()` call, before the call
+    /// requests its pass. A test holds a request of the index loop in it while `stop()` runs.
+    private var indexPassRequestHookForTesting: (@Sendable () async -> Void)?
 
     /// One continuous drain task per LSP server spec with a non-empty extension set, each running
     /// `LSPIndexWorker.run(...)` until cancelled. Cancelled and awaited in `stop()`.
@@ -387,7 +409,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// - Throws: See `start()`.
     private func performStart() async throws {
         guard !isStarted else { return }
-        isStarted = true
+        lifecyclePhase = .started
 
         do {
             _ = try await Reconciler.reconcile(store: store, rootDirectory: rootDirectory)
@@ -420,11 +442,12 @@ public actor CodeContext<Connection: LanguageServerConnection> {
             // Nothing above spawns a task or starts the watcher until every throwing step has
             // already succeeded, so on failure the only thing that might need tearing down is
             // the LSP supervisor itself — shutting it down is a harmless no-op if it never
-            // started any daemon (or was never even reached). Resetting `isStarted` here (rather
-            // than leaving it `true`) is what makes a caller's retry actually re-attempt startup
-            // instead of silently no-op'ing against the `guard !isStarted` above.
+            // started any daemon (or was never even reached). Resetting the phase to `.idle` here
+            // (rather than leaving it `.started`) is what makes a caller's retry actually
+            // re-attempt startup instead of silently no-op'ing against the `guard !isStarted`
+            // above.
             await supervisor.shutdown()
-            isStarted = false
+            lifecyclePhase = .idle
             throw error
         }
     }
@@ -508,6 +531,21 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         await watcher?.setFlushStepHookForTesting(hook)
     }
 
+    /// Test-only: installs `hook` as `indexPassRequestHookForTesting`.
+    /// - Parameter hook: Called before each `requestIndexPassAndWait()` requests its pass, or
+    ///   `nil` for no hook.
+    func setIndexPassRequestHookForTesting(_ hook: (@Sendable () async -> Void)?) {
+        indexPassRequestHookForTesting = hook
+    }
+
+    /// Test-only: waits until no index pass task runs. A test calls it after `stop()` to see
+    /// the store writes of each pass task that the stop left.
+    func waitForIndexPassTaskForTesting() async {
+        while let task = indexPassTask {
+            await task.value
+        }
+    }
+
     /// Tears down everything `start()` spawned: cancels and awaits the index loop and every
     /// per-server LSP index task, stops the watcher, and shuts down every managed LSP daemon —
     /// each fully awaited before the next step starts, so no task, subprocess, or in-flight
@@ -545,6 +583,9 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// flush that began before the stop ends after the change of its current path (or after its
     /// compare of the whole workspace), and this method returns only after that flush ended (see
     /// `Watcher.stopAndWaitForFlush()`), thus no store write of the watcher runs after it returns.
+    /// No index pass starts while this method runs, also when the index loop or a
+    /// `rebuildIndex(layer:)` call requests one (see `requestIndexPass()`), thus no store write of
+    /// an index pass runs after it returns.
     public func stop() async {
         await runAfterPriorLifecycleCalls { await self.performStop() }
     }
@@ -552,7 +593,8 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// Does the work of one `stop()`; see `stop()` for the order of the lifecycle calls.
     private func performStop() async {
         guard isStarted else { return }
-        isStarted = false
+        lifecyclePhase = .stopping
+        defer { lifecyclePhase = .idle }
 
         indexLoopTask?.cancel()
         await cancelIndexPasses()
@@ -756,7 +798,8 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// - Parameter layer: Which layer(s) to reset and re-drain.
     /// - Returns: Which layer was reset and how many files were marked dirty.
     /// - Throws: Rethrows `Store`'s storage errors, and `CancellationError` when `stop()` cancels
-    ///   the pass or when the task of the caller is cancelled.
+    ///   the pass, when the call comes during a `stop()` (no pass starts then), or when the task
+    ///   of the caller is cancelled.
     @discardableResult
     public func rebuildIndex(layer: RebuildLayer) async throws -> RebuildIndexResult {
         let result = try await IndexAdmin.rebuildIndex(store: store, layer: layer)
@@ -1204,11 +1247,17 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// A request during a pass does not start a second pass. The pass task runs one more pass
     /// after the current pass is complete, and that one pass serves all the requests that came
     /// during the current pass.
+    ///
+    /// A request during a `stop()` starts no pass task: the stop cancels and awaits the pass
+    /// task that exists, and a pass task that started after that would write the store after
+    /// the stop returned. The index loop can make such a request while the stop waits for it,
+    /// and `rebuildIndex(layer:)` can make one at each wait of the stop. Its caller then gets
+    /// `CancellationError` (see `addIndexPassWaiter(_:id:)`).
     /// - Returns: The number of this request, for `addIndexPassWaiter(_:id:)`.
     @discardableResult
     private func requestIndexPass() -> Int {
         requestedIndexPassCount += 1
-        if indexPassTask == nil {
+        if indexPassTask == nil, lifecyclePhase != .stopping {
             let context = weakReference
             indexPassTask = Task {
                 await Self.runRequestedIndexPasses(reference: context)
@@ -1226,6 +1275,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// - Throws: The error of the pass, and `CancellationError` when `stop()` cancels the pass or
     ///   when the task of the caller is cancelled.
     private func requestIndexPassAndWait() async throws {
+        await indexPassRequestHookForTesting?()
         let request = requestIndexPass()
         let waiterID = nextIndexPassWaiterID
         nextIndexPassWaiterID += 1
@@ -1307,13 +1357,12 @@ public actor CodeContext<Connection: LanguageServerConnection> {
 
     /// Cancels the pass task and waits until it is complete, for `stop()`.
     ///
-    /// A `rebuildIndex(layer:)` call during the wait can start a new pass task. The loop cancels
-    /// that task also, thus no pass runs when this method returns.
+    /// No request starts a new pass task while the stop runs (see `requestIndexPass()`), thus no
+    /// pass runs when this method returns, and no pass starts before the stop returns.
     private func cancelIndexPasses() async {
-        while let task = indexPassTask {
-            task.cancel()
-            await task.value
-        }
+        guard let task = indexPassTask else { return }
+        task.cancel()
+        await task.value
     }
 
     /// Runs one index pass and gives its result as a value.
