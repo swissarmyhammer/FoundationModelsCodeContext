@@ -53,6 +53,51 @@ struct CodeContextGraphFieldMarksTests {
     /// The op string of the walk of the call graph of a symbol.
     private static let callGraphOperation = "get callgraph"
 
+    /// Each field below a root field whose resolver runs an operation, with
+    /// the op string of the operation: the navigation edges of a symbol and
+    /// of a position, each `symbol` edge and outline that reads the symbols
+    /// of a file, the content edges, and the edges between the language
+    /// servers and the projects.
+    private static let nestedFields = [
+        "Symbol.source": "get symbol",
+        "Symbol.hover": "get hover",
+        "Symbol.definition": "get definition",
+        "Symbol.typeDefinition": "get type_definition",
+        "Symbol.references": "get references",
+        "Symbol.implementations": "get implementations",
+        "Symbol.callers": "get callgraph",
+        "Symbol.callees": "get callgraph",
+        "Position.symbol": "list symbol",
+        "Position.hover": "get hover",
+        "Position.definition": "get definition",
+        "Position.typeDefinition": "get type_definition",
+        "Position.references": "get references",
+        "Position.implementations": "get implementations",
+        "Position.callers": "get inbound_calls",
+        "Position.codeActions": "get code_actions",
+        "Position.renameEdits": "get rename_edits",
+        "CodeFile.symbols": "list symbol",
+        "CodeFile.diagnostics": "get diagnostics",
+        "Location.symbol": "list symbol",
+        "CodeMatch.symbol": "list symbol",
+        "GrepMatch.symbol": "list symbol",
+        "AstMatch.symbol": "list symbol",
+        "CodeDiagnostic.symbol": "list symbol",
+        "FileEdit.symbol": "list symbol",
+        "LanguageServer.projects": "detect projects",
+        "Project.languageServer": "get lsp_status",
+    ]
+
+    /// Fields below a root field that give an object and run no operation:
+    /// each `file` edge makes the file from a path, and the other fields give
+    /// an object that the resolver of their parent already made.
+    private static let operationlessNestedFields = [
+        "Symbol.file", "Location.file", "CallEdge.file", "CodeMatch.file", "GrepMatch.file", "AstMatch.file",
+        "BlastRadiusFile.file", "CodeDiagnostic.file", "FileEdit.file", "CallEdge.symbol", "CallEdge.location",
+        "BlastRadiusFile.symbol", "BlastRadius.files", "BlastRadius.symbols", "Duplicate.a", "Duplicate.b",
+        "CodeAction.edits",
+    ]
+
     /// The coordinate of the root field of the hover of a position.
     private static let hoverCoordinate = "Query.hover"
 
@@ -163,6 +208,38 @@ struct CodeContextGraphFieldMarksTests {
     func theCallGraphFieldRunsTheWalk(coordinate: String) async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
             #expect(graph.fieldMarks[coordinate]?.operation?.op == Self.callGraphOperation)
+        }
+    }
+
+    // MARK: - Nested fields
+
+    /// A field below a root field has the mark of the operation that its
+    /// resolver runs.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: nestedFields.keys.sorted())
+    func theNestedFieldHasTheOperationOfItsResolver(coordinate: String) async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            #expect(graph.fieldMarks[coordinate]?.operation?.op == Self.nestedFields[coordinate])
+        }
+    }
+
+    /// A field below a root field that runs no operation has no mark.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: operationlessNestedFields)
+    func theOperationlessNestedFieldHasNoMark(coordinate: String) async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            #expect(graph.fieldMarks[coordinate] == nil)
+        }
+    }
+
+    /// The marked fields below a root field are the fields of
+    /// ``nestedFields``: no other nested field has a mark.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func theMarkedNestedFieldsAreTheFieldsThatRunAnOperation() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let nested = graph.fieldMarks.coordinates.filter { coordinate in
+                !Self.rootTypes.contains { root in coordinate.hasPrefix("\(root).") }
+            }
+
+            #expect(nested.sorted() == Self.nestedFields.keys.sorted())
         }
     }
 

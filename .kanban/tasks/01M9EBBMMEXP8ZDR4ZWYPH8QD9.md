@@ -40,6 +40,13 @@ comments:
     - Asked foundationmodelsextras-4c to add `KeyedChangeLog.finishAll()` (ChangeLog's meaning), ideally on `changelog-capacity` for the same window. With it, this card moves Store.indexChanges to KeyedChangeLog<ChangedIDs, String> per the research comment; no capacity number.
     - No named source for a ChangeLog capacity exists in this feed, so there is no number fallback. Branch `keyed-changelog` (from 001a696) has no commits yet.
   timestamp: 2026-12-10T00:15:20.543458+00:00
+- actor: claude-code
+  id: 01m9en9bn4z7fzw6dda3hw02dv
+  text: |-
+    ### unblocked — Extras main 83cd10a has `KeyedChangeLog.finishAll()` (2026-12-09)
+    - Additive, not window-bound. Meaning as ChangeLog: each live stream ends with no error (a waiting read too); the log stays open; kept changes and cursors unchanged; a change that waited unread is given again to a new subscription after its cursor. Extras test: KeyedChangeLogTests.finishAllEndsEachStream.
+    - Next: `swift package update FoundationModelsExtras` to 83cd10a (or newer main), then move Store.indexChanges to KeyedChangeLog<ChangedIDs, String> per the research comment; no capacity number. Runs after ^mpq3f7f.
+  timestamp: 2026-12-10T00:22:40.548032+00:00
 depends_on:
 - 01M9E7CGC8MRCNN2F844DN9TR9
 position_column: doing

@@ -87,20 +87,78 @@ extension CodeContextGraph {
         "Position.renameEdits": GetRenameEditsOperation.opString,
     ]
 
-    /// The fields below a root field that walk the call graph of a symbol,
-    /// each as `Type.field`, with the op string of the walk: `callers` and
-    /// `callees` of a symbol run `get callgraph` at each depth, the first hop
-    /// included. `Position.callers` gives only the first hop, through
-    /// `get inbound_calls`, and runs no walk.
-    static let callGraphFieldOperations = [
+    /// The types whose objects have the navigation edges of
+    /// ``sharedNavigationOperations``: a `Symbol` runs each one at the
+    /// position of its name, and a `Position` at itself.
+    private static let navigatingTypes = ["Symbol", "Position"]
+
+    /// The navigation edges that `Symbol` and `Position` share, by the name
+    /// of the field, with the op string of the operation that the resolver
+    /// of the edge runs.
+    private static let sharedNavigationOperations = [
+        "hover": GetHoverOperation.opString,
+        "definition": GetDefinitionOperation.opString,
+        "typeDefinition": GetTypeDefinitionOperation.opString,
+        "references": GetReferencesOperation.opString,
+        "implementations": GetImplementationsOperation.opString,
+    ]
+
+    /// The navigation edges of one type only, each as `Type.field`, with the
+    /// op string of the operation: `callers` and `callees` of a symbol run
+    /// `get callgraph` at each depth, the first hop included, and
+    /// `Position.callers` gives only the first hop, through
+    /// `get inbound_calls`. Each then reads the outline of the file of each
+    /// symbol that it reached, and the mark states the main operation.
+    private static let callFieldOperations = [
         "Symbol.callers": GetCallgraphOperation.opString,
         "Symbol.callees": GetCallgraphOperation.opString,
+        "Position.callers": GetInboundCallsOperation.opString,
+    ]
+
+    /// The fields below a root field that navigate from a symbol or a
+    /// position, each as `Type.field`, with the op string of the operation
+    /// that the resolver of the field runs: each edge of
+    /// ``sharedNavigationOperations`` on each type of ``navigatingTypes``,
+    /// and each edge of ``callFieldOperations``.
+    static let navigationFieldOperations = Dictionary(
+        uniqueKeysWithValues: navigatingTypes.flatMap { type in
+            sharedNavigationOperations.map { field, opString in ("\(type).\(field)", opString) }
+        }
+    ).merging(callFieldOperations) { shared, _ in shared }
+
+    /// The fields below a root field that read the outline of a file through
+    /// `list symbol`, each as `Type.field`: the outline of a file, and the
+    /// `symbol` edge of a position and of each place, which gives the
+    /// narrowest symbol of the outline that holds the place.
+    static let outlineFields = [
+        "CodeFile.symbols", "Position.symbol", "Location.symbol", "CodeMatch.symbol", "GrepMatch.symbol",
+        "AstMatch.symbol", "CodeDiagnostic.symbol", "FileEdit.symbol",
+    ]
+
+    /// The fields below a root field that join the language servers and the
+    /// projects, each as `Type.field`, with the op string of the operation:
+    /// the projects of a server come from `detect projects`, and the server
+    /// of a project from `get lsp_status`.
+    static let managementFieldOperations = [
+        "LanguageServer.projects": DetectProjectsOperation.opString,
+        "Project.languageServer": GetLspStatusOperation.opString,
     ]
 
     /// The fields below a root field that run an operation of their own,
     /// each as `Type.field`, with the op string of the operation: each field
-    /// of ``contentFieldOperations`` and of ``callGraphFieldOperations``.
-    static let nestedFieldOperations = contentFieldOperations.merging(callGraphFieldOperations) { content, _ in content }
+    /// of ``contentFieldOperations``, of ``navigationFieldOperations``, of
+    /// ``outlineFields`` and of ``managementFieldOperations``. Each other
+    /// field below a root field runs no operation: a `file` edge makes the
+    /// file from a path, and the other edges give an object that the
+    /// resolver of their parent already made.
+    static let nestedFieldOperations = [
+        contentFieldOperations,
+        navigationFieldOperations,
+        Dictionary(uniqueKeysWithValues: outlineFields.map { field in (field, ListSymbolOperation.opString) }),
+        managementFieldOperations,
+    ].reduce(into: [String: String]()) { operations, table in
+        operations.merge(table) { first, _ in first }
+    }
 
     /// Makes the tools whose operations do the work of the fields, over the
     /// operations of the endpoint. The marks read the field view of each tool
