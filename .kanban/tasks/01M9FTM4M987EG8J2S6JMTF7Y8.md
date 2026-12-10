@@ -25,8 +25,25 @@ comments:
       - Warnings: only the mlx-swift_Cmlx.bundle/Contents/MacOS "missing creator" warning that CLAUDE.md allows, one in each build. No other warnings.
     - next: review
   timestamp: 2026-12-10T14:11:15.924003+00:00
-position_column: doing
-position_ordinal: '8280'
+- actor: claude-code
+  id: 01m9g4ray0t1eddvz1s4p3dhde
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (3ef7ee0) — 0 findings, 0 confirmed, 0 refuted; 7 validator passes attempted, 0 failed; 1 file reviewed (Tests/FoundationModelsCodeContextTests/Support/RunContexts.swift), 2 .kanban files excluded by .reviewignore
+    - next: orchestrator does the last subtask (build on Extras main, full run, merge, ids to Extras and the coordinator)
+  timestamp: 2026-12-10T14:12:14.400234+00:00
+- actor: claude-code
+  id: 01m9g4rk7ghq18zqqkbf2twggs
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — RunContexts.swift passes workingDirectory: nil (reason in docs); Extras 7589cd8
+    - test: green — swift test 1396/123; IntegrationTests 25/18, 0 skipped; build; lint (no SWIFT_BACKTRACE)
+    - commit: 3ef7ee0 (branch working-directory)
+    - review: clean — 0 findings
+    - merge: to main now (Router f67477db and Skills e8cd10a already on Extras 7589cd8, per Extras).
+  timestamp: 2026-12-10T14:12:22.896506+00:00
+position_column: done
+position_ordinal: ffb880
 title: Extras `workingDirectory:` required on MountSite / ToolContext / childSite (branch working-directory c4d09aa)
 ---
 Asked by Extras (foundationmodelsextras-4c, 2026-12-10). Extras branch `working-directory` c4d09aa (held for the coordinator's window): `workingDirectory: URL?` with no default on MountSite's public inits, `ToolContext(sessionID:...)` (after `personNoticeSink:`) and `childSite` (the child's own folder). `nil` where a test has no folder.
