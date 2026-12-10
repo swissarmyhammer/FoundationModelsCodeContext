@@ -123,6 +123,13 @@ comments:
     - evidence: head 66a365389cebeee0cf7b5ec5fb31e143bb09992f on code-tool (rebased onto main ef21885). /tmp/sah-build swift test: 1408 tests in 121 suites passed, 0 failed, 0 skipped. swift test --package-path IntegrationTests (venv PATH): 25 tests in 18 suites passed, 0 skipped. swift build (Examples): exit 0. swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift: exit 0, no output. Only warning printed is the CLAUDE.md allowed mlx-swift_Cmlx "missing creator". No code change, no commit needed.
     - next: review/commit as the caller decides
   timestamp: 2026-12-10T02:09:18.179179+00:00
+- actor: claude-code
+  id: 01m9ftks75kpmxa9h5y3xtzk1e
+  text: |-
+    ### test — green
+    - evidence: code-tool head 6d1d41f, rebased onto main 4aa7328 (pins Extras 2ba803a, FolderWatch 7239247, mlx-swift 6ba624b, both Package.resolved). `/tmp/sah-build swift test` — status 0, 1416 tests in 125 suites passed, 0 failed, 0 skipped. `swift test --package-path IntegrationTests` (venv on PATH) — status 0, 25 tests in 18 suites passed, 0 failed, 0 skipped. `swift build` — status 0. `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift` — status 0. Only warning in each run is the CLAUDE.md-allowed mlx-swift_Cmlx.bundle "missing creator for mutated node". No SWIFT_BACKTRACE set. No code change, no commit.
+    - next: review (step 5), then the cross-repo hand-off item.
+  timestamp: 2026-12-10T11:14:59.429548+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
