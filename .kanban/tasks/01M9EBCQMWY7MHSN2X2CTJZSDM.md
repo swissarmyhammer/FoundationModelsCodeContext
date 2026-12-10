@@ -24,10 +24,28 @@ comments:
     - evidence: /tmp/sah-build swift test — 1377 tests in 119 suites passed, 0 failed, 0 skipped; swift test --package-path IntegrationTests (venv PATH) — 25 tests in 18 suites passed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift — clean. Only warning: the allowed CLAUDE.md mlx-swift_Cmlx "missing creator".
     - next: review/commit
   timestamp: 2026-12-10T00:10:50.108077+00:00
+- actor: claude-code
+  id: 01m9emqq15p1pcwkyj8aw1s6tb
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (0376a26) — 0 findings, 0 confirmed, 0 refuted (7 attempted, 0 failed); 2 source files reviewed, 4 .kanban files ignored. Marks checked against resolvers: Symbol.callers/callees -> callEdges -> operating.callGraph at each depth (get callgraph); Position.callers -> inboundCallEdges -> operating.inboundCalls only, not in callGraphFieldOperations.
+    - next: orchestrator step — when Extras main has d40bd70, build on it, full run, merge, send ids to Extras and the coordinator.
+  timestamp: 2026-12-10T00:13:02.373350+00:00
+- actor: claude-code
+  id: 01m9emr8hwhzxpk6rnf0jf5ex5
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — Symbol.callers/callees carry the get callgraph mark (stated marks); test
+    - test: green — swift test 1377/119; IntegrationTests 25/18, 0 skipped; lint clean
+    - commit: 0376a26 (branch callgraph-field)
+    - review: clean — 0 findings
+    - d40bd70 check (scratch clone, d40bd70 merged onto Extras main 9cbb447): 0 group-check problems; control without the fix shows the one problem.
+    - merge: to main now — the marks are additive and build on current Extras main, so the fix is in place before Extras' window. The last subtask (a full run on the Extras main that has d40bd70) stays open until that window.
+  timestamp: 2026-12-10T00:13:20.316547+00:00
 depends_on:
 - 01M9E7CGC8MRCNN2F844DN9TR9
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffae80
 title: 'Field-view check (Extras d40bd70): `get callgraph` (.graphQL) has no field of the `code` group that runs it'
 ---
 Extras (foundationmodelsextras-4c, 2026-12-09) adds a group-check problem on branch `field-view-fields` d40bd70 (Extras ^ewcqmbs): an operation of the field view (.graphQL/.both) that no field of the group runs (no stated mark, no derived mark, no standard field) is a problem. Run on our main 899d8c2 in a scratch clone (Extras in edit mode): ONE problem, `CodeContextGraphTests.theGroupAndItsToolConform()` (CodeContextGraphTests.swift:115) fails with:
