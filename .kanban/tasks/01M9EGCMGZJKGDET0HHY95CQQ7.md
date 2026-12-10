@@ -58,6 +58,14 @@ comments:
     - parentOnly true for stop/rebuild is a FOR THE USER row, not built.
     - Paste modelChanges(of:) output beside rows 13-15 before the merge.
   timestamp: 2026-12-09T23:31:46.464853+00:00
+- actor: claude-code
+  id: 01m9eqt23ed052kxjex2jdnsak
+  text: |-
+    ### Extras `numbers-required` is now 2ba803a (2026-12-09)
+    - Required `personNoticeSink:` on `MountSite` and on `ToolContext`'s public init → our test helpers Tests/.../Support/RunContexts.swift (modelRun, childRun) must pass it (a test sink).
+    - `GraphQLEndpoint` requires `nameHints: [String: String]` with no default (the hints we pass to `respond`): `CodeContextGraph` conforms → expose `nameHints` (CodeContextGraph.nameHints already exists as a static; add the instance requirement).
+    - Plus the earlier items: `GraphQLGateSchema(endpoint: self)` built once in CodeContextGraph.init and passed as `schema:`; no `retryCap:` use here.
+  timestamp: 2026-12-10T01:06:44.974149+00:00
 depends_on:
 - 01M9EER4W7VGCSX08SKBMZ1W43
 position_column: todo
