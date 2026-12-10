@@ -34,10 +34,28 @@ comments:
     - evidence: /tmp/sah-build swift test — 1387 tests in 119 suites passed, 0 failed, 0 skipped; swift test --package-path IntegrationTests (venv PATH) — 25 tests in 18 suites passed, 0 skipped; swift build (Examples) exit 0; swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift clean. Only warning: the allowed CLAUDE.md mlx-swift_Cmlx "missing creator".
     - next: review
   timestamp: 2026-12-10T02:04:47.851456+00:00
+- actor: claude-code
+  id: 01m9ev6qysa5g19tqmmnhc5yys
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (912d244) — 0 findings, 0 confirmed, 0 refuted; 5 files reviewed, 2 .kanban files excluded by .reviewignore.
+    - checks: gateSchema is built once in CodeContextGraph.init from api.sdl (the same SDL as `schema` and as GraphQLGateSchema(endpoint:)), and gateDenial passes it. Both doors (execute and the viewer door) call gateDenial. Fails closed: `try buildSchema` is inside the throwing init, so no endpoint exists without a schema. The endpoint's `nameHints` returns Self.nameHints, which is what both doors and the gate pass; theEndpointStatesTheHintsOfItsDoors tests this. RunContexts: inlineSettleGrace 6 and correctiveRetryCap 2 each have a named constant, and the doc comment gives the source (Extras' former ToolMount.defaultInlineSettleGrace = 6 and OperationTool retryCap default = 2). Extras b87da43 removed both, and its diff confirms both values.
+    - next: the merge/notify subtask belongs to the orchestrator.
+  timestamp: 2026-12-10T02:06:06.297756+00:00
+- actor: claude-code
+  id: 01m9ev76fyta0s9hsqjh1x55ka
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — gate schema built once (init, fails closed by throwing); public nameHints; test run contexts state personNoticeSink / inlineSettleGrace (6 s) / correctiveRetryCap (2), sources: Extras' former defaults (b87da43)
+    - test: green — Extras 2ba803a: swift test 1387/119; IntegrationTests 25/18, 0 skipped; examples build; lint clean
+    - commit: 912d244 (branch numbers-required)
+    - review: clean — 0 findings
+    - merge: to main now.
+  timestamp: 2026-12-10T02:06:21.182335+00:00
 depends_on:
 - 01M9EGCMGZJKGDET0HHY95CQQ7
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffb480
 title: 'Extras numbers-required (2ba803a): GraphQLGateSchema `schema:`, `personNoticeSink:`, GraphQLEndpoint `nameHints`'
 ---
 Split from ^y95cqq7 (2026-12-09): Extras branch `numbers-required` (2ba803a) is not on Extras main yet; ^y95cqq7 merges the safety-required part (Extras main 9969799) now.
