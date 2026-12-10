@@ -57,7 +57,7 @@ struct CodeContextToolsTests {
             file: fixtureFile,
             embeddingDimension: embeddingDimension
         ) { context in
-            try await body(try CodeContextTools.make(context: context))
+            try await body(try CodeContextTools.make(context: context, graph: try CodeContextGraph(context: context)))
         }
     }
 

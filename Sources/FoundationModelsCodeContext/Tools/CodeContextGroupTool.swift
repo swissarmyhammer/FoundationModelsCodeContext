@@ -7,8 +7,9 @@ import Operations
 /// unified namespace", part 5).
 ///
 /// A host finds the group with `tool as? any GraphQLCatalogGroupProviding`.
-/// The group is ``CodeContextGraph/catalogGroup`` of one endpoint over the
-/// same `CodeContext` as the tool, so the package has one group value.
+/// The group is ``CodeContextGraph/catalogGroup`` of the endpoint that the
+/// host gave to `CodeContextTools.make(context:graph:includesSchemaInInstructions:)`,
+/// so the tool makes no second endpoint and the package has one group value.
 ///
 /// The tool is the fused tool beneath, unchanged for a model and for a host:
 /// each member of `Tool`, `OperationDescribing` and `BackgroundTool` that
@@ -27,7 +28,8 @@ struct CodeContextGroupTool: OperationDescribing, BackgroundTool, GraphQLCatalog
     /// The fused tool that runs each call.
     let operationTool: OperationTool<CodeContextToolContext>
 
-    /// The endpoint of the group, over the same `CodeContext` as the tool.
+    /// The endpoint of the group: the host's endpoint, over the same
+    /// `CodeContext` as the tool.
     let graph: CodeContextGraph
 
     /// The name of the tool beneath.

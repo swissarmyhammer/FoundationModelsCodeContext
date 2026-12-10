@@ -158,7 +158,7 @@ struct CodeContextGraphGroupTests {
         try await ToolTest.withStartedContext(
             source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension
         ) { context in
-            try await body(try CodeContextTools.make(context: context))
+            try await body(try CodeContextTools.make(context: context, graph: try CodeContextGraph(context: context)))
         }
     }
 
@@ -174,8 +174,9 @@ struct CodeContextGraphGroupTests {
         try await ToolTest.withStartedContext(
             source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension
         ) { context in
-            let group = try #require(try ToolGroups.collected(from: context).first)
-            try await body(group, try CodeContextGraph(context: context))
+            let graph = try CodeContextGraph(context: context)
+            let group = try #require(try ToolGroups.collected(from: context, graph: graph).first)
+            try await body(group, graph)
         }
     }
 }

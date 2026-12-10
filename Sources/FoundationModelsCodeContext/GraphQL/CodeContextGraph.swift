@@ -127,8 +127,10 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// The scope of the endpoint: the folder of a session.
     public let scope = endpointScope
 
-    /// The Graphiti engine of the endpoint.
-    private let api: CodeContextGraphAPI
+    /// The Graphiti engine of the endpoint. Each copy of the endpoint shares
+    /// its resolver, so the identity of one endpoint is the symbol catalog of
+    /// that resolver.
+    let api: CodeContextGraphAPI
 
     /// The marks of the root fields: the operation of a tool that does the
     /// work of each field, with its declared facts, so that the gate of a

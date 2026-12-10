@@ -15,8 +15,8 @@ import Operations
 /// noun of the tool, and `search symbols` and `detect projects`. The declared
 /// names, the snippet names and the singular `search symbol` resolve too.
 ///
-/// ``CodeContextTools/make(context:includesSchemaInInstructions:)`` gives
-/// the tool with the group `code`. A host that mounts the tool under
+/// ``CodeContextTools/make(context:graph:includesSchemaInInstructions:)``
+/// gives the tool with the group `code` of the host's endpoint. A host that mounts the tool under
 /// ``name``, for example with Multitool's `withOperationTool(noun:tool:)`,
 /// makes it with ``make(context:includesSchemaInInstructions:)``, which gives
 /// no group.

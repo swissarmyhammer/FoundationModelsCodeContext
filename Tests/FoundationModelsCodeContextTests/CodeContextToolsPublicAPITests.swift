@@ -35,7 +35,7 @@ struct CodeContextToolsPublicAPITests {
             )
             let context = try await manager.context(for: root)
 
-            let tools = try CodeContextTools.make(context: context)
+            let tools = try CodeContextTools.make(context: context, graph: try CodeContextGraph(context: context))
 
             #expect(tools.count == Self.toolCount)
             #expect(tools.map { $0.name } == CodeContextTools.toolNames)

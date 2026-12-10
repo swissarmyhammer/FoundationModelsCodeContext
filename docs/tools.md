@@ -1,14 +1,16 @@
 # Tools
 
 This package ships one FoundationModels tool: the noun tool `code`.
-`CodeContextTools.make(context:)` makes it from one `CodeContext`, and the host
-gives it to a `LanguageModelSession`:
+`CodeContextTools.make(context:graph:)` makes it from one `CodeContext` and the
+host's `codeContext` endpoint (`CodeContextGraph`) over that context, and the
+host gives it to a `LanguageModelSession`:
 
 ```swift
 import FoundationModels
 import FoundationModelsCodeContext
 
-let tools = try CodeContextTools.make(context: context)
+let graph = try CodeContextGraph(context: context)
+let tools = try CodeContextTools.make(context: context, graph: graph)
 let session = LanguageModelSession(tools: tools, instructions: instructions)
 ```
 
@@ -27,8 +29,11 @@ instructions.
 
 The tool of `make` also gives the group `code` of the one GraphQL namespace of
 a host. A host finds it with `tool as? any GraphQLCatalogGroupProviding`
-(FoundationModelsExtras), and it is `CodeContextGraph.catalogGroup` of one
-endpoint over the same `CodeContext`.
+(FoundationModelsExtras), and it is `CodeContextGraph.catalogGroup` of the
+`graph` that the host gave. `make` makes no endpoint of its own and has no
+default for `graph`: the host's tunnel, its own group and the group of the tool
+are one endpoint, with one schema, one gate schema, one set of marks and one
+symbol catalog.
 
 A host that mounts the tool under its noun with Multitool can make the same
 tool with `CodeTool.make(context:)`, as an `OperationDescribing`. That tool

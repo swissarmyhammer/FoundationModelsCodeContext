@@ -62,7 +62,7 @@ The tool operations that give a list (`search code`, `search symbols` and `detec
 
 ## The `code` noun tool
 
-`CodeTool` (`Tools/CodeTool.swift`) is the noun tool `code` of the unified namespace (Extras `docs/SHARED-SURFACES.md`, part 2): the three operations of the noun that a model calls directly, `search code`, `search symbols` and `detect projects`, each with the exposure `.both`. It is the one FoundationModels tool of the package: the hand-written tools `code_search`, `code_navigation` and `code_index` went at step 5 of the tool surface, and each of their other operations is only a field of the group `code`. `CodeContextTools.make` gives it with the group (below); a host that mounts it under its noun (Multitool's `withOperationTool(noun:tool:)`) makes it with `CodeTool.make(context:)`, which gives no group.
+`CodeTool` (`Tools/CodeTool.swift`) is the noun tool `code` of the unified namespace (Extras `docs/SHARED-SURFACES.md`, part 2): the three operations of the noun that a model calls directly, `search code`, `search symbols` and `detect projects`, each with the exposure `.both`. It is the one FoundationModels tool of the package: the hand-written tools `code_search`, `code_navigation` and `code_index` went at step 5 of the tool surface, and each of their other operations is only a field of the group `code`. `CodeContextTools.make(context:graph:)` gives it with the group of the host's endpoint (below); a host that mounts it under its noun (Multitool's `withOperationTool(noun:tool:)`) makes it with `CodeTool.make(context:)`, which gives no group.
 
 ## The change log of the index
 
@@ -89,7 +89,10 @@ The package does not mount the endpoint. A host makes `CodeContextGraph(context:
 
 Each operation of the package states its exposure. `search symbols`, `search code` and `detect projects` are `.both`; each other operation is `.graphQL`, so a model does not see it, and no tool of the package fuses it. The marks of the endpoint come from the field view of the operations, with no tool: `CodeContextGraph.markOperationSets` holds each operation of the package in a set with the tool name that its marks name, `CodeContextGraph.derivedFieldMarks()` reads it with no context for both the init of a live endpoint and `schemaParts()`, and `marks(of:operationSets:)` derives a mark only from an operation of a field view, the descriptors of `OperationDescriptor.descriptors(of:)` with the exposure `.graphQL` or `.both`. Each mark names the tool `code`, the one tool of the package, so a mark names a tool that exists (`CodeContextGraphFieldMarksTests`).
 
-`CodeContextTools.make` gives the `code` tool as a `CodeContextGroupTool` (`Tools/CodeContextGroupTool.swift`): the fused tool, unchanged, with one endpoint over the same context, which gives the group through `GraphQLCatalogGroupProviding`. It is the one tool of `make`, so a host that collects the groups of the tools gets the group one time.
+`CodeContextTools.make(context:graph:)` gives the `code` tool as a `CodeContextGroupTool` (`Tools/CodeContextGroupTool.swift`): the fused tool, unchanged, with the endpoint that the host gives, which gives the group through `GraphQLCatalogGroupProviding`. It is the one tool of `make`, so a host that collects the groups of the tools gets the group one time.
+
+- A session has one `codeContext` endpoint, and the host makes it. `make` takes it as `graph`, with no default and no overload that makes an endpoint, so the host's tunnel, its own group and the group of the tool are one endpoint: one schema, one gate schema, one set of marks and one symbol catalog. Two endpoints over one context would share the changes anyway (the change log is `context.indexChanges`), but each would build its own schema, gate schema, marks and catalog.
+- `CodeContextGroupToolTests` proves that the endpoint of the group has the symbol catalog of the host's endpoint, and that a document through the group loads the catalog of the host's endpoint.
 
 ## A field of the endpoint that is a tool operation
 

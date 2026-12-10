@@ -90,15 +90,19 @@ await context.waitForFirstIndexPass()
 
 // MARK: - The FoundationModels tool of this context
 
-// `CodeContextTools.make(context:)` gives the `code` tool of one `CodeContext`.
-// A host gives it to a `LanguageModelSession`, and reaches each other operation
-// as a field of the GraphQL group `code` that the tool gives. This example only
-// prints the name of the tool and its op strings: it calls no language model.
+// `CodeContextTools.make(context:graph:)` gives the `code` tool of one
+// `CodeContext`. The host makes the one `codeContext` endpoint of the session
+// (`CodeContextGraph`) and gives it, so the GraphQL group `code` of the tool is
+// that endpoint, not a second one. A host gives the tool to a
+// `LanguageModelSession`, and reaches each other operation as a field of the
+// group. This example only prints the name of the tool and its op strings: it
+// calls no language model.
 //
 // This demo is a command-line program, and it has no logging system. It writes
 // each result that the reader asked for through `ExampleOutput.report(_:)`, the
 // one place that holds the swiftlint directive for `no_direct_standard_out_logs`.
-let tools = try CodeContextTools.make(context: context)
+let graph = try CodeContextGraph(context: context)
+let tools = try CodeContextTools.make(context: context, graph: graph)
 for tool in tools {
     let operations = CodeContextTools.operationNames[tool.name] ?? []
     ExampleOutput.report("Tool \(tool.name): \(operations.joined(separator: ", "))")

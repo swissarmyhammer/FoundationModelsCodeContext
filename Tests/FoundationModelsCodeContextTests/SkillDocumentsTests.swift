@@ -176,7 +176,8 @@ struct SkillDocumentsTests {
             try JSONSerialization.jsonObject(with: Data(call.arguments.utf8)) as? [String: Any])
         let payload = try JSONSerialization.data(withJSONObject: arguments.merging(["op": operation]) { _, op in op })
         let content = try GeneratedContent(json: String(decoding: payload, as: UTF8.self))
-        let tools = try CodeContextTools.make(context: context).compactMap { tool in tool as? any OperationDescribing }
+        let tools = try CodeContextTools.make(context: context, graph: try CodeContextGraph(context: context))
+            .compactMap { tool in tool as? any OperationDescribing }
         let tool = try #require(tools.first { tool in tool.operationDescriptor(for: content) != nil })
         return try await tool.perform(content)
     }

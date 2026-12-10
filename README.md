@@ -90,15 +90,18 @@ not tried again for 24 hours; delete that file to try again now. See
 
 ## Tools
 
-`CodeContextTools.make(context:)` gives the one FoundationModels tool of a
-`CodeContext`, the noun tool `code`, with its three operations: `search code`,
-`search symbols` and `detect projects`. Give it to a `LanguageModelSession`:
+`CodeContextTools.make(context:graph:)` gives the one FoundationModels tool of
+a `CodeContext`, the noun tool `code`, with its three operations: `search code`,
+`search symbols` and `detect projects`. The host makes the one `codeContext`
+endpoint of the session (`CodeContextGraph`) and gives it, so the group `code`
+of the tool is that endpoint. Give the tool to a `LanguageModelSession`:
 
 ```swift
 import FoundationModels
 import FoundationModelsCodeContext
 
-let tools = try CodeContextTools.make(context: context)
+let graph = try CodeContextGraph(context: context)
+let tools = try CodeContextTools.make(context: context, graph: graph)
 let session = LanguageModelSession(tools: tools, instructions: instructions)
 ```
 
