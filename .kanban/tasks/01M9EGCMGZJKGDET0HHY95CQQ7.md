@@ -118,6 +118,44 @@ comments:
   id: 01m9es05m249xa3sabr1d3mz3z
   text: 'Correction: the numbers-required card is ^vsgbvb9.'
   timestamp: 2026-12-10T01:27:33.762362+00:00
+- actor: claude-code
+  id: 01m9es3ed319yn89s6tw91t4t7
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (86f7e1b) — 1 finding (1 confirmed, 0 refuted): Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraph+Group.swift:67 duplication/duplication. Five code-hygiene Swift rules declined the renamed-away path Tests/FoundationModelsCodeContextTests/Support/StopSpyOperating.swift (now MutationSpyOperating.swift). Narrowing check against /tmp/sah-shared/model-change-rule.md: startLanguageServers, stopLanguageServers, rebuildIndex each personOnly: false, parentOnly: false, each with its reason comment (as before 2026-12-09; D100 (a)); nested fields marked as query marks; nothing a model or child run could do is narrowed.
+    - next: fix the duplication finding in CodeContextGraph+Group.swift (one helper for personOnlyMutations / parentOnlyMutations), then re-review.
+  timestamp: 2026-12-10T01:29:21.059979+00:00
+- actor: claude-code
+  id: 01m9es3sedvg8a7c36zp3f6b85
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — mutation marks personOnly/parentOnly false with reasons; RunPlane(userPresence:); isChildRun; tests for 3 origins × 3 mutations
+    - test: green — Extras 9969799: swift test 1386/119; IntegrationTests 25/18, 0 skipped; examples build; lint clean
+    - commit: 86f7e1b (branch safety-required)
+    - review: findings — Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraph+Group.swift:67 (personOnly/parentOnly set builders duplicated)
+    - note: 5 Swift validators skipped the renamed MutationSpyOperating.swift (old path); the next review also reviews that file directly.
+  timestamp: 2026-12-10T01:29:32.365897+00:00
+- actor: claude-code
+  id: 01m9esb2e6az4qvh5hae4tegqq
+  text: |-
+    ### finding fixed — CodeContextGraph+Group.swift duplication
+    - `personOnlyMutations` and `parentOnlyMutations` are now `mutations(where: \.personOnly)` / `mutations(where: \.parentOnly)` through one documented helper `private static func mutations(where flag: KeyPath<MutationCallers, Bool>) -> Set<String>`. No other copy of that filter shape is in the file (grep of `Set(...filter` over Sources/Tests: only ProjectDetector.swift, a different shape).
+    - MutationSpyOperating.swift (renamed from StopSpyOperating.swift; five tool rules skipped it last review): read against docs, magic numbers, idioms, function length, disallowed constructs; `review file` with the code-hygiene validator (7 rules, the five tool rules included) gave 0 findings, 0 failed, 0 skipped. No edit needed. The repeated `await calls.increment(); throw Unsupported.notGiven` bodies were there before the rename (StopSpyOperating), so they are pre-existing test code.
+  timestamp: 2026-12-10T01:33:30.950690+00:00
+- actor: claude-code
+  id: 01m9esb4w3jwt1dmzhn9cwn6xz
+  text: |-
+    ### implement — changed
+    - evidence: 1 file — Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraph+Group.swift. `/tmp/sah-build swift test --filter 'CodeContextGraph'`: 180 tests in 9 suites passed; `/tmp/sah-build swift test`: 1386 tests in 119 suites passed, 0 failures; only warning the CLAUDE.md-allowed mlx-swift_Cmlx "missing creator"; `swift format lint -s -r Sources Tests`: clean (exit 0). Finding CodeContextGraph+Group.swift:67 flipped to [x]. MutationSpyOperating.swift: 0 code-hygiene findings, unchanged.
+    - next: /review (card stays in doing).
+  timestamp: 2026-12-10T01:33:33.443691+00:00
+- actor: claude-code
+  id: 01m9esbht1yw6m2p2g0dkyrxr1
+  text: |-
+    ### test — green
+    - evidence: /tmp/sah-build swift test 1386/119 passed (implement step's full run); swift format lint clean. IntegrationTests not re-run: a behaviour-preserving refactor of how the marks' sets are built; 25/25, 0 skipped on 86f7e1b.
+    - next: commit, review HEAD~1..HEAD + review file MutationSpyOperating.swift
+  timestamp: 2026-12-10T01:33:46.689118+00:00
 depends_on:
 - 01M9EER4W7VGCSX08SKBMZ1W43
 position_column: doing
@@ -136,3 +174,27 @@ Asked by Extras (foundationmodelsextras-4c, 2026-12-09), the coordinator's safet
 - [ ] Extras `numbers-required` (NOT on Extras main 9969799; open until it lands): `GraphQLGateSchema(endpoint: self)` built once in CodeContextGraph.init and passed as `schema:` at the door's gate call and in the tests; `personNoticeSink:` on MountSite / ToolContext in Tests/.../Support/RunContexts.swift (a test sink); `GraphQLEndpoint.nameHints` instance requirement on CodeContextGraph.
 - [ ] Paste the `modelChanges(of:)` output (in the comments) beside rows 13-15 of /tmp/sah-shared/model-change-table.md (the user does it).
 - [ ] Full run, review, merge, ids to Extras and the coordinator. #cross-repo
+
+## Review Findings (2026-12-09 19:27)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 6 file(s) reviewed, 4 not reviewed.
+
+> 4 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 4 file(s)
+
+> ⚠️ tool rule 'code-hygiene/disallowed-constructs-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> disallowed-constructs-swift found no file at Tests/FoundationModelsCodeContextTests/Support/StopSpyOperating.swift, so its constructs are unread
+
+> ⚠️ tool rule 'code-hygiene/function-length-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> function-length-swift found no file at Tests/FoundationModelsCodeContextTests/Support/StopSpyOperating.swift, so its bodies are unread
+
+> ⚠️ tool rule 'code-hygiene/idioms-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> idioms-swift found no file at Tests/FoundationModelsCodeContextTests/Support/StopSpyOperating.swift, so its declarations are unread
+
+> ⚠️ tool rule 'code-hygiene/magic-numbers-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> magic-numbers-swift found no file at Tests/FoundationModelsCodeContextTests/Support/StopSpyOperating.swift, so its literals are unread
+
+> ⚠️ tool rule 'code-hygiene/missing-docs-swift' declined an item — it judged the rest of the code, and this it could not judge:
+> missing-docs-swift found no file at Tests/FoundationModelsCodeContextTests/Support/StopSpyOperating.swift, so its declarations are unread
+
+- [x] `Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraph+Group.swift:67` `duplication/duplication` — `parentOnlyMutations` repeats the `personOnlyMutations` one-liner (line 63) with only the property name changed, so the two copies can drift apart. Two blocks that differ only by a value should be one function with an argument. Add one helper, e.g. `private static func mutations(where flag: KeyPath<MutationCallers, Bool>) -> Set<String> { Set(mutationCallers.filter { _, callers in callers[keyPath: flag] }.keys) }`, then define `personOnlyMutations = mutations(where: \.personOnly)` and `parentOnlyMutations = mutations(where: \.parentOnly)`. This is a small finding; the one-liner pair is minor, but it is an exact copy with one substituted name.

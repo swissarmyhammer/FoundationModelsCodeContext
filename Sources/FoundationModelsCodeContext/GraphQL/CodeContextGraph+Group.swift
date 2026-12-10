@@ -60,11 +60,21 @@ extension CodeContextGraph {
 
     /// The mutation fields of the group that only a person can run, from
     /// ``mutationCallers``.
-    static let personOnlyMutations = Set(mutationCallers.filter { _, callers in callers.personOnly }.keys)
+    static let personOnlyMutations = mutations(where: \.personOnly)
 
     /// The mutation fields of the group that a child agent run cannot run,
     /// from ``mutationCallers``.
-    static let parentOnlyMutations = Set(mutationCallers.filter { _, callers in callers.parentOnly }.keys)
+    static let parentOnlyMutations = mutations(where: \.parentOnly)
+
+    /// The mutation fields of ``mutationCallers`` whose callers state `true`
+    /// for one word of the mark.
+    ///
+    /// - Parameter flag: The word of ``MutationCallers`` to read:
+    ///   `\.personOnly` or `\.parentOnly`.
+    /// - Returns: The name in the group of each mutation whose word is `true`.
+    private static func mutations(where flag: KeyPath<MutationCallers, Bool>) -> Set<String> {
+        Set(mutationCallers.filter { _, callers in callers[keyPath: flag] }.keys)
+    }
 
     /// The operations of each field of the group that runs an operation of a
     /// tool, by the name of the field in the group: the op string of each
