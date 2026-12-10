@@ -8,10 +8,16 @@ comments:
     ### parked on main — done on branch code-tool
     - The work and the clean review are on branch `code-tool` f094776 (card in `done` there). Parked in `doing` on main so /finish does not pick it up again; it reaches `done` on main when `code-tool` merges at step 5 (^jj4qjdh), like ^w0vzrv0.
   timestamp: 2026-12-09T18:26:10.067955+00:00
+- actor: claude-code
+  id: 01m9f0g6qg2d3yvscx7ra557fh
+  text: |-
+    ### waiting in review for step 5 (coordinator, 2026-12-09)
+    Reviewed clean on branch `code-tool`; merges with it at step 5 (^jj4qjdh). Held in `review` on main and on the branch so the board counts do not swing.
+  timestamp: 2026-12-10T03:38:39.216091+00:00
 depends_on:
 - 01M9ASBRWPB0NNE5HZRYYE7MRT
-position_column: doing
-position_ordinal: '8480'
+position_column: review
+position_ordinal: '8180'
 title: 'Group check on the `code-tool` branch: exposure on each op, CodeTool''s model view, GraphQL-only guidance'
 ---
 Split from ^9ypd2yh (2026-12-09). On `main`, the group check `theGroupAndItsToolConform` runs on the `code` group and `code_search` and passes. These parts can only hold on the `code-tool` branch, or at step 5:
