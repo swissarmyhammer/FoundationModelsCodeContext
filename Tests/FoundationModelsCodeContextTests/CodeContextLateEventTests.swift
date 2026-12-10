@@ -16,9 +16,6 @@ struct CodeContextLateEventTests {
     /// The dimension of the fake embedding vectors.
     private static let dimension = 8
 
-    /// The debounce interval of the watcher that `CodeContext` makes, the default of `Watcher`.
-    private static let watcherDebounceInterval: Duration = .seconds(1)
-
     /// The name of the source file that changes after the stop.
     private static let sourceFileName = "main.rs"
 
@@ -70,7 +67,7 @@ struct CodeContextLateEventTests {
             try write("fn main() { changed(); }\n", to: CodeContextLateEventTests.sourceFileName, in: root)
             let url = root.appendingPathComponent(CodeContextLateEventTests.sourceFileName)
             await eventSource.deliverLateEvent(RawFileEvent(url: url, kind: .changed))
-            clock.advance(by: CodeContextLateEventTests.watcherDebounceInterval)
+            clock.advance(by: watcherDebounceInterval)
         }
     }
 

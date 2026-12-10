@@ -28,7 +28,7 @@ struct WatcherTests {
         store: Store,
         rootDirectory: URL,
         clock: ManualClock,
-        debounceInterval: Duration = .seconds(1),
+        debounceInterval: Duration = watcherDebounceInterval,
         nudgeWorkers: @escaping @Sendable () async -> Void = {}
     ) async -> (watcher: Watcher, eventSource: FakeFileEventSource) {
         let eventSource = FakeFileEventSource()
@@ -130,7 +130,7 @@ struct WatcherTests {
             }
 
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             #expect(try await store.drainTsDirty() == ["a.rs"])
@@ -150,7 +150,7 @@ struct WatcherTests {
 
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             #expect(try await store.drainTsDirty() == ["a.rs"])
@@ -177,7 +177,7 @@ struct WatcherTests {
 
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             #expect(try await store.drainTsDirty() == ["a.rs"])
@@ -207,7 +207,7 @@ struct WatcherTests {
 
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("a.rs"), kind: .changed))
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             let remainingFiles = try await store.read { db in
@@ -232,7 +232,7 @@ struct WatcherTests {
 
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("ghost.rs"), kind: .changed))
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             let remainingFiles = try await store.read { db in
@@ -277,7 +277,7 @@ struct WatcherTests {
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("kept.rs"), kind: .changed))
 
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             #expect(try await store.drainTsDirty() == ["kept.rs"])
@@ -328,7 +328,7 @@ struct WatcherTests {
 
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("Sample.RS"), kind: .changed))
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             #expect(try await store.drainTsDirty() == ["Sample.RS"])
@@ -355,7 +355,7 @@ struct WatcherTests {
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent("b.swift"), kind: .changed))
 
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
 
             #expect(Set(try await store.drainTsDirty()) == ["a.rs", "b.swift"])
@@ -586,7 +586,7 @@ struct WatcherTests {
     /// that it starts is complete.
     private static func flushOneWindow(watcher: Watcher, clock: ManualClock) async {
         await clock.waitForWaiter()
-        clock.advance(by: .seconds(1))
+        clock.advance(by: watcherDebounceInterval)
         await watcher.waitForQuiescence()
     }
 
@@ -628,7 +628,7 @@ struct WatcherTests {
                 await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(path), kind: .changed))
             }
             await clock.waitForWaiter()
-            clock.advance(by: .seconds(1))
+            clock.advance(by: watcherDebounceInterval)
 
             // Wait until the flush of the burst writes, then give a new event
             // while that flush runs.

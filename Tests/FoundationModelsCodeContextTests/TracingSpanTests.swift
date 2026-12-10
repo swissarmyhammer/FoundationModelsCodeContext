@@ -47,9 +47,6 @@ internal struct TracingSpanTests {
     /// The query of each search test.
     private static let searchQuery = "retry backoff strategy"
 
-    /// The debounce interval of the watcher test.
-    private static let debounceInterval: Duration = .seconds(1)
-
     /// The file names of the watcher batch test.
     private static let watcherBatchFiles = ["a.rs", "b.rs"]
 
@@ -180,7 +177,7 @@ internal struct TracingSpanTests {
                 rootDirectory: root,
                 eventSource: eventSource,
                 clock: clock,
-                debounceInterval: Self.debounceInterval,
+                debounceInterval: watcherDebounceInterval,
                 tracer: tracer,
                 nudgeWorkers: {}
             )
@@ -190,7 +187,7 @@ internal struct TracingSpanTests {
                 await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(fileName), kind: .changed))
             }
             await clock.waitForWaiter()
-            clock.advance(by: Self.debounceInterval)
+            clock.advance(by: watcherDebounceInterval)
             await watcher.waitForQuiescence()
             await watcher.stop()
 

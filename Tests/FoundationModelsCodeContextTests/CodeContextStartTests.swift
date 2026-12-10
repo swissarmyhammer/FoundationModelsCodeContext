@@ -27,10 +27,6 @@ struct CodeContextStartTests {
     /// The name of the file that a test makes while the first pass runs.
     private static let lateFileName = "GreeterLate.swift"
 
-    /// The debounce interval of the watcher that `CodeContext` makes. It is the
-    /// default of the `debounceInterval` parameter of `Watcher`.
-    private static let watcherDebounceInterval: Duration = .seconds(1)
-
     /// Reads the index status of `context` again and again until `isExpected`
     /// returns `true`.
     /// - Parameters:
@@ -190,8 +186,8 @@ struct CodeContextStartTests {
 
             try write("func greetLate() -> String {\n    \"hello\"\n}\n", to: Self.lateFileName, in: root)
             await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(Self.lateFileName), kind: .changed))
-            await clock.waitForWaiter(withDeadline: clock.now.advanced(by: Self.watcherDebounceInterval))
-            clock.advance(by: Self.watcherDebounceInterval)
+            await clock.waitForWaiter(withDeadline: clock.now.advanced(by: watcherDebounceInterval))
+            clock.advance(by: watcherDebounceInterval)
             try await Self.waitForIndexStatus(of: context) { $0.filesWalked == Self.fixtureFileCount + 1 }
 
             await log.openGate()

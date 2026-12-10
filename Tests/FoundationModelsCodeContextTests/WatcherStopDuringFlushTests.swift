@@ -9,9 +9,6 @@ import Testing
 /// The flush step hook of the watcher holds the flush before the first path of its batch, at an
 /// `AsyncGate`. The debounce timer runs on a `ManualClock`.
 struct WatcherStopDuringFlushTests {
-    /// The debounce interval of the watcher.
-    private static let debounceInterval: Duration = .seconds(1)
-
     /// The real time that the stop task gets to begin its wait before the test opens the gate. A
     /// stop that waits for the flush gives the same result for each time; a stop that does not
     /// wait needs the time to return before the flush continues.
@@ -51,7 +48,7 @@ struct WatcherStopDuringFlushTests {
             rootDirectory: root,
             eventSource: source,
             clock: clock,
-            debounceInterval: debounceInterval,
+            debounceInterval: watcherDebounceInterval,
             nudgeWorkers: {}
         )
         await watcher.setFlushStepHookForTesting {
@@ -64,7 +61,7 @@ struct WatcherStopDuringFlushTests {
             await source.emit(RawFileEvent(url: root.appendingPathComponent(fileName), kind: .changed))
         }
         await clock.waitForWaiter()
-        clock.advance(by: debounceInterval)
+        clock.advance(by: watcherDebounceInterval)
         try await waitUntil { await arrivals.value > 0 }
         return HeldFlush(watcher: watcher, store: store, gate: gate, log: log)
     }

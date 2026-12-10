@@ -147,9 +147,6 @@ internal struct TelemetryContentSafetyTests {
     /// The maximum number of results that each search asks for.
     private static let searchLimit = 5
 
-    /// The debounce interval of the watcher.
-    private static let debounceInterval: Duration = .seconds(1)
-
     /// The JSON-RPC error code of the error answer of the fake language server: an internal
     /// error of the server.
     private static let internalErrorCode = -32_603
@@ -295,14 +292,14 @@ internal struct TelemetryContentSafetyTests {
             rootDirectory: root,
             eventSource: eventSource,
             clock: clock,
-            debounceInterval: debounceInterval,
+            debounceInterval: watcherDebounceInterval,
             tracer: capture.tracer,
             nudgeWorkers: {}
         )
         await watcher.start()
         await eventSource.emit(RawFileEvent(url: root.appendingPathComponent(markedFilePath), kind: .changed))
         await clock.waitForWaiter()
-        clock.advance(by: debounceInterval)
+        clock.advance(by: watcherDebounceInterval)
         await watcher.waitForQuiescence()
         await watcher.stop()
     }
