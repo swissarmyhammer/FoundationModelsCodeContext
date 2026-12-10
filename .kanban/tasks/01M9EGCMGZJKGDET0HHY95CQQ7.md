@@ -156,10 +156,27 @@ comments:
     - evidence: /tmp/sah-build swift test 1386/119 passed (implement step's full run); swift format lint clean. IntegrationTests not re-run: a behaviour-preserving refactor of how the marks' sets are built; 25/25, 0 skipped on 86f7e1b.
     - next: commit, review HEAD~1..HEAD + review file MutationSpyOperating.swift
   timestamp: 2026-12-10T01:33:46.689118+00:00
+- actor: claude-code
+  id: 01m9esf3957xykk4tybg5cg7q4
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (305c4b7): 0 findings (attempted 7, failed 0, skipped 0; 1 file reviewed, 2 .kanban files ignored). `review file Tests/FoundationModelsCodeContextTests/Support/MutationSpyOperating.swift`: 0 findings (attempted 7, failed 0, skipped 0; no declined rules, so the five Swift code-hygiene rules read the renamed file). Prior finding CodeContextGraph+Group.swift:67 (duplication/duplication) is resolved: `personOnlyMutations` and `parentOnlyMutations` both call `mutations(where:)` with a key path; the item was already checked.
+    - next: task moved to done. Out of this scope and still open: numbers-required (^vsgbvb9), the model-change table paste, and the full run / merge / notify subtask.
+  timestamp: 2026-12-10T01:35:42.885437+00:00
+- actor: claude-code
+  id: 01m9esffb5tfp68h9tvg8crwfk
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — one helper for the person-only / parent-only sets
+    - test: green — swift test 1386/119; lint clean; IntegrationTests 25/25 on 86f7e1b
+    - commit: 305c4b7 (branch safety-required)
+    - review: clean — 0 findings; MutationSpyOperating.swift reviewed in full, 0 findings
+    - remaining boxes: numbers-required → ^vsgbvb9; modelChanges(of:) output pasted into /tmp/sah-shared/model-change-table.md (done); merge to main now and the id to Extras and the coordinator.
+  timestamp: 2026-12-10T01:35:55.237853+00:00
 depends_on:
 - 01M9EER4W7VGCSX08SKBMZ1W43
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffb380
 title: 'Extras safety-required (deb1c52): state every safety value — RunPlane userPresence, isChildRun, nameHints, mutation marks personOnly/parentOnly'
 ---
 Asked by Extras (foundationmodelsextras-4c, 2026-12-09), the coordinator's safety audit. Extras branch `safety-required` deb1c52 (after the window 213c738) removes the defaults of: `RunPlane(userPresence:)`, `GraphQLGate.check(isChildRun:)`, `GraphQLTool.init(checks:)`, Extras `API.respond/subscribe(nameHints:)`, `CatalogTags.write/untag(check:)`; a MUTATION mark states `personOnly:` and `parentOnly:`; `derivedFieldMarks` needs `personOnly:` / `parentOnly:` sets. List: /tmp/sah-shared/extras-safety-breaks.md (a search; the compiler is final). Our lines (origin/main search):
