@@ -36,7 +36,7 @@ struct IndexChangeLogTests {
 
     // MARK: - Resume
 
-    @Test
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aResumeAfterACursorGivesOnlyTheLaterChanges() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
@@ -49,7 +49,7 @@ struct IndexChangeLogTests {
         }
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aCursorOfAnotherLogGivesResyncRequired() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
@@ -64,7 +64,7 @@ struct IndexChangeLogTests {
         }
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aFileChangedManyTimesIsOneEntry() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
@@ -113,7 +113,7 @@ struct IndexChangeLogTests {
 
     // MARK: - Delete
 
-    @Test
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aDeleteOfAnIndexedFileRecordsThePathAsRemoved() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
@@ -191,7 +191,7 @@ struct IndexChangeLogTests {
 
     // MARK: - Tree-sitter pass
 
-    @Test
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aTreeSitterPassRecordsTheParsedFilesAsChangedInOneChange() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
@@ -222,7 +222,7 @@ struct IndexChangeLogTests {
 
     // MARK: - LSP batch
 
-    @Test
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func anLSPBatchRecordsTheIndexedFilesAsChanged() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
@@ -276,16 +276,21 @@ struct IndexChangeLogTests {
 
     /// Reads each change of the index after a cursor, up to the newest change.
     ///
-    /// The read never waits for a live change: it ends at the change whose cursor is the newest
-    /// cursor of the log, which the log gives at once.
+    /// The read never waits for a live change: a live stream does not end, and a test with no
+    /// change would wait for all time. Thus the read first requires that the newest cursor of the
+    /// log is not `cursor`, so a call with no change after `cursor` fails instead of waiting. The
+    /// read then ends at the change whose cursor is the newest cursor of the log, which the log
+    /// gives at once.
     ///
     /// - Parameters:
     ///   - cursor: The cursor to resume after.
     ///   - store: The index store.
     /// - Returns: The ids of each change, in the order of the stream.
-    /// - Throws: The error of the stream, for example `RESYNC_REQUIRED`.
+    /// - Throws: A failure of `#require` when no change follows `cursor`, or the error of the
+    ///   stream, for example `RESYNC_REQUIRED`.
     private static func changes(after cursor: String, in store: Store) async throws -> [ChangedIDs] {
         let newest = try await store.indexChanges.cursor(for: .trusted)
+        try #require(newest != cursor)
         var read: [ChangedIDs] = []
         for try await entry in await store.indexChanges.changes(after: cursor, for: .trusted) {
             read.append(entry.event)

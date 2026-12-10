@@ -76,6 +76,57 @@ comments:
     - fix (deterministic, no larger timeout): that test and CodeContextManagerTests.injectedInstallRunnerReachesEachPerRootContextSupervisor now wait for isReady with `waitUntil` with no timer, and carry `.timeLimit(.minutes(testTimeLimitMinutes))` to stop a wait that cannot end. The constants readyAfterInstallTimeout and readyAfterInstallTimeoutSeconds in TestSupport.swift were removed (no readers left).
     - next: review
   timestamp: 2026-12-10T00:44:52.198473+00:00
+- actor: claude-code
+  id: 01m9epjearsbbdgkc3xyas3taf
+  text: |-
+    ### commit — changed
+    - checkpoint on branch keyed-changelog (green on Extras 83cd10a: 1385 unit, 25 integration, 0 skipped; includes the ^7bc372z wait fix)
+    - next: move Extras to the window main fcac2a8, full run again, then review HEAD~1..HEAD (plus any fix commit)
+  timestamp: 2026-12-10T00:45:06.776966+00:00
+- actor: claude-code
+  id: 01m9eq3n951n9yghq3gke3mdtd
+  text: |-
+    ### test — green
+    - Extras moved 83cd10a -> fcac2a8 (main) in Package.resolved and IntegrationTests/Package.resolved via `swift package update FoundationModelsExtras` only. Diff of both files shows that one revision line only: FolderWatch 7239247 and mlx-swift 6ba624b did not move.
+    - swift build --build-tests: complete, no errors; swift test: 1385 tests in 119 suites passed; swift test --package-path IntegrationTests (venv on PATH): 25 tests in 18 suites passed, 0 skipped; swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift: clean.
+    - Only warning: the allowed mlx-swift_Cmlx "missing creator for mutated node" warning.
+    - No source change needed: no ChangeLog without capacity, no missing nameHints:, no group-check problem. Uncommitted: Package.resolved, IntegrationTests/Package.resolved.
+    - next: review/commit the two Package.resolved bumps.
+  timestamp: 2026-12-10T00:54:30.949205+00:00
+- actor: claude-code
+  id: 01m9eq893v6vp0sf5qe092bb9s
+  text: |-
+    ### review — findings
+    - evidence: review sha HEAD~1..HEAD (dcb1128) — 1 finding (1 confirmed, 3 refuted, 21 attempted): Tests/FoundationModelsCodeContextTests/IndexChangeLogTests.swift:288 completeness/invariant-propagation (`changes(after:in:)` lacks the `firstChange` no-change precondition; a call with no change after the cursor waits forever instead of failing). ARCHITECTURE.md and the golden had no matching validator.
+    - next: implement the finding (add `try #require(newest != cursor)` to `changes(after:in:)`, document it, give its callers a `.timeLimit`), then re-run /review yph8qd9 on that commit.
+  timestamp: 2026-12-10T00:57:02.331406+00:00
+- actor: claude-code
+  id: 01m9eq8pc4s2j2skz007ctf7ms
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — KeyedChangeLog by file path; ^7bc372z wait fix
+    - test: green — Extras fcac2a8: swift test 1385/119; IntegrationTests 25/18, 0 skipped; lint clean
+    - commit: dcb1128 (branch keyed-changelog)
+    - review: findings — Tests/FoundationModelsCodeContextTests/IndexChangeLogTests.swift:288 (changes(after:in:) helper can wait forever when no change follows the cursor)
+  timestamp: 2026-12-10T00:57:15.908615+00:00
+- actor: claude-code
+  id: 01m9eqc3xnk90xb332ebfd3v10
+  text: |-
+    ### implement — changed
+    - finding IndexChangeLogTests.swift:288 (completeness/invariant-propagation) worked and checked: `changes(after:in:)` now opens with `try #require(newest != cursor)` (as `firstChange` does), and its doc says a call with no change after `cursor` fails instead of waiting; the Throws line names the `#require` failure.
+    - whole file swept: every test that reads the stream through either helper (`changes` or `firstChange`) now carries `.timeLimit(.minutes(testTimeLimitMinutes))`. Six tests gained it: aResumeAfterACursorGivesOnlyTheLaterChanges, aCursorOfAnotherLogGivesResyncRequired, aFileChangedManyTimesIsOneEntry, aDeleteOfAnIndexedFileRecordsThePathAsRemoved, aTreeSitterPassRecordsTheParsedFilesAsChangedInOneChange, anLSPBatchRecordsTheIndexedFilesAsChanged. The only two tests without one (aDeleteOfAPathThatTheIndexDoesNotHoldRecordsNoChange, aTreeSitterPassWithNoDirtyFileRecordsNoChange) compare cursors only and open no stream.
+    - the foreign-cursor test still passes the new precondition: a cursor of another log carries another epoch, so it is never the store's newest cursor.
+    - no meta-test of the test helper was added (test-only code; the precondition is the fix the finding names).
+    - evidence: `/tmp/sah-build swift test --filter IndexChangeLog`: 13 tests in 1 suite passed; `/tmp/sah-build swift test`: 1385 tests in 119 suites passed, 0 failed; `swift format lint -s -r Tests`: clean. Only warning: the allowed mlx-swift_Cmlx "missing creator". Package.resolved not touched.
+    - next: test, commit, then /review yph8qd9.
+  timestamp: 2026-12-10T00:59:08.085072+00:00
+- actor: claude-code
+  id: 01m9eqce8q7zf75scknkxjk70n
+  text: |-
+    ### test — green
+    - evidence: Extras fcac2a8: /tmp/sah-build swift test 1385/119 passed (implement step's full run); swift format lint clean. IntegrationTests not re-run: one unit-test file changed; 25/25, 0 skipped on dcb1128 with fcac2a8.
+    - next: commit, review HEAD~1..HEAD
+  timestamp: 2026-12-10T00:59:18.679616+00:00
 depends_on:
 - 01M9E7CGC8MRCNN2F844DN9TR9
 position_column: doing
@@ -86,3 +137,16 @@ Asked by Extras (foundationmodelsextras-4c, 2026-12-09): `ChangeLog.init(capacit
 
 - [x] Move `Store.indexChanges` from `ChangeLog<ChangedIDs>()` to `KeyedChangeLog<ChangedIDs, String>` keyed by file path (Extras main 83cd10a); no capacity number. Keep the `changes(after:)` contract: RESYNC_REQUIRED for a bad/foreign/ahead cursor; a reader far behind gets each path's newest change; `stop()` ends each subscription (finishAll).
 - [ ] Full run, review, merge to main, send the id to Extras and the coordinator. #cross-repo
+
+## Review Findings (2026-12-09 18:54)
+
+> Scope: `review sha HEAD~1..HEAD` — reviewed the diffs only — lines this change added or modified. 13 file(s) reviewed, 6 not reviewed.
+
+> 4 file(s) not reviewed — excluded by an ignore rule:
+> - `.kanban/ (from .reviewignore)` — 4 file(s)
+
+> 2 file(s) not reviewed — no validator matched:
+> - `ARCHITECTURE.md` — no validator matches this file
+> - `Tests/FoundationModelsCodeContextTests/Goldens/codeContext.graphql` — no validator matches this file
+
+- [x] `Tests/FoundationModelsCodeContextTests/IndexChangeLogTests.swift:288` `completeness/invariant-propagation` — The new `changes(after:in:)` helper has no guard for the no-change case, but its sibling `firstChange(after:in:)` does. `firstChange` opens with `try #require(... cursor(for: .trusted) != cursor)`, so a test with no change after the cursor fails at once. `changes` reads `newest` and then iterates the live stream. If `newest == cursor`, no entry ever has `entry.cursor == newest`, so the loop never breaks and waits on a stream that does not end. The helper's own doc comment says the read ends at the newest cursor, so it does not handle this case. Any future test that calls it without first recording a change hangs instead of failing. The three call sites that use it today all record a change first, so the hang is latent rather than failing now. Add the same precondition used by `firstChange` before the loop, for example `try #require(newest != cursor)`, and document that a call with no change after `cursor` fails instead of waiting. Consider also giving the tests that call `changes` a `.timeLimit`, as the far-behind tests already have.
