@@ -39,6 +39,13 @@ struct CodeContextGroupPublicAPITests {
         }
     }
 
+    /// A host composes the group with no context, before a session exists,
+    /// through the schema-only form.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func theSchemaOnlyGroupIsPublic() throws {
+        #expect(try CodeContextGraph.schemaOnlyGroup().name == Self.groupName)
+    }
+
     /// Opens a `CodeContext` with the public API over an empty workspace, and
     /// gives it to `body`.
     ///

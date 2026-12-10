@@ -206,23 +206,41 @@ extension CodeContextGraph {
         operations.merge(table) { first, _ in first }
     }
 
-    /// Makes the tools whose operations do the work of the fields, over the
-    /// operations of the endpoint. The marks read the field view of each tool
-    /// (`OperationDescribing.fieldOperationDescriptors`), the operations that
-    /// state the exposure `.graphQL` or `.both`, with the declared facts.
+    /// The tools whose operations do the work of the fields: `code_search`,
+    /// `code_navigation` and `code_index`. The marks read the field view of
+    /// each one (``CodeContextToolDefinition/fieldOperationDescriptors``),
+    /// the operations that state the exposure `.graphQL` or `.both`, with
+    /// the declared facts.
+    static var markTools: [any CodeContextToolDefinition.Type] {
+        [CodeSearchTool.self, CodeNavigationTool.self, CodeIndexTool.self]
+    }
+
+    /// Gives the marks of the endpoint and of its group with no context and
+    /// no endpoint: the marks of the field views of ``markTools``
+    /// (``marks(of:fieldViews:)``). The init of the endpoint and
+    /// ``schemaParts()`` both read them.
     ///
-    /// - Parameter operating: The operations that each query of the endpoint
-    ///   calls.
-    /// - Returns: The `code_search`, `code_navigation` and `code_index` tools.
-    /// - Throws: `SchemaFusionError` or `GenerationSchema.SchemaError` when
-    ///   the schema fusion of a tool fails.
-    static func markTools(operating: any CodeContextOperating) throws -> [any OperationDescribing] {
-        let context = CodeContextToolContext(operating: operating)
-        return [
-            try CodeSearchTool.make(context: context),
-            try CodeNavigationTool.make(context: context),
-            try CodeIndexTool.make(context: context),
-        ]
+    /// - Returns: The marks.
+    static func derivedFieldMarks() -> GraphQLFieldMarks {
+        // The derivation reads only the fields and the feeds of the group: never its SDL and never its endpoint. A
+        // caller derives the marks before an endpoint exists, so this group has no endpoint to give and no SDL.
+        let group = group(marks: .none, sdl: "") { _ in
+            preconditionFailure("The group of the derivation of the field marks gives no endpoint.")
+        }
+        return marks(
+            of: group,
+            fieldViews: markTools.map { tool in (name: tool.name, descriptors: tool.fieldOperationDescriptors) })
+    }
+
+    /// Gives the marks of the endpoint and of its group from the field view
+    /// of each tool (``marks(of:fieldViews:)``).
+    ///
+    /// - Parameters:
+    ///   - group: The group of the endpoint with no marks.
+    ///   - tools: The tools whose operations do the work of the fields.
+    /// - Returns: The marks.
+    static func marks(of group: GraphQLCatalogGroup, tools: [any OperationDescribing]) -> GraphQLFieldMarks {
+        marks(of: group, fieldViews: tools.map { tool in (name: tool.name, descriptors: tool.fieldOperationDescriptors) })
     }
 
     /// Gives the marks of the endpoint and of its group from the field view
@@ -237,11 +255,12 @@ extension CodeContextGraph {
     ///
     /// - Parameters:
     ///   - group: The group of the endpoint with no marks.
-    ///   - tools: The tools whose operations do the work of the fields
-    ///     (``markTools(operating:)``).
+    ///   - fieldViews: The name and the field view of each tool whose
+    ///     operations do the work of the fields.
     /// - Returns: The marks.
-    static func marks(of group: GraphQLCatalogGroup, tools: [any OperationDescribing]) -> GraphQLFieldMarks {
-        let fieldViews = tools.map { tool in (name: tool.name, descriptors: tool.fieldOperationDescriptors) }
+    private static func marks(
+        of group: GraphQLCatalogGroup, fieldViews: [(name: String, descriptors: [OperationDescriptor])]
+    ) -> GraphQLFieldMarks {
         let derived = fieldViews.reduce(into: [String: GraphQLFieldMark]()) { marks, view in
             marks.merge(
                 group.derivedFieldMarks(
@@ -287,32 +306,68 @@ extension CodeContextGraph {
         group(marks: fieldMarks)
     }
 
+    /// The group `code` with no `CodeContext`: the same schema text, marks,
+    /// fields, feeds and name hints as ``catalogGroup``, for a host that
+    /// composes its one schema before a session exists.
+    ///
+    /// It opens no index and no store, starts no task, no language server
+    /// and no watcher, and reads no file (``schemaParts()``). Its endpoint
+    /// is a `SchemaOnlyGraphQLEndpoint`, which gives the schema and refuses
+    /// each call with `STORE_NOT_BOUND`: the host binds the endpoint of the
+    /// folder of a session at the call with
+    /// `GraphQLCatalogGroup.with(endpoint:)`.
+    ///
+    /// - Returns: The group.
+    /// - Throws: An error of the schema builder.
+    public static func schemaOnlyGroup() throws -> GraphQLCatalogGroup {
+        let parts = try schemaParts()
+        let endpoint = SchemaOnlyGraphQLEndpoint(
+            name: parts.name, version: parts.version, scope: parts.scope, schema: parts.schema,
+            fieldMarks: parts.fieldMarks, nameHints: parts.nameHints)
+        return parts.group { _ in endpoint }
+    }
+
     /// The group `code` of this endpoint, with some marks.
     ///
-    /// The group is a graph with changes. It gives this endpoint for each
-    /// session: a host maps the `sessionFolder` group to the endpoint of the
-    /// folder of a session with `with(endpoint:)`.
-    ///
     /// - Parameter marks: The marks of the group.
-    /// - Returns: The group.
+    /// - Returns: The group, which gives this endpoint for each session.
     func group(marks: GraphQLFieldMarks) -> GraphQLCatalogGroup {
+        Self.group(marks: marks, sdl: schema) { [self] _ in self }
+    }
+
+    /// Makes the group `code` of an endpoint `codeContext`.
+    ///
+    /// The group is a graph with changes. Each value of the group but its
+    /// endpoint is static, thus a caller with no context makes the same
+    /// group (``schemaParts()``). A host maps the `sessionFolder` group to
+    /// the endpoint of the folder of a session with `with(endpoint:)`.
+    ///
+    /// - Parameters:
+    ///   - marks: The marks of the group.
+    ///   - sdl: The SDL of the endpoint.
+    ///   - endpoint: Gives the endpoint of the group for the id of a session,
+    ///     or for `nil`.
+    /// - Returns: The group.
+    static func group(
+        marks: GraphQLFieldMarks, sdl: String, endpoint: @escaping @Sendable (String?) -> any GraphQLEndpoint
+    ) -> GraphQLCatalogGroup {
         let sameName = { (names: [String]) in Dictionary(uniqueKeysWithValues: names.map { name in (name, name) }) }
         return GraphQLCatalogGroup(
-            name: Self.groupName,
-            owner: Self.groupOwner,
-            scope: scope,
+            name: groupName,
+            owner: groupOwner,
+            scope: endpointScope,
             form: .graph,
-            sdl: schema,
+            sdl: sdl,
             standardFields: GraphQLCatalogGroup.Fields(query: [
-                GraphQLCatalogGroup.Standard.search: Self.searchField,
+                GraphQLCatalogGroup.Standard.search: searchField,
                 GraphQLCatalogGroup.Standard.cursor: GraphQLCatalogGroup.Standard.cursor,
             ]),
             extraFields: GraphQLCatalogGroup.Fields(
-                query: sameName(Self.extraQueryFields), mutation: sameName(Self.extraMutationFields)),
-            nameHints: Self.nameHints,
-            feeds: GraphQLCatalogGroup.feeds(ofGroup: Self.groupName),
+                query: sameName(extraQueryFields), mutation: sameName(extraMutationFields)),
+            nameHints: nameHints,
+            feeds: GraphQLCatalogGroup.feeds(ofGroup: groupName),
             fieldMarks: marks,
-            countedFilters: Self.countedFilters,
-            endpoint: { [self] _ in self })
+            countedFilters: countedFilters,
+            endpoint: endpoint)
     }
 }

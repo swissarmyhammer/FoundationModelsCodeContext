@@ -112,22 +112,29 @@ public struct CodeContextGraph: GraphQLEndpoint {
         Self.nameHints
     }
 
+    /// The version of the schema of the endpoint.
+    static let schemaVersion = "1"
+
+    /// The scope of the endpoint: the folder of a session.
+    static let endpointScope = GraphQLEndpointScope.sessionFolder
+
     /// The name of the endpoint.
     public let name = endpointName
 
     /// The version of the schema.
-    public let version = "1"
+    public let version = schemaVersion
 
     /// The scope of the endpoint: the folder of a session.
-    public let scope = GraphQLEndpointScope.sessionFolder
+    public let scope = endpointScope
 
     /// The Graphiti engine of the endpoint.
     private let api: CodeContextGraphAPI
 
     /// The marks of the root fields: the operation of a tool that does the
     /// work of each field, with its declared facts, so that the gate of a
-    /// host checks each field by its declared work.
-    public private(set) var fieldMarks: GraphQLFieldMarks
+    /// host checks each field by its declared work
+    /// (``derivedFieldMarks()``).
+    public let fieldMarks: GraphQLFieldMarks
 
     /// The schema that the gate of each direct door checks a document
     /// against, built one time at the init: the SDL of the endpoint does not
@@ -140,8 +147,7 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// each endpoint over one context gives the same changes.
     ///
     /// - Parameter context: The code context of the session folder.
-    /// - Throws: An error of the schema builder, or of the schema fusion of
-    ///   a tool whose field view gives the marks.
+    /// - Throws: An error of the schema builder.
     public init<Connection: LanguageServerConnection>(context: CodeContext<Connection>) throws {
         try self.init(operating: context, rootDirectory: context.rootDirectory, changeLog: context.indexChanges)
     }
@@ -154,15 +160,13 @@ public struct CodeContextGraph: GraphQLEndpoint {
     ///     `operating`.
     ///   - changeLog: The change log of the index of `operating`.
     /// - Throws: An error of the schema builder, also when the SDL of the
-    ///   endpoint does not build into the schema of the gate, or of the
-    ///   schema fusion of a tool whose field view gives the marks.
+    ///   endpoint does not build into the schema of the gate.
     init(operating: any CodeContextOperating, rootDirectory: URL, changeLog: IndexChangeLog) throws {
         api = try CodeContextGraphAPI(
             resolver: CodeContextGraphResolver(
                 operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
         gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
-        fieldMarks = .none
-        fieldMarks = Self.marks(of: group(marks: .none), tools: try Self.markTools(operating: operating))
+        fieldMarks = Self.derivedFieldMarks()
     }
 
     /// The schema of the endpoint in SDL.
@@ -320,7 +324,25 @@ struct CodeContextGraphAPI: API {
     /// - Throws: An error of the schema builder.
     init(resolver: CodeContextGraphResolver) throws {
         self.resolver = resolver
-        schema = try SchemaBuilder(CodeContextGraphResolver.self, CodeContextGraphContext.self)
+        schema = try Self.makeSchema()
+    }
+
+    /// The schema in SDL, built with no resolver: the same text as ``sdl``
+    /// of each engine.
+    ///
+    /// - Returns: The SDL.
+    /// - Throws: An error of the schema builder.
+    static func makeSDL() throws -> String {
+        printSchema(schema: try makeSchema().schema)
+    }
+
+    /// Builds the schema. The schema needs the type of the root resolver,
+    /// not a resolver: a field reads its resolver at a call.
+    ///
+    /// - Returns: The schema.
+    /// - Throws: An error of the schema builder.
+    private static func makeSchema() throws -> Graphiti.Schema<CodeContextGraphResolver, CodeContextGraphContext> {
+        try SchemaBuilder(CodeContextGraphResolver.self, CodeContextGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()
             .add {
