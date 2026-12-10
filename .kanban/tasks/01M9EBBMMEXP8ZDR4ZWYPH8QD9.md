@@ -127,10 +127,27 @@ comments:
     - evidence: Extras fcac2a8: /tmp/sah-build swift test 1385/119 passed (implement step's full run); swift format lint clean. IntegrationTests not re-run: one unit-test file changed; 25/25, 0 skipped on dcb1128 with fcac2a8.
     - next: commit, review HEAD~1..HEAD
   timestamp: 2026-12-10T00:59:18.679616+00:00
+- actor: claude-code
+  id: 01m9eqdvp35h7znfraj69j7s9a
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (cde2398) — 0 findings (0 confirmed, 0 refuted, 7 attempted, 0 failed); 1 file reviewed (IndexChangeLogTests.swift), .kanban/ ignored. Prior finding IndexChangeLogTests.swift:288 resolved: `try #require(newest != cursor)` added before the stream loop in `changes(after:in:)`, doc comment updated, `.timeLimit(.minutes(testTimeLimitMinutes))` on each stream-reading test.
+    - next: orchestrator's subtask — full run, merge to main, send the id to Extras and the coordinator.
+  timestamp: 2026-12-10T01:00:05.187034+00:00
+- actor: claude-code
+  id: 01m9eqe48xbmr0nqqwz4q7t7km
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — read helper requires a change after the cursor; .timeLimit on stream tests
+    - test: green — Extras fcac2a8: swift test 1385/119; lint clean
+    - commit: cde2398 (branch keyed-changelog)
+    - review: clean — 0 findings; prior :288 resolved
+    - merge: to main now.
+  timestamp: 2026-12-10T01:00:13.981421+00:00
 depends_on:
 - 01M9E7CGC8MRCNN2F844DN9TR9
-position_column: doing
-position_ordinal: '8580'
+position_column: done
+position_ordinal: ffb180
 title: The index change log is a KeyedChangeLog by file path (no capacity number)
 ---
 Asked by Extras (foundationmodelsextras-4c, 2026-12-09): `ChangeLog.init(capacity:)` loses its default (branch `changelog-capacity`); a capacity needs a named source, and none exists in this feed (see the research comment). The coordinator's alternative: Extras' `KeyedChangeLog` with the item id as key, no number. Extras main 83cd10a added `KeyedChangeLog.finishAll()` (ChangeLog's meaning), which `CodeContext.stop()` needs.
