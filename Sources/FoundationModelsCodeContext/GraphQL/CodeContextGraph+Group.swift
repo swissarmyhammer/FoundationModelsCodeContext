@@ -87,6 +87,21 @@ extension CodeContextGraph {
         "Position.renameEdits": GetRenameEditsOperation.opString,
     ]
 
+    /// The fields below a root field that walk the call graph of a symbol,
+    /// each as `Type.field`, with the op string of the walk: `callers` and
+    /// `callees` of a symbol run `get callgraph` at each depth, the first hop
+    /// included. `Position.callers` gives only the first hop, through
+    /// `get inbound_calls`, and runs no walk.
+    static let callGraphFieldOperations = [
+        "Symbol.callers": GetCallgraphOperation.opString,
+        "Symbol.callees": GetCallgraphOperation.opString,
+    ]
+
+    /// The fields below a root field that run an operation of their own,
+    /// each as `Type.field`, with the op string of the operation: each field
+    /// of ``contentFieldOperations`` and of ``callGraphFieldOperations``.
+    static let nestedFieldOperations = contentFieldOperations.merging(callGraphFieldOperations) { content, _ in content }
+
     /// Makes the tools whose operations do the work of the fields, over the
     /// operations of the endpoint. The marks read the field view of each tool
     /// (`OperationDescribing.fieldOperationDescriptors`), the operations that
@@ -111,7 +126,7 @@ extension CodeContextGraph {
     /// the field views
     /// (`GraphQLCatalogGroup.derivedFieldMarks(toolName:descriptors:operations:)`),
     /// a mark with no operation for each field of ``unmarkedReadFields``, and
-    /// the mark of each field of ``contentFieldOperations``. An operation
+    /// the mark of each field of ``nestedFieldOperations``. An operation
     /// with the exposure `.tool` is in no field view, thus its field gets no
     /// mark from it.
     ///
@@ -129,20 +144,20 @@ extension CodeContextGraph {
         }
         let reads = unmarkedReadFields.map { field in ("\(queryRoot).\(field)", GraphQLFieldMark()) }
         return GraphQLFieldMarks(
-            derived.merging(reads) { derived, _ in derived }.merging(contentMarks(of: fieldViews)) { derived, _ in
+            derived.merging(reads) { derived, _ in derived }.merging(nestedMarks(of: fieldViews)) { derived, _ in
                 derived
             })
     }
 
-    /// Gives the mark of each field of ``contentFieldOperations``: its
+    /// Gives the mark of each field of ``nestedFieldOperations``: its
     /// operation, from the field view of the tool that declares it.
     ///
     /// - Parameter fieldViews: The name and the field view of each tool.
     /// - Returns: The marks, by the coordinate of the field.
-    private static func contentMarks(
+    private static func nestedMarks(
         of fieldViews: [(name: String, descriptors: [OperationDescriptor])]
     ) -> [String: GraphQLFieldMark] {
-        contentFieldOperations.compactMapValues { opString in
+        nestedFieldOperations.compactMapValues { opString in
             fieldViews.lazy.compactMap { view in
                 view.descriptors.first { descriptor in descriptor.opString == opString }.map { descriptor in
                     GraphQLFieldOperation(tool: view.name, descriptor: descriptor)

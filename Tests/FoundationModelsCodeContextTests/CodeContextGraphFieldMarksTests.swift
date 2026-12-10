@@ -46,6 +46,13 @@ struct CodeContextGraphFieldMarksTests {
         "Position.renameEdits": "get rename_edits",
     ]
 
+    /// The fields that walk the call graph of a symbol, at any depth, and
+    /// thus run `get callgraph`.
+    private static let callGraphFields = ["Symbol.callers", "Symbol.callees"]
+
+    /// The op string of the walk of the call graph of a symbol.
+    private static let callGraphOperation = "get callgraph"
+
     /// The coordinate of the root field of the hover of a position.
     private static let hoverCoordinate = "Query.hover"
 
@@ -141,6 +148,16 @@ struct CodeContextGraphFieldMarksTests {
             let operation = graph.fieldMarks[coordinate]?.operation
 
             #expect(operation?.op == Self.contentFields[coordinate] && operation?.isReadOnly == true)
+        }
+    }
+
+    /// A field that walks the call graph of a symbol has the mark of
+    /// `get callgraph`, thus the field view sees a field of the group that
+    /// runs it.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: callGraphFields)
+    func theCallGraphFieldRunsTheWalk(coordinate: String) async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            #expect(graph.fieldMarks[coordinate]?.operation?.op == Self.callGraphOperation)
         }
     }
 
