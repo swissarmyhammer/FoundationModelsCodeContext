@@ -54,8 +54,25 @@ comments:
     - evidence: HEAD 00f2d28 + uncommitted ^wsvr4z2 changes; Extras 379c99a in both Package.resolved; no SWIFT_BACKTRACE. `/tmp/sah-build swift test` exit 0 — 1402 tests in 124 suites passed, 0 failed, 0 skipped, 0 issues. `swift test --package-path IntegrationTests` (venv on PATH) exit 0 — 25 tests in 18 suites passed, 0 failed, 0 skipped. `swift build` exit 0. `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift` exit 0, no output. The only warning in all three swift runs is the allowed CLAUDE.md mlx-swift_Cmlx.bundle "missing creator" warning. No code changed by this step.
     - next: review
   timestamp: 2026-12-10T14:55:32.338156+00:00
-position_column: doing
-position_ordinal: '8280'
+- actor: claude-code
+  id: 01m9g7c824d5w3awt0vbxr8nrq
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (5b80359) — 0 findings, 0 confirmed, 0 refuted; 7 validator runs attempted, 0 failed; 6 files reviewed; not reviewed: .kanban/ (ignore rule, 2 files), ARCHITECTURE.md (no validator matches)
+    - next: orchestrator runs merge to main, appends the main id to /tmp/sah-shared/schema-only-group.md, notifies, rebases code-tool and step5-old-tools
+  timestamp: 2026-12-10T14:58:03.972045+00:00
+- actor: claude-code
+  id: 01m9g7cna2v81ttcs0jtsn7xcy
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — static SDL; marks from CodeContextToolDefinition (the three tool types conform; no copy of their operations); schemaParts(); public schemaOnlyGroup() on SchemaOnlyGraphQLEndpoint
+    - test: green — Extras 379c99a: swift test 1402/124; IntegrationTests 25/18, 0 skipped; build; lint
+    - commit: 5b80359 (branch schema-only-group)
+    - review: clean — 0 findings
+    - merge: to main now; then rebase code-tool and step5-old-tools (step5-old-tools removes the three tools, so its marks path replaces CodeContextToolDefinition there).
+  timestamp: 2026-12-10T14:58:17.538865+00:00
+position_column: done
+position_ordinal: ffb980
 title: 'Schema-only form of the `code` group: `CodeContextGraph.schemaOnlyGroup()` (no index, no server, no watcher)'
 ---
 Coordinator (swissarmyhammer-f0, 2026-12-10), /tmp/sah-shared/schema-only-group.md. After step 5 the agent composes its one `sah` schema at start, before a session exists, so each package gives its group in a schema-only form. ADDITIVE: to `main` when green (not a step 5 branch).
