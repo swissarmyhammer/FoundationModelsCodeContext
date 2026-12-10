@@ -619,11 +619,13 @@ struct ConnectionTests {
         try await Self.withConnection(steps: steps) { connection in
             // The drain loop runs on its own detached task, so the write is captured
             // asynchronously. The test waits at most `stderrCaptureTimeout` for the write, and
-            // does not assume that the write occurred before this line.
-            try await waitUntil(timeout: Self.stderrCaptureTimeout, pollInterval: Self.processPollInterval) {
-                !connection.recentStderrTail().isEmpty
+            // does not assume that the write occurred before this line. It waits for the text of
+            // the write itself, not for any stderr text: the interpreter of the script can print
+            // its own stderr line first.
+            let hasCapturedTheWrite = try await waitUntil(timeout: Self.stderrCaptureTimeout, pollInterval: Self.processPollInterval) {
+                connection.recentStderrTail().contains("panic: something went wrong")
             }
-            #expect(connection.recentStderrTail().contains("panic: something went wrong"))
+            #expect(hasCapturedTheWrite)
         }
     }
 

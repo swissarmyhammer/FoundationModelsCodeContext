@@ -353,6 +353,14 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
     /// Snapshots `contexts.keys` into an array before iterating, since each `close(root:)` call
     /// mutates `contexts` — iterating the dictionary's own (live) `keys` view while mutating it
     /// underneath the loop would be unsafe.
+    ///
+    /// The exit order of a host: `await manager.shutdown()` (or `await context.stop()` for each
+    /// context), THEN stop the host's `FolderWatcher`. After this method returns, no callback of
+    /// this package starts work: each context is stopped (see `CodeContext.stop()`), thus a
+    /// folder event that the event source still delivers and a notification that a language
+    /// server still sends start no flush, no index pass, no store write, no embed call and no LSP
+    /// call. A watcher flush that began before the shutdown has ended when this method returns
+    /// (see `CodeContext.stop()`).
     public func shutdown() async {
         for root in Array(contexts.keys) {
             await close(root: root)

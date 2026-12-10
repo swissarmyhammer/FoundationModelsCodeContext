@@ -19,6 +19,19 @@ A process has one `FolderWatcher` of FolderWatch, because each watcher has its o
 - A test gives its own watcher, or a fake source. The unit target makes no watcher of the system: its watchers get the fake service `GivenFolderEvents`. `OneFolderWatcherTests` in the `IntegrationTests` package proves with `FolderWatcher.liveSystemWatcherCount` that a context and a manager make no watcher of the system. It and `RealFSEventsWatcherTests` are children of the serialized suite `SystemFolderWatchers`, so no other watcher of the system changes the count while a test reads it.
 - `git grep -n -E "FolderWatcher\(|FSEventStreamCreate" -- Sources` finds nothing.
 
+### The exit order of the host
+
+A host that exits (a person quits, or the last test of a run ends) stops this package first, and its `FolderWatcher` after:
+
+1. `await manager.shutdown()` of its `CodeContextManager`, or `await context.stop()` for each `CodeContext`.
+2. Then it stops its `FolderWatcher`.
+
+After step 1 returns, no callback of this package starts work, also when FSEvents delivers a late batch or a language server sends a late notification while the process exits:
+
+- A stopped `Watcher` ignores each event that its source still delivers, thus no debounce timer, no flush and no store write starts (`WatcherLateEventTests`). A stopped context also drops its watcher, and a nudge after the stop starts no index pass (`CodeContextLateEventTests`).
+- `LSPDaemon` closes the `LspSession` of each connection that it releases (`LspSession.close()`): the session takes no notification, writes no diagnostics, and ends each diagnostics subscription (`LspSupervisorLateNotificationTests`).
+- A watcher flush that began before the stop ends after the change of its current path (or after its compare of the whole workspace), and `CodeContext.stop()` returns only after that flush ended (`Watcher.stopAndWaitForFlush()`), thus no store write of the watcher runs after the stop returns (`WatcherStopDuringFlushTests`, `CodeContextLateEventTests`).
+
 ## Line numbers start at 1 at the tool boundary
 
 Each line number and each column that the model sees or gives starts at 1. This is the same rule as the file tools of FoundationModelsMultitool. A line from `getSymbol` or `grepCode` goes directly into `files.read` and `files.edit`.

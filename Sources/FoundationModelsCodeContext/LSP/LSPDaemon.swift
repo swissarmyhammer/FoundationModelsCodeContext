@@ -503,9 +503,10 @@ actor LSPDaemon<Connection: LanguageServerConnection> {
         currentState = .notStarted
     }
 
-    /// Drops the current connection: clears the handle, the session and the uptime, and then
-    /// calls the `terminate` hook of the handle, which kills the process group, waits for the
-    /// exit, and closes the pipes.
+    /// Drops the current connection: clears the handle, the session and the uptime, closes the
+    /// session (see `LspSession.close()`), and then calls the `terminate` hook of the handle,
+    /// which kills the process group, waits for the exit, and closes the pipes. Thus a
+    /// notification that the server sends while it exits starts no work in the session.
     ///
     /// The one path that drops a connection: a failed health check and each shutdown (clean, or
     /// after the grace period) use it, and a restart reaches it through one of them. The fields
@@ -514,9 +515,11 @@ actor LSPDaemon<Connection: LanguageServerConnection> {
     /// runs.
     private func releaseConnection() async {
         guard let handle else { return }
+        let session = currentSession
         self.handle = nil
         currentSession = nil
         runningSince = nil
+        await session?.close()
         await handle.terminate()
     }
 

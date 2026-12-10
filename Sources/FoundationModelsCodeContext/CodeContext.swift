@@ -501,6 +501,13 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         watcher != nil
     }
 
+    /// Test-only: installs `hook` as the flush step hook of the watcher of this context (see
+    /// `Watcher.setFlushStepHookForTesting(_:)`). A no-op while the context has no watcher.
+    /// - Parameter hook: Called before the change of each path of a flush, or `nil` for no hook.
+    func setWatcherFlushStepHookForTesting(_ hook: (@Sendable () async -> Void)?) async {
+        await watcher?.setFlushStepHookForTesting(hook)
+    }
+
     /// Tears down everything `start()` spawned: cancels and awaits the index loop and every
     /// per-server LSP index task, stops the watcher, and shuts down every managed LSP daemon —
     /// each fully awaited before the next step starts, so no task, subprocess, or in-flight
@@ -528,6 +535,16 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// until that call is complete. A `start()` that comes during this call waits until this call
     /// is complete. Thus this call cancels and removes only the tasks that existed when it began
     /// (see `runAfterPriorLifecycleCalls(_:)`).
+    ///
+    /// The exit order of a host: `await context.stop()` for each context (or
+    /// `await manager.shutdown()` of its `CodeContextManager`), THEN stop the host's
+    /// `FolderWatcher`. After this method returns, no callback of this package starts work: a
+    /// folder event that the event source still delivers starts no flush and no index pass (the
+    /// stopped watcher ignores it), and a notification that a language server still sends starts
+    /// no work (each released session takes no notification, see `LspSession.close()`). A watcher
+    /// flush that began before the stop ends after the change of its current path (or after its
+    /// compare of the whole workspace), and this method returns only after that flush ended (see
+    /// `Watcher.stopAndWaitForFlush()`), thus no store write of the watcher runs after it returns.
     public func stop() async {
         await runAfterPriorLifecycleCalls { await self.performStop() }
     }
@@ -551,7 +568,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         }
         lspIndexTasks.removeAll()
 
-        await watcher?.stop()
+        await watcher?.stopAndWaitForFlush()
         watcher = nil
 
         await supervisor.shutdown()

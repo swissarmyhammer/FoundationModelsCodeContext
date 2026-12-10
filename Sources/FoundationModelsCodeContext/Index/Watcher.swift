@@ -118,6 +118,9 @@ public protocol FileEventSource: Sendable {
 /// event cancels the timer task, and GRDB stops each write of a cancelled
 /// task. Thus a new event during a long flush (for example the flush of a
 /// checkout) does not stop that flush. The flushes run one after the other.
+/// A stop ends a flush after the change of its current path (a compare of
+/// the whole workspace is one step, thus it ends after that compare), and
+/// `stopAndWaitForFlush()` waits for that end.
 ///
 /// When a write of a path fails, the watcher logs a warning and puts the
 /// change back in the pending batch for the next flush, if no newer event
@@ -187,6 +190,16 @@ public actor Watcher {
 
     /// The state of the subscription to `eventSource`.
     private var subscriptionState = SubscriptionState.idle
+
+    /// `true` from the begin of `start()` until `stop()`: the watcher takes the events of its
+    /// source. A source can deliver an event before its start returns, thus `.starting` takes
+    /// events too.
+    private var isTakingEvents: Bool {
+        if case .idle = subscriptionState {
+            return false
+        }
+        return true
+    }
 
     /// The number of `start()` calls that started `eventSource` up to now. A `start()` call
     /// compares its number with `subscriptionState` when the source returns, thus it knows if
@@ -261,6 +274,10 @@ public actor Watcher {
 
     /// The task of the last flush. A new event does not cancel it.
     private var flushTask: Task<Void, Never>?
+
+    /// Test-only seam: a flush calls this hook before the change of each path of its batch. A
+    /// test holds a flush in the middle of its batch with it. `nil` in production.
+    private var flushStepHookForTesting: (@Sendable () async -> Void)?
 
     /// Creates a watcher for `rootDirectory`, not yet started.
     ///
@@ -388,8 +405,14 @@ public actor Watcher {
 
     /// Stops watching and discards any not-yet-flushed pending batch.
     ///
-    /// A flush that runs continues to the end of its batch, but it puts no
-    /// failed change back.
+    /// After this call the watcher ignores each event, also an event that the
+    /// source delivers after the stop of its subscription. Thus no debounce
+    /// timer and no flush starts after the stop.
+    ///
+    /// A flush that runs ends after the change of its current path (or after
+    /// its compare of the whole workspace): it changes no further path, puts no failed change back, and does not call
+    /// `nudgeWorkers`. This method does not wait for that end;
+    /// `stopAndWaitForFlush()` does.
     ///
     /// Safe to call more than once, and safe to call without a prior
     /// `start()`. A call while `start()` waits for the source makes that
@@ -404,6 +427,17 @@ public actor Watcher {
         failedTreeCompareCount = 0
     }
 
+    /// Stops watching, as `stop()`, and then waits until the flush that runs, if one runs, ends.
+    ///
+    /// A flush that the stop overtakes changes no further path of its batch and does not call
+    /// `nudgeWorkers` (see `flushPendingWork()`), thus the wait ends after at most the change of
+    /// one path, or after the compare of the whole workspace that runs. `CodeContext.stop()` calls this method, thus no store write of the watcher runs
+    /// after that stop returns.
+    func stopAndWaitForFlush() async {
+        stop()
+        await flushTask?.value
+    }
+
     deinit {
         subscriptionState.runningSubscription?.stop()
         debounceTask?.cancel()
@@ -416,12 +450,23 @@ public actor Watcher {
     /// The method first examines the raw path for a rule file change, and
     /// loads the rules again for that change. Then it filters the event with
     /// the current rules.
+    ///
+    /// A stopped watcher ignores the event: a source can deliver an event
+    /// after its subscription stopped (FSEvents can deliver a late batch
+    /// while a process exits), and that event must start no work. The method
+    /// looks again after its waits, because `stop()` can run during them.
     /// - Parameter event: The raw event.
     private func handleRawEvent(_ event: RawFileEvent) async {
+        guard isTakingEvents else {
+            return
+        }
         var filter = await pathFilter.filter
         if filter.isRuleFileChange(event.url) {
             await pathFilter.reload()
             filter = await pathFilter.filter
+        }
+        guard isTakingEvents else {
+            return
         }
         switch event.kind {
         case .eventsLost:
@@ -482,6 +527,9 @@ public actor Watcher {
     /// Work whose write fails goes back in the pending work (see
     /// `retryLater(relativePath:)` and `retryTreeCompareLater()`), and the
     /// flush then starts the debounce timer one time.
+    ///
+    /// A stop during the flush ends it: the flush changes no further path of
+    /// its batch, and it does not call `nudgeWorkers`.
     private func flushPendingWork() async {
         let work = pendingWork
         guard work.count > 0 else {
@@ -498,6 +546,9 @@ public actor Watcher {
             case .wholeTree:
                 isAnyPutBack = await compareWholeTree() ? false : retryTreeCompareLater()
             }
+            guard isTakingEvents else {
+                return
+            }
             if isAnyPutBack {
                 restartDebounceTimer()
             }
@@ -512,6 +563,10 @@ public actor Watcher {
     private func applyChanges(relativePaths: Set<String>) async -> Bool {
         var isAnyPutBack = false
         for relativePath in relativePaths {
+            await flushStepHookForTesting?()
+            guard isTakingEvents else {
+                break
+            }
             if await applyChange(relativePath: relativePath) {
                 failedWriteCounts[relativePath] = nil
             } else if retryLater(relativePath: relativePath) {
@@ -756,6 +811,12 @@ public actor Watcher {
     func waitForQuiescence() async {
         await debounceTask?.value
         await flushTask?.value
+    }
+
+    /// Test-only: installs (or clears) `flushStepHookForTesting`.
+    /// - Parameter hook: Called before the change of each path of a flush, or `nil` for no hook.
+    func setFlushStepHookForTesting(_ hook: (@Sendable () async -> Void)?) {
+        flushStepHookForTesting = hook
     }
 
     /// Test-only: the number of paths in the pending work, or 1 for a pending

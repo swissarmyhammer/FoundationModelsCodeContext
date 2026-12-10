@@ -204,12 +204,17 @@ actor LspSession<Connection: LanguageServerConnection> {
     /// workspace. See `isReady`.
     private(set) var isReady = true
 
+    /// `true` after `close()`: the daemon released the connection, and the
+    /// session takes no notification.
+    private var isClosed = false
+
     /// The background task draining `connection.serverNotifications` into
     /// the diagnostics cache and fan-out.
     ///
     /// `nonisolated(unsafe)`: assigned once from `init` (before the closure
-    /// capturing `self` can run) and only ever read/cancelled from `deinit`
-    /// afterward, so it is never accessed concurrently despite living
+    /// capturing `self` can run) and only ever read/cancelled from `close()`
+    /// and `deinit` afterward, never written again, so it is never accessed
+    /// concurrently despite living
     /// outside actor isolation. It must be nonisolated because `init`
     /// creating the `Task` that captures `self` makes `self` "escape" the
     /// initializer from the compiler's point of view — after that point,
@@ -394,6 +399,24 @@ actor LspSession<Connection: LanguageServerConnection> {
     func resetDocuments() {
         documents.removeAllEntries()
         diagnosticsCache.removeAll()
+    }
+
+    /// Ends the work of this session, when its daemon releases the connection.
+    ///
+    /// A server can still send a notification while its process exits, and
+    /// the notification stream of the connection can deliver it after the
+    /// release. After this call the session takes no notification: the
+    /// consumer of `connection.serverNotifications` ends, a late
+    /// `publishDiagnostics` writes no cache entry, and each
+    /// `diagnosticUpdates()` stream ends, thus no diagnostics operation gets
+    /// work from the gone server. Safe to call more than once.
+    func close() {
+        isClosed = true
+        notificationConsumerTask?.cancel()
+        for continuation in diagnosticsSubscribers.values {
+            continuation.finish()
+        }
+        diagnosticsSubscribers.removeAll()
     }
 
     /// Sends `didChange` with the next version when `textHash` differs from
@@ -879,6 +902,9 @@ actor LspSession<Connection: LanguageServerConnection> {
     ///   - uri: The document the diagnostics apply to.
     ///   - diagnostics: The latest complete set of diagnostics for `uri`.
     private func recordDiagnostics(uri: DocumentURI, diagnostics: [Diagnostic]) {
+        guard !isClosed else {
+            return
+        }
         diagnosticsCache[uri] = diagnostics
         let update = DiagnosticUpdate(uri: uri, diagnostics: diagnostics)
         for continuation in diagnosticsSubscribers.values {
