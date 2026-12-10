@@ -105,6 +105,13 @@ public struct CodeContextGraph: GraphQLEndpoint {
         "Query.definition.character": "column",
     ]
 
+    /// The name hints of the endpoint (``nameHints``, the static list), as
+    /// `GraphQLEndpoint` states them, thus a door in front of the endpoint
+    /// gives the same correction as the doors of the endpoint.
+    public var nameHints: [String: String] {
+        Self.nameHints
+    }
+
     /// The name of the endpoint.
     public let name = endpointName
 
@@ -121,6 +128,11 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// work of each field, with its declared facts, so that the gate of a
     /// host checks each field by its declared work.
     public private(set) var fieldMarks: GraphQLFieldMarks
+
+    /// The schema that the gate of each direct door checks a document
+    /// against, built one time at the init: the SDL of the endpoint does not
+    /// change after its init.
+    let gateSchema: GraphQLGateSchema
 
     /// Makes the endpoint over a `CodeContext`.
     ///
@@ -141,12 +153,14 @@ public struct CodeContextGraph: GraphQLEndpoint {
     ///   - rootDirectory: The session folder: the workspace root of
     ///     `operating`.
     ///   - changeLog: The change log of the index of `operating`.
-    /// - Throws: An error of the schema builder, or of the schema fusion of
-    ///   a tool whose field view gives the marks.
+    /// - Throws: An error of the schema builder, also when the SDL of the
+    ///   endpoint does not build into the schema of the gate, or of the
+    ///   schema fusion of a tool whose field view gives the marks.
     init(operating: any CodeContextOperating, rootDirectory: URL, changeLog: IndexChangeLog) throws {
         api = try CodeContextGraphAPI(
             resolver: CodeContextGraphResolver(
                 operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
+        gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
         fieldMarks = .none
         fieldMarks = Self.marks(of: group(marks: .none), tools: try Self.markTools(operating: operating))
     }
@@ -248,8 +262,8 @@ public struct CodeContextGraph: GraphQLEndpoint {
         query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
     ) async -> GraphQLFieldDenial? {
         await GraphQLGate.check(
-            query: query, variables: variables, operationName: operationName, endpoint: self, viewer: viewer,
-            checks: Self.fieldChecks, isChildRun: ToolContext.current?.parentSessionID != nil,
+            query: query, variables: variables, operationName: operationName, endpoint: self, schema: gateSchema,
+            viewer: viewer, checks: Self.fieldChecks, isChildRun: ToolContext.current?.parentSessionID != nil,
             refusesUnknownCaller: true, nameHints: Self.nameHints)
     }
 }

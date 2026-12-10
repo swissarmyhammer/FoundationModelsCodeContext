@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModels
 import FoundationModelsExtras
 import Synchronization
@@ -12,6 +13,16 @@ enum RunContexts {
     /// The op of the context of a model run.
     private static let modelRunOp = "run graphql"
 
+    /// The settle period of an inline call of the context of a model run, in
+    /// seconds: the value that Extras gave as its default before a host had
+    /// to state it (`ToolMount.defaultInlineSettleGrace`, 6 s).
+    private static let modelRunInlineSettleGrace: TimeInterval = 6
+
+    /// The cap of the corrective retries of the context of a model run: the
+    /// value that `OperationTool` gave as its default before a host had to
+    /// state it (`retryCap`, 2).
+    private static let modelRunCorrectiveRetryCap = 2
+
     /// Makes the run plane of a session of a test: headless. No user is
     /// present in a test to answer a question, so a question of the run ends
     /// at once with a cancel instead of waiting for an answer that never
@@ -23,13 +34,16 @@ enum RunContexts {
     }
 
     /// Makes the context of a root model run: a session with no parent, on a
-    /// headless run plane (``headlessRunPlane()``).
+    /// headless run plane (``headlessRunPlane()``). No person sees a notice
+    /// of a test, so the context drops each one (`DroppingPersonNoticeSink`).
     ///
     /// - Returns: The context.
     static func modelRun() -> ToolContext {
         ToolContext(
             sessionID: .init(), runPlane: headlessRunPlane(), sink: DiscardingEventSink(), tool: modelRunTool,
-            op: modelRunOp, completionToken: RunPlane.makeCompletionToken(), isCancelled: { false })
+            op: modelRunOp, completionToken: RunPlane.makeCompletionToken(), isCancelled: { false },
+            inlineSettleGrace: modelRunInlineSettleGrace, correctiveRetryCap: modelRunCorrectiveRetryCap,
+            personNoticeSink: DroppingPersonNoticeSink())
     }
 
     /// Makes the context of a child agent run: the context of a real call

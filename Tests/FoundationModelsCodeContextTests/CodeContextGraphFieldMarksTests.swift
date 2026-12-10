@@ -150,8 +150,9 @@ struct CodeContextGraphFieldMarksTests {
         let document = try #require(Self.mutationDocuments[coordinate])
         try await CodeContextGraphTests.withGraph { graph, _ in
             let denial = await GraphQLGate.check(
-                query: document, variables: [:], operationName: nil, endpoint: graph, viewer: nil, checks: [],
-                isChildRun: false, refusesUnknownCaller: false, nameHints: CodeContextGraph.nameHints)
+                query: document, variables: [:], operationName: nil, endpoint: graph, schema: graph.gateSchema,
+                viewer: nil, checks: [], isChildRun: false, refusesUnknownCaller: false,
+                nameHints: CodeContextGraph.nameHints)
 
             #expect(denial == nil)
         }

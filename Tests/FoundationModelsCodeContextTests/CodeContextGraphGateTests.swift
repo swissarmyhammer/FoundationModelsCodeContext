@@ -289,8 +289,9 @@ struct CodeContextGraphGateTests {
     ///   document, or an error of the JSON encoder.
     private static func gateResponse(of denied: DeniedDocument, on graph: CodeContextGraph) async throws -> String {
         let denial = await GraphQLGate.check(
-            query: denied.document, variables: [:], operationName: nil, endpoint: graph, viewer: denied.viewer,
-            checks: [], isChildRun: false, refusesUnknownCaller: true, nameHints: CodeContextGraph.nameHints)
+            query: denied.document, variables: [:], operationName: nil, endpoint: graph, schema: graph.gateSchema,
+            viewer: denied.viewer, checks: [], isChildRun: false, refusesUnknownCaller: true,
+            nameHints: CodeContextGraph.nameHints)
         return try #require(denial).responseJSON()
     }
 

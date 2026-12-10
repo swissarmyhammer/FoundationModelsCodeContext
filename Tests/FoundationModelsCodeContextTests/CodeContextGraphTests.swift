@@ -294,6 +294,17 @@ struct CodeContextGraphTests {
         #expect(tested == CodeContextGraph.nameHints)
     }
 
+    /// The endpoint states, as its `GraphQLEndpoint.nameHints`, the hints that
+    /// its doors pass to the engine and to the gate
+    /// (`CodeContextGraph.nameHints`), thus a door in front of the endpoint
+    /// gives the same correction as the endpoint.
+    @Test
+    func theEndpointStatesTheHintsOfItsDoors() async throws {
+        try await Self.withGraph { graph, _ in
+            #expect(graph.nameHints == CodeContextGraph.nameHints)
+        }
+    }
+
     /// The correction of a wrong argument that shares no word with its real
     /// name names the real name of the name hint of the endpoint.
     @Test(arguments: hintedArguments.indices)
