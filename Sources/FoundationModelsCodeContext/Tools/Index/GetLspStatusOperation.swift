@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get lsp_status` operation of the `code_index` tool.
+/// The `get lsp_status` operation, a field of the group `code`.
 ///
 /// It gives the state of each language server that the workspace manages.
 @Generable

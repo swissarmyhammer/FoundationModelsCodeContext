@@ -138,6 +138,44 @@ enum ToolTest {
         }
     }
 
+    /// An operation of the mark set of the search operations
+    /// (`Tools/Search/`), which names that set.
+    static let searchMarkSet = GetSymbolOperation.opString
+
+    /// An operation of the mark set of the navigation operations
+    /// (`Tools/Navigation/`), which names that set.
+    static let navigationMarkSet = GetHoverOperation.opString
+
+    /// An operation of the mark set of the index operations
+    /// (`Tools/Index/`), which names that set.
+    static let indexMarkSet = GetStatusOperation.opString
+
+    /// Gives a factory of a test tool that fuses the operations of one set of
+    /// the marks of the endpoint (`CodeContextGraph.markOperationSets`), with
+    /// no alias table.
+    ///
+    /// Only the `code` noun tool fuses operations in the package. A suite of
+    /// the other operations calls them through this test tool, as a host
+    /// calls a tool (`perform(_:)`), so each operation runs with the resolver
+    /// and the encoder of a tool.
+    ///
+    /// - Parameter opString: The op string of an operation of the set, for
+    ///   example ``navigationMarkSet``.
+    /// - Returns: The factory, for `withIndexedTool(source:file:embeddingDimension:selection:make:_:)`.
+    static func fusing(markSet opString: String) -> (CodeContextToolContext) throws -> OperationTool<
+        CodeContextToolContext
+    > {
+        { context in
+            let operationSet = try #require(
+                CodeContextGraph.markOperationSets.first { set in
+                    set.operations.contains { operation in operation.opString == opString }
+                })
+            return try OperationTool(
+                name: operationSet.tool, description: "The operations of the mark set of \(opString).",
+                context: context, operations: operationSet.operations)
+        }
+    }
+
     /// Calls `tool` with the arguments of each call, and expects the JSON text
     /// of that call.
     ///

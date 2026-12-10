@@ -5,9 +5,10 @@ import Testing
 
 @testable import FoundationModelsCodeContext
 
-/// Tests the ten operations of the `code_navigation` tool.
+/// Tests the ten navigation operations (`Tools/Navigation/`): the operations
+/// of their mark set, fused into one test tool.
 ///
-/// Each test indexes a small Swift fixture and calls the tool as the model
+/// Each test indexes a small Swift fixture and calls the test tool as a host
 /// calls it: with a `GeneratedContent` payload. The fixture has no project
 /// marker, so no LSP daemon starts. Each operation then falls back to the LSP
 /// index, and the `sourceLayer` of each result is `lspIndex`.
@@ -15,7 +16,7 @@ import Testing
 /// The engine counts lines and columns from 0, and the tool from 1. Thus each
 /// direct engine call uses the 0-based constants, and each tool call uses the
 /// 1-based `tool` constants of the same position.
-struct CodeNavigationToolTests {
+struct NavigationOperationsTests {
     /// The file of the fixture, relative to the workspace root.
     private static let fixtureFile = "Greeter.swift"
 
@@ -69,12 +70,6 @@ struct CodeNavigationToolTests {
     /// A commit name that no repository holds.
     private static let badSha = "0000000000000000000000000000000000000000"
 
-    /// The op strings of the ten operations, in the order of the fused schema.
-    private static let operationStrings = [
-        "get definition", "get type_definition", "get hover", "get references", "get implementations",
-        "get code_actions", "get rename_edits", "get inbound_calls", "search workspace_symbol", "get diagnostics",
-    ]
-
     /// Indexes the fixture, makes the tool, and gives the tool and the
     /// `CodeContext` to `body`.
     ///
@@ -87,19 +82,9 @@ struct CodeNavigationToolTests {
             source: fixtureSource,
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
-            make: { try CodeNavigationTool.make(context: $0) },
+            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet),
             body
         )
-    }
-
-    // MARK: - The tool
-
-    @Test
-    func toolExposesTenOperations() async throws {
-        try await Self.withIndexedTool { tool, _ in
-            #expect(tool.name == "code_navigation")
-            #expect(tool.operations.map(\.opString) == Self.operationStrings)
-        }
     }
 
     // MARK: - The operations
@@ -223,11 +208,6 @@ struct CodeNavigationToolTests {
     @Test
     func aliasesDispatchToTheCanonicalOperation() async throws {
         try await Self.withIndexedTool { tool, context in
-            let definition = try TestJSON.encodedText(
-                try await context.definition(
-                    filePath: Self.fixtureFile, line: Self.helperLine, character: Self.helperCharacter
-                )
-            )
             let typeDefinition = try TestJSON.encodedText(
                 try await context.typeDefinition(
                     filePath: Self.fixtureFile, line: Self.helperLine, character: Self.helperCharacter
@@ -235,11 +215,6 @@ struct CodeNavigationToolTests {
             )
             let hover = try TestJSON.encodedText(
                 try await context.hover(
-                    filePath: Self.fixtureFile, line: Self.helperLine, character: Self.helperCharacter
-                )
-            )
-            let references = try TestJSON.encodedText(
-                try await context.references(
                     filePath: Self.fixtureFile, line: Self.helperLine, character: Self.helperCharacter
                 )
             )
@@ -259,34 +234,6 @@ struct CodeNavigationToolTests {
                             "character": Self.toolCharacter,
                         ]),
                         typeDefinition
-                    ),
-                    (
-                        GeneratedContent(properties: [
-                            "op": "goto def", "file": Self.fixtureFile, "line": Self.toolLine,
-                            "character": Self.toolCharacter,
-                        ]),
-                        definition
-                    ),
-                    (
-                        GeneratedContent(properties: [
-                            "op": "find references", "file": Self.fixtureFile, "line": Self.toolLine,
-                            "character": Self.toolCharacter,
-                        ]),
-                        references
-                    ),
-                    (
-                        GeneratedContent(properties: [
-                            "op": "find reference", "file": Self.fixtureFile, "line": Self.toolLine,
-                            "character": Self.toolCharacter,
-                        ]),
-                        references
-                    ),
-                    (
-                        GeneratedContent(properties: [
-                            "op": "get refs", "file": Self.fixtureFile, "line": Self.toolLine,
-                            "character": Self.toolCharacter,
-                        ]),
-                        references
                     ),
                     (
                         GeneratedContent(properties: [
@@ -424,22 +371,12 @@ struct CodeNavigationToolTests {
                     filePath: Self.fixtureFile, line: Self.helperLine, character: Self.helperCharacter
                 )
             )
-            let workspaceSymbols = try TestJSON.encodedText(try await context.workspaceSymbols(query: Self.symbolQuery))
-            let report = try TestJSON.encodedText(try await context.diagnostics(scope: .file(Self.fixtureFile)))
 
             try await ToolTest.expectEachCall(
                 [
                     (
                         GeneratedContent(properties: [
                             "op": "get codeactions", "file": Self.fixtureFile, "startLine": Self.toolLine,
-                            "startCharacter": Self.toolCharacter, "endLine": Self.toolLine,
-                            "endCharacter": Self.toolEndCharacter,
-                        ]),
-                        codeActions
-                    ),
-                    (
-                        GeneratedContent(properties: [
-                            "op": "get code_action", "file": Self.fixtureFile, "startLine": Self.toolLine,
                             "startCharacter": Self.toolCharacter, "endLine": Self.toolLine,
                             "endCharacter": Self.toolEndCharacter,
                         ]),
@@ -458,23 +395,6 @@ struct CodeNavigationToolTests {
                             "character": Self.toolCharacter,
                         ]),
                         inboundCalls
-                    ),
-                    (
-                        GeneratedContent(properties: [
-                            "op": "get callers", "file": Self.fixtureFile, "line": Self.toolLine,
-                            "character": Self.toolCharacter,
-                        ]),
-                        inboundCalls
-                    ),
-                    (
-                        GeneratedContent(properties: ["op": "search symbols", "query": Self.symbolQuery]),
-                        workspaceSymbols
-                    ),
-                    (
-                        GeneratedContent(properties: [
-                            "op": "get errors", "scope": "file", "file": Self.fixtureFile,
-                        ]),
-                        report
                     ),
                 ],
                 on: tool
@@ -539,7 +459,7 @@ struct CodeNavigationToolTests {
     @Test
     func theDiagnosticsAndTheBlastRadiusGiveOneMessageForTheScopeFileWithNoFile() async throws {
         try await Self.withIndexedTool { tool, context in
-            let search = try CodeSearchTool.make(context: CodeContextToolContext(operating: context))
+            let search = try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context))
             let diagnostics = try await tool.perform(
                 GeneratedContent(properties: ["op": "get diagnostics", "scope": "file"])
             )

@@ -3,7 +3,7 @@ import FoundationModels
 import FoundationModelsCodeContext
 import Testing
 
-/// Proves that a caller outside this module can make the tools of a
+/// Proves that a caller outside this module can make the tool of a
 /// `CodeContext` with only the public API.
 ///
 /// This file uses a plain `import FoundationModelsCodeContext`, not
@@ -16,15 +16,15 @@ struct CodeContextToolsPublicAPITests {
     private static let embeddingDimension = 8
 
     /// The number of tools that `CodeContextTools.make` gives.
-    private static let toolCount = 3
+    private static let toolCount = 1
 
-    /// Makes the three tools of a `CodeContext` that a caller opened with the
-    /// public API, and reads the two public tables.
+    /// Makes the tool of a `CodeContext` that a caller opened with the public
+    /// API, and reads the two public tables.
     ///
     /// The workspace has no project-marker file, so no language server starts.
     /// Auto-install is off, so the test runs no installer.
     @Test
-    func publicFactoryGivesTheThreeToolsToACaller() async throws {
+    func publicFactoryGivesTheToolToACaller() async throws {
         try await withTemporaryWorkspace { root in
             let embedder = CallerDefinedEmbedder(vectorLength: Self.embeddingDimension)
             let manager = await CodeContextManager(

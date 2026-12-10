@@ -80,7 +80,7 @@ internal struct PositionedResult<Result: Encodable & Sendable>: Encodable, Senda
 }
 
 /// The model-facing descriptions of the `character` and `symbol` parameters,
-/// which each position operation of `code_navigation` has.
+/// which each position operation (`Tools/Navigation/`) has.
 internal enum PositionGuide {
     /// The description of `character`.
     static let character =
@@ -98,10 +98,11 @@ internal enum PositionGuide {
 /// operation has, so each operation gives the same text for the same
 /// parameter.
 internal enum ParameterGuide {
-    /// The description of `file` in the operations of `code_search`.
+    /// The description of `file` in the search operations (`Tools/Search/`).
     static let file = "A file path relative to the workspace root."
 
-    /// The description of `file` in the operations of `code_navigation`,
+    /// The description of `file` in the navigation operations
+    /// (`Tools/Navigation/`),
     /// where `get diagnostics` also takes an absolute path or a glob.
     static let navigationFile = file + " `get diagnostics` also accepts an absolute path or a glob."
 
@@ -143,11 +144,8 @@ internal enum ToolSupport {
     /// Makes one fused tool from the name, the description, the alias tables
     /// and the operations of a tool.
     ///
-    /// Each tool of this package has the same construction: it fuses its
-    /// operations into one `OperationTool`, and it gives its two alias tables
-    /// to the resolver. Only the name, the description, the tables and the
-    /// operations are different, so this function holds the construction one
-    /// time.
+    /// The tool fuses its operations into one `OperationTool`, and it gives
+    /// its two alias tables to the resolver.
     ///
     /// - Parameters:
     ///   - name: The model-facing name of the tool.

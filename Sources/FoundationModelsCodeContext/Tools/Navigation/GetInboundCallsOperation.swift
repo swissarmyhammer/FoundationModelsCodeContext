@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get inbound_calls` operation of the `code_navigation` tool.
+/// The `get inbound_calls` operation, a field of the group `code`.
 ///
 /// It finds each function that calls the symbol at a position.
 @Generable

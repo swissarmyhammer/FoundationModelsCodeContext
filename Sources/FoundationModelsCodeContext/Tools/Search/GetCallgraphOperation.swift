@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get callgraph` operation of the `code_search` tool.
+/// The `get callgraph` operation, a field of the group `code`.
 ///
 /// It walks the call graph from one symbol: to its callers, to its callees, or
 /// in the two directions.

@@ -37,9 +37,11 @@ the language-server operations answer from the partial index, and
 `waitForFirstIndexPass()` waits for the complete first pass.
 
 This package is the engine **and its FoundationModels tools** — no server of
-any kind, no MCP, no CLI. One main target holds the engine and three
-`OperationTool`s from FoundationModelsExtras: `code_search`, `code_navigation`
-and `code_index`. The examples and the integration tests are separate targets.
+any kind, no MCP, no CLI. One main target holds the engine, the `code` noun
+tool (an `OperationTool` from FoundationModelsExtras, with `search code`,
+`search symbols` and `detect projects`) and the `codeContext` GraphQL endpoint,
+which gives each other operation as a field of the group `code`. The examples
+and the integration tests are separate targets.
 Two design consequences here:
 
 - Every op result is an `Encodable & Sendable` value type, so each tool

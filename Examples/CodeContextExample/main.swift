@@ -88,11 +88,12 @@ try await context.start()
 // complete first index pass, thus each query below reads a complete index.
 await context.waitForFirstIndexPass()
 
-// MARK: - The FoundationModels tools of this context
+// MARK: - The FoundationModels tool of this context
 
-// `CodeContextTools.make(context:)` gives the three tools of one `CodeContext`.
-// A host gives them to a `LanguageModelSession`. This example only prints the
-// name of each tool and its op strings: it calls no language model.
+// `CodeContextTools.make(context:)` gives the `code` tool of one `CodeContext`.
+// A host gives it to a `LanguageModelSession`, and reaches each other operation
+// as a field of the GraphQL group `code` that the tool gives. This example only
+// prints the name of the tool and its op strings: it calls no language model.
 //
 // This demo is a command-line program, and it has no logging system. It writes
 // each result that the reader asked for through `ExampleOutput.report(_:)`, the

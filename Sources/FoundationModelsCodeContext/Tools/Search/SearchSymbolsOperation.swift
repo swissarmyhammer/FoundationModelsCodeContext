@@ -2,7 +2,7 @@ import FoundationModels
 import FoundationModelsExtras
 import Operations
 
-/// The `search symbols` operation of the `code_search` tool and of the `code`
+/// The `search symbols` operation of the `code`
 /// tool.
 ///
 /// It finds the symbols whose name is near `query`, with a fuzzy match, and

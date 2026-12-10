@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get code_actions` operation of the `code_navigation` tool.
+/// The `get code_actions` operation, a field of the group `code`.
 ///
 /// It finds the code actions of a range in a file, for example a quick fix or
 /// a refactor.

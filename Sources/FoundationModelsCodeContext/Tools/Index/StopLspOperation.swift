@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `stop lsp` operation of the `code_index` tool.
+/// The `stop lsp` operation, a field of the group `code`.
 ///
 /// It stops each language server of the workspace, so that the server
 /// releases its file locks. The index continues to answer.

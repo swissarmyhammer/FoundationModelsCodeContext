@@ -2,7 +2,7 @@ import FoundationModels
 import FoundationModelsExtras
 import Operations
 
-/// The `detect projects` operation of the `code_index` tool and of the `code`
+/// The `detect projects` operation of the `code`
 /// tool.
 ///
 /// It finds the marker file of each language in the workspace, for example

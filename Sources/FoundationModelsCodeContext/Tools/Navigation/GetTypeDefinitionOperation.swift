@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get type_definition` operation of the `code_navigation` tool.
+/// The `get type_definition` operation, a field of the group `code`.
 ///
 /// It finds the place where the program declares the type of the symbol at a
 /// position.

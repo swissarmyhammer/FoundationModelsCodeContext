@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get rename_edits` operation of the `code_navigation` tool.
+/// The `get rename_edits` operation, a field of the group `code`.
 ///
 /// It gives the edits of a rename of the symbol at a position. It returns the
 /// edits only, and it changes no file.

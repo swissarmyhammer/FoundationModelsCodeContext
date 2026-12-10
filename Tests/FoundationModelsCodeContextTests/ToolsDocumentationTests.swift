@@ -3,7 +3,7 @@ import Testing
 
 @testable import FoundationModelsCodeContext
 
-/// Proves that the documents of the package name each tool, each operation and
+/// Proves that the documents of the package name the tool, each operation and
 /// each alias that the code gives.
 ///
 /// A new operation, or a new alias, that no document names makes a test here
@@ -12,13 +12,9 @@ struct ToolsDocumentationTests {
     /// The root directory of the package.
     private static let packageRoot = PackagePaths.packageRoot
 
-    /// The alias tables of the three tools and of the `code` noun tool, with
-    /// the name of each tool.
+    /// The alias tables of the `code` noun tool, with the name of the tool.
     private static let aliasTables: [(tool: String, verbAliases: [String: String], nounAliases: [String: String])] = [
-        (tool: CodeSearchTool.name, verbAliases: CodeSearchTool.verbAliases, nounAliases: CodeSearchTool.nounAliases),
-        (tool: CodeNavigationTool.name, verbAliases: CodeNavigationTool.verbAliases, nounAliases: CodeNavigationTool.nounAliases),
-        (tool: CodeIndexTool.name, verbAliases: CodeIndexTool.verbAliases, nounAliases: CodeIndexTool.nounAliases),
-        (tool: CodeTool.name, verbAliases: CodeTool.verbAliases, nounAliases: CodeTool.nounAliases),
+        (tool: CodeTool.name, verbAliases: CodeTool.verbAliases, nounAliases: CodeTool.nounAliases)
     ]
 
     /// Reads one document of the package.
@@ -42,6 +38,15 @@ struct ToolsDocumentationTests {
         }
     }
 
+    /// `docs/tools.md` names each operation of the package, so each operation
+    /// that is only a field of the group `code` has its field there.
+    @Test(arguments: CodeContextGraph.markOperationSets.flatMap(\.operations).map(\.opString))
+    func theToolsDocumentNamesTheOperationOfEachField(opString: String) throws {
+        let text = try Self.document(at: "docs/tools.md")
+
+        #expect(text.contains("| `\(opString)` |"))
+    }
+
     /// `docs/tools.md` names each verb alias and each noun alias of each tool.
     @Test
     func theToolsDocumentNamesEachAlias() throws {
@@ -57,7 +62,7 @@ struct ToolsDocumentationTests {
         }
     }
 
-    /// `README.md` names each of the three tools.
+    /// `README.md` names the tool.
     @Test
     func theReadmeNamesEachTool() throws {
         let text = try Self.document(at: "README.md")

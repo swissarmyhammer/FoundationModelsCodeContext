@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get hover` operation of the `code_navigation` tool.
+/// The `get hover` operation, a field of the group `code`.
 ///
 /// It gives the type, the signature or the documentation of the symbol at a
 /// position.

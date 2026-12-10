@@ -2,7 +2,7 @@ import FoundationModels
 import FoundationModelsExtras
 import Operations
 
-/// The `search code` operation of the `code_search` tool and of the `code`
+/// The `search code` operation of the `code`
 /// tool.
 ///
 /// It finds the code chunks that are near a free-text query. The rank uses the

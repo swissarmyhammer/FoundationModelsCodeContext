@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get status` operation of the `code_index` tool.
+/// The `get status` operation, a field of the group `code`.
 ///
 /// It gives the progress of the index of the workspace: the number of files
 /// that the walk found, and the number of files that each layer indexed.

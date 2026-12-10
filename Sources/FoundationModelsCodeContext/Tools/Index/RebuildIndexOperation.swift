@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `rebuild index` operation of the `code_index` tool.
+/// The `rebuild index` operation, a field of the group `code`.
 ///
 /// It marks the files of one layer dirty. The workspace then indexes those
 /// files again.

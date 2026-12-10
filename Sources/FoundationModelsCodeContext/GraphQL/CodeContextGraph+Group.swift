@@ -39,6 +39,24 @@ extension CodeContextGraph {
         let parentOnly: Bool
     }
 
+    /// A set of operations whose descriptors give marks, with the tool name
+    /// that the mark of each of them names.
+    struct MarkOperationSet: Sendable {
+        /// The tool name that the mark of each operation of the set names.
+        let tool: String
+
+        /// The operations of the set.
+        let operations: [AnyOperation<CodeContextToolContext>]
+
+        /// The field view of the set: the tool name, and the descriptor of
+        /// each operation of the set that states the exposure `.graphQL` or
+        /// `.both`, with the declared facts. The descriptors need no tool and
+        /// no context (`OperationDescriptor.descriptors(of:)`).
+        var fieldView: (name: String, descriptors: [OperationDescriptor]) {
+            (tool, OperationDescriptor.descriptors(of: operations).filter(\.exposure.includesGraphQL))
+        }
+    }
+
     /// Who can run each root mutation field of the endpoint, by its name in
     /// the group. Each value states what the door allowed before 2026-12-09
     /// and narrows nothing (the coordinator's rule of 2026-12-09 for the
@@ -206,19 +224,58 @@ extension CodeContextGraph {
         operations.merge(table) { first, _ in first }
     }
 
-    /// The tools whose operations do the work of the fields: `code_search`,
-    /// `code_navigation` and `code_index`. The marks read the field view of
-    /// each one (``CodeContextToolDefinition/fieldOperationDescriptors``),
-    /// the operations that state the exposure `.graphQL` or `.both`, with
-    /// the declared facts.
-    static var markTools: [any CodeContextToolDefinition.Type] {
-        [CodeSearchTool.self, CodeNavigationTool.self, CodeIndexTool.self]
-    }
+    /// The operations whose descriptors give the marks of the fields: the
+    /// search operations (`Tools/Search/`), the navigation operations
+    /// (`Tools/Navigation/`) and the index operations (`Tools/Index/`). The
+    /// mark of each one names the tool `code` (``CodeTool``), the one tool of
+    /// the package: it gives a model `search code`, `search symbols` and
+    /// `detect projects`, and each other operation is only a field of the
+    /// group.
+    static let markOperationSets = [
+        MarkOperationSet(
+            tool: CodeTool.name,
+            operations: [
+                AnyOperation(GetSymbolOperation.self),
+                AnyOperation(SearchSymbolsOperation.self),
+                AnyOperation(ListSymbolOperation.self),
+                AnyOperation(GetCallgraphOperation.self),
+                AnyOperation(GetBlastradiusOperation.self),
+                AnyOperation(GrepCodeOperation.self),
+                AnyOperation(SearchCodeOperation.self),
+                AnyOperation(FindDuplicatesOperation.self),
+                AnyOperation(QueryAstOperation.self),
+            ]),
+        MarkOperationSet(
+            tool: CodeTool.name,
+            operations: [
+                AnyOperation(GetDefinitionOperation.self),
+                AnyOperation(GetTypeDefinitionOperation.self),
+                AnyOperation(GetHoverOperation.self),
+                AnyOperation(GetReferencesOperation.self),
+                AnyOperation(GetImplementationsOperation.self),
+                AnyOperation(GetCodeActionsOperation.self),
+                AnyOperation(GetRenameEditsOperation.self),
+                AnyOperation(GetInboundCallsOperation.self),
+                AnyOperation(SearchWorkspaceSymbolOperation.self),
+                AnyOperation(GetDiagnosticsOperation.self),
+            ]),
+        MarkOperationSet(
+            tool: CodeTool.name,
+            operations: [
+                AnyOperation(GetStatusOperation.self),
+                AnyOperation(GetLspStatusOperation.self),
+                AnyOperation(StopLspOperation.self),
+                AnyOperation(StartLspOperation.self),
+                AnyOperation(RebuildIndexOperation.self),
+                AnyOperation(DetectProjectsOperation.self),
+            ]),
+    ]
 
     /// Gives the marks of the endpoint and of its group with no context and
-    /// no endpoint: the marks of the field views of ``markTools``
-    /// (``marks(of:fieldViews:)``). The init of the endpoint and
-    /// ``schemaParts()`` both read them.
+    /// no endpoint: the marks of the field views of ``markOperationSets``
+    /// (``marks(of:operationSets:)``). The init of the endpoint and
+    /// ``schemaParts()`` both read them, so a live endpoint and the
+    /// schema-only group give the same marks.
     ///
     /// - Returns: The marks.
     static func derivedFieldMarks() -> GraphQLFieldMarks {
@@ -227,25 +284,12 @@ extension CodeContextGraph {
         let group = group(marks: .none, sdl: "") { _ in
             preconditionFailure("The group of the derivation of the field marks gives no endpoint.")
         }
-        return marks(
-            of: group,
-            fieldViews: markTools.map { tool in (name: tool.name, descriptors: tool.fieldOperationDescriptors) })
+        return marks(of: group, operationSets: markOperationSets)
     }
 
     /// Gives the marks of the endpoint and of its group from the field view
-    /// of each tool (``marks(of:fieldViews:)``).
-    ///
-    /// - Parameters:
-    ///   - group: The group of the endpoint with no marks.
-    ///   - tools: The tools whose operations do the work of the fields.
-    /// - Returns: The marks.
-    static func marks(of group: GraphQLCatalogGroup, tools: [any OperationDescribing]) -> GraphQLFieldMarks {
-        marks(of: group, fieldViews: tools.map { tool in (name: tool.name, descriptors: tool.fieldOperationDescriptors) })
-    }
-
-    /// Gives the marks of the endpoint and of its group from the field view
-    /// of each tool: the marks that the group derives from the operations of
-    /// the field views
+    /// of each set of operations: the marks that the group derives from the
+    /// operations of the field views
     /// (`GraphQLCatalogGroup.derivedFieldMarks(toolName:descriptors:operations:selections:personOnly:parentOnly:)`),
     /// whose mark of each mutation states who can run it
     /// (``personOnlyMutations``, ``parentOnlyMutations``), a mark with no operation for each field of ``unmarkedReadFields``, and
@@ -255,12 +299,11 @@ extension CodeContextGraph {
     ///
     /// - Parameters:
     ///   - group: The group of the endpoint with no marks.
-    ///   - fieldViews: The name and the field view of each tool whose
-    ///     operations do the work of the fields.
+    ///   - operationSets: The operations that do the work of the fields, by
+    ///     the tool name of their marks (``markOperationSets``).
     /// - Returns: The marks.
-    private static func marks(
-        of group: GraphQLCatalogGroup, fieldViews: [(name: String, descriptors: [OperationDescriptor])]
-    ) -> GraphQLFieldMarks {
+    static func marks(of group: GraphQLCatalogGroup, operationSets: [MarkOperationSet]) -> GraphQLFieldMarks {
+        let fieldViews = operationSets.map(\.fieldView)
         let derived = fieldViews.reduce(into: [String: GraphQLFieldMark]()) { marks, view in
             marks.merge(
                 group.derivedFieldMarks(
@@ -276,11 +319,12 @@ extension CodeContextGraph {
     }
 
     /// Gives the mark of each field of ``nestedFieldOperations``: its
-    /// operation, from the field view of the tool that declares it. A nested
+    /// operation, from the field view of the set that holds it. A nested
     /// field is no root mutation, thus its mark is a query mark, which a
     /// model and a child run can select.
     ///
-    /// - Parameter fieldViews: The name and the field view of each tool.
+    /// - Parameter fieldViews: The tool name and the field view of each set
+    ///   of operations.
     /// - Returns: The marks, by the coordinate of the field.
     private static func nestedMarks(
         of fieldViews: [(name: String, descriptors: [OperationDescriptor])]

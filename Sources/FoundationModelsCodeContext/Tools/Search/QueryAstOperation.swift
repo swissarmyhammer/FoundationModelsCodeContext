@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `query ast` operation of the `code_search` tool.
+/// The `query ast` operation, a field of the group `code`.
 ///
 /// It runs a tree-sitter S-expression query on the files of one language, and
 /// gives each match.

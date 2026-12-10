@@ -98,11 +98,68 @@ struct CodeContextGraphFieldMarksTests {
         "CodeAction.edits",
     ]
 
+    /// The tool that each mark names: the `code` tool, the one tool of the
+    /// package.
+    private static let markTool = CodeTool.name
+
+    /// Each marked field, with the tool and the op string of each operation
+    /// of its mark, as `<tool>: <op>`. Each field has the operations that it
+    /// had before the three hand-written tools went (^jj4qjdh), and each
+    /// operation names the tool `code`. A field that runs no operation has an
+    /// empty list.
+    private static let expectedMarkOperations: [String: [String]] = [
+        "AstMatch.symbol": ["\(markTool): list symbol"],
+        "CodeDiagnostic.symbol": ["\(markTool): list symbol"],
+        "CodeFile.diagnostics": ["\(markTool): get diagnostics"],
+        "CodeFile.symbols": ["\(markTool): list symbol"],
+        "CodeMatch.symbol": ["\(markTool): list symbol"],
+        "FileEdit.symbol": ["\(markTool): list symbol"],
+        "GrepMatch.symbol": ["\(markTool): list symbol"],
+        "LanguageServer.projects": ["\(markTool): detect projects"],
+        "Location.symbol": ["\(markTool): list symbol"],
+        "Mutation.rebuildIndex": ["\(markTool): rebuild index", "\(markTool): get status"],
+        "Mutation.startLanguageServers": ["\(markTool): start lsp"],
+        "Mutation.stopLanguageServers": ["\(markTool): stop lsp"],
+        "Position.callers": ["\(markTool): get inbound_calls"],
+        "Position.codeActions": ["\(markTool): get code_actions"],
+        "Position.definition": ["\(markTool): get definition"],
+        "Position.hover": ["\(markTool): get hover"],
+        "Position.implementations": ["\(markTool): get implementations"],
+        "Position.references": ["\(markTool): get references"],
+        "Position.renameEdits": ["\(markTool): get rename_edits"],
+        "Position.symbol": ["\(markTool): list symbol"],
+        "Position.typeDefinition": ["\(markTool): get type_definition"],
+        "Project.languageServer": ["\(markTool): get lsp_status"],
+        "Query.blastRadius": ["\(markTool): get blastradius"],
+        "Query.cursor": [],
+        "Query.definition": ["\(markTool): get definition"],
+        "Query.duplicates": ["\(markTool): find duplicates"],
+        "Query.file": ["\(markTool): list symbol"],
+        "Query.grep": ["\(markTool): grep code"],
+        "Query.hover": ["\(markTool): get hover"],
+        "Query.languageServers": ["\(markTool): get lsp_status"],
+        "Query.position": [],
+        "Query.projects": ["\(markTool): detect projects"],
+        "Query.queryAst": ["\(markTool): query ast"],
+        "Query.searchCode": ["\(markTool): search code"],
+        "Query.searchSymbols": ["\(markTool): search symbols"],
+        "Query.status": ["\(markTool): get status"],
+        "Query.symbol": ["\(markTool): get symbol"],
+        "Query.symbols": ["\(markTool): list symbol"],
+        "Query.workspaceSymbols": ["\(markTool): search workspace_symbol"],
+        "Subscription.changes": [],
+        "Symbol.callees": ["\(markTool): get callgraph"],
+        "Symbol.callers": ["\(markTool): get callgraph"],
+        "Symbol.definition": ["\(markTool): get definition"],
+        "Symbol.hover": ["\(markTool): get hover"],
+        "Symbol.implementations": ["\(markTool): get implementations"],
+        "Symbol.references": ["\(markTool): get references"],
+        "Symbol.source": ["\(markTool): get symbol"],
+        "Symbol.typeDefinition": ["\(markTool): get type_definition"],
+    ]
+
     /// The coordinate of the root field of the hover of a position.
     private static let hoverCoordinate = "Query.hover"
-
-    /// The description of the tool of ``aToolOnlyOperationGivesNoMark()``.
-    private static let toolOnlyToolDescription = "A tool with a tool-only hover."
 
     // MARK: - Group check
 
@@ -114,6 +171,28 @@ struct CodeContextGraphFieldMarksTests {
             let problems = await GraphQLCatalogGroupConformance.problems(graphGroup: graph.catalogGroup)
 
             #expect(problems == [])
+        }
+    }
+
+    // MARK: - The whole set
+
+    /// Each marked field has the operations of its mark that the endpoint
+    /// had before the three tools went, each one of the tool `code`, and no
+    /// other field has a mark.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func eachMarkHasTheOperationsOfItsFieldOfTheCodeTool() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let marks = Dictionary(
+                uniqueKeysWithValues: graph.fieldMarks.coordinates.map { coordinate in
+                    (
+                        coordinate,
+                        (graph.fieldMarks[coordinate]?.operations ?? []).map { operation in
+                            "\(operation.tool): \(operation.op)"
+                        }
+                    )
+                })
+
+            #expect(marks == Self.expectedMarkOperations)
         }
     }
 
@@ -271,17 +350,16 @@ struct CodeContextGraphFieldMarksTests {
 
     // MARK: - The field view
 
-    /// The marks read the field view of each tool: a field whose operation a
-    /// tool gives a model only (`exposure: .tool`) gets no mark.
+    /// The marks read the field view of each set of operations: a field
+    /// whose operation only a tool gives a model (`exposure: .tool`) gets no
+    /// mark.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aToolOnlyOperationGivesNoMark() async throws {
-        try await CodeContextGraphTests.withGraph { graph, context in
-            let tool = try OperationTool(
-                name: CodeNavigationTool.name, description: Self.toolOnlyToolDescription,
-                context: CodeContextToolContext(operating: context),
-                operations: [AnyOperation(ToolOnlyHoverOperation.self)])
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let operationSet = CodeContextGraph.MarkOperationSet(
+                tool: Self.markTool, operations: [AnyOperation(ToolOnlyHoverOperation.self)])
 
-            let marks = CodeContextGraph.marks(of: graph.group(marks: .none), tools: [tool])
+            let marks = CodeContextGraph.marks(of: graph.group(marks: .none), operationSets: [operationSet])
 
             #expect(marks[Self.hoverCoordinate] == nil)
         }

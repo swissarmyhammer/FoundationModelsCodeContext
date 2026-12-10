@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `list symbol` operation of the `code_search` tool.
+/// The `list symbol` operation, a field of the group `code`.
 ///
 /// It gives each symbol of one file, in the order of the file.
 @Generable

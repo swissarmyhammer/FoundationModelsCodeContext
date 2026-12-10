@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get implementations` operation of the `code_navigation` tool.
+/// The `get implementations` operation, a field of the group `code`.
 ///
 /// It finds each implementation of the symbol at a position.
 @Generable

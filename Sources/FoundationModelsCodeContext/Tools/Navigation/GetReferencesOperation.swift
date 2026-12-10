@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get references` operation of the `code_navigation` tool.
+/// The `get references` operation, a field of the group `code`.
 ///
 /// It finds each place that uses the symbol at a position.
 @Generable

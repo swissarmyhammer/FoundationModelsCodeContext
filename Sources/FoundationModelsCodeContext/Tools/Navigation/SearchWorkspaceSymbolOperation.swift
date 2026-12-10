@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `search workspace_symbol` operation of the `code_navigation` tool.
+/// The `search workspace_symbol` operation, a field of the group `code`.
 ///
 /// It finds the symbols of the workspace whose name matches a query. The
 /// language server answers the query, so the list is empty when no language

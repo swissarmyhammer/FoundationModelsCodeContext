@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get blastradius` operation of the `code_search` tool.
+/// The `get blastradius` operation, a field of the group `code`.
 ///
 /// It finds the symbols and the files that a change can affect. The change is
 /// one file or one symbol of that file, the files of a glob, each file that

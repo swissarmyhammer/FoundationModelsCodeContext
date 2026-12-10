@@ -8,7 +8,7 @@ import Testing
 
 /// Tests of the group `code` of the unified GraphQL namespace (Extras
 /// `docs/SHARED-SURFACES.md`, "The unified namespace", parts 3 to 5), as the
-/// tools of `CodeContextTools.make` give it to a host.
+/// tool of `CodeContextTools.make` gives it to a host.
 struct CodeContextGraphGroupTests {
     // MARK: - Constants
 
@@ -51,14 +51,14 @@ struct CodeContextGraphGroupTests {
 
     // MARK: - The tools
 
-    /// One tool of the three gives a group, so that a host composes the group
+    /// The `code` tool gives the group, so that a host composes the group
     /// one time.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func oneToolGivesTheGroup() async throws {
+    func theCodeToolGivesTheGroup() async throws {
         try await Self.withTools { tools in
             let providers = tools.filter { tool in tool is any GraphQLCatalogGroupProviding }
 
-            #expect(providers.map(\.name) == [CodeSearchTool.name])
+            #expect(providers.map(\.name) == [CodeTool.name])
         }
     }
 
@@ -149,7 +149,8 @@ struct CodeContextGraphGroupTests {
 
     // MARK: - Helpers
 
-    /// Indexes the fixture, makes the three tools, and gives them to `body`.
+    /// Indexes the fixture, makes the tools of `CodeContextTools.make`, and
+    /// gives them to `body`.
     ///
     /// - Parameter body: The test body.
     /// - Throws: The error that the setup or `body` throws.

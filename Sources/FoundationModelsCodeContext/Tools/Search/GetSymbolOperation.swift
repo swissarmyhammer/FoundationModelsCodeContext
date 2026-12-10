@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get symbol` operation of the `code_search` tool.
+/// The `get symbol` operation, a field of the group `code`.
 ///
 /// It finds the symbols whose name matches `query`, and gives the location and
 /// the source text of each symbol.

@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `find duplicates` operation of the `code_search` tool.
+/// The `find duplicates` operation, a field of the group `code`.
 ///
 /// It finds the code chunks that are near-duplicates of each other.
 @Generable

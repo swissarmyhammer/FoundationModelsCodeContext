@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `start lsp` operation of the `code_index` tool.
+/// The `start lsp` operation, a field of the group `code`.
 ///
 /// It starts the language servers of the workspace again after `stop lsp`.
 @Generable

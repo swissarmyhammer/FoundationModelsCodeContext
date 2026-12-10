@@ -1,7 +1,7 @@
 /// The kind of scope that the `scope` parameter of a tool operation selects.
 ///
-/// The `get diagnostics` operation of `code_navigation` and the
-/// `get blastradius` operation of `code_search` use the same scope names.
+/// The `get diagnostics` operation and the `get blastradius` operation use
+/// the same scope names.
 /// Thus this one type holds the names, the choice table, the corrective
 /// messages and the scope of each kind that the two operations share.
 internal enum ToolScopeKind: String, CaseIterable {

@@ -7,7 +7,7 @@ import libgit2
 /// The git helpers of the test target. They make a real git repository in a
 /// temporary workspace.
 ///
-/// `DiagnosticsTests`, `CodeSearchToolTests` and `GitScopeWithoutGitProgramTests`
+/// `DiagnosticsTests`, `SearchOperationsTests` and `GitScopeWithoutGitProgramTests`
 /// use these helpers to make the working-tree, file and sha scopes from a real
 /// repository. The helpers call the libgit2 C API in the process. They never
 /// start the `git` program, thus a test runs on a Mac that has no `git`.

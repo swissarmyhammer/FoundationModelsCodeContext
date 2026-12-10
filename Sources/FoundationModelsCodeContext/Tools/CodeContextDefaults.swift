@@ -83,7 +83,7 @@ internal enum CodeContextDefaults {
     /// Whether FoundationModels adds the schema of a tool to the prompt.
     ///
     /// This is the default of `CodeContextTools.make` and of the `make`
-    /// function of each tool, so the three tools always start with the same
-    /// value.
+    /// functions of `CodeTool`, so each way to make the tool starts with the
+    /// same value.
     @usableFromInline static let includesSchemaInInstructions = true
 }

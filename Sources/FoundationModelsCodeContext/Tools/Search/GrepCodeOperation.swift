@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `grep code` operation of the `code_search` tool.
+/// The `grep code` operation, a field of the group `code`.
 ///
 /// It finds the indexed code chunks whose text matches a regular expression.
 /// For each match, the answer is the innermost indexed symbol that holds the

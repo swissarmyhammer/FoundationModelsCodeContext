@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get definition` operation of the `code_navigation` tool.
+/// The `get definition` operation, a field of the group `code`.
 ///
 /// It finds the place where the program declares the symbol at a position.
 @Generable

@@ -5,13 +5,14 @@ import Testing
 
 @testable import FoundationModelsCodeContext
 
-/// Tests the operations of the `code_search` tool.
+/// Tests the search operations (`Tools/Search/`): the operations of their
+/// mark set, fused into one test tool.
 ///
-/// Each test indexes a small Swift fixture and calls the tool as the model
+/// Each test indexes a small Swift fixture and calls the test tool as a host
 /// calls it: with a `GeneratedContent` payload. The fixture has no project
 /// marker, so no LSP daemon starts, and the tree-sitter layer gives the
 /// symbols and the call edges.
-struct CodeSearchToolTests {
+struct SearchOperationsTests {
     /// The file of the fixture, relative to the workspace root.
     private static let fixtureFile = "Greeter.swift"
 
@@ -96,24 +97,9 @@ struct CodeSearchToolTests {
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
             selection: selection,
-            make: { try CodeSearchTool.make(context: $0) },
+            make: ToolTest.fusing(markSet: ToolTest.searchMarkSet),
             body
         )
-    }
-
-    // MARK: - The tool
-
-    @Test
-    func toolExposesNineOperations() async throws {
-        try await Self.withIndexedTool { tool, _ in
-            #expect(tool.name == "code_search")
-            #expect(
-                tool.operations.map(\.opString) == [
-                    "get symbol", "search symbols", "list symbol", "get callgraph", "get blastradius",
-                    "grep code", "search code", "find duplicates", "query ast",
-                ]
-            )
-        }
     }
 
     // MARK: - The operations
@@ -267,7 +253,7 @@ struct CodeSearchToolTests {
             }
 
             try await ToolTest.withStartedContext(rootDirectory: root, embeddingDimension: embeddingDimension) { context in
-                try await body(try CodeSearchTool.make(context: CodeContextToolContext(operating: context)), context)
+                try await body(try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context)), context)
             }
         }
     }
@@ -377,7 +363,6 @@ struct CodeSearchToolTests {
         try await Self.withIndexedTool { tool, context in
             let graph = try TestJSON.encodedText(try await context.callGraph(of: "greet"))
             let symbol = try TestJSON.encodedText(try await context.getSymbol(query: "greet"))
-            let radius = try TestJSON.encodedText(try await context.blastRadius(file: Self.fixtureFile))
             let locations = try TestJSON.encodedText(try await context.listSymbols(file: Self.fixtureFile))
             let matches = try TestJSON.toolArray(try await context.searchSymbol(query: "greet"))
 
@@ -385,11 +370,8 @@ struct CodeSearchToolTests {
                 [
                     (GeneratedContent(properties: ["op": "get call_graph", "symbol": "greet"]), graph),
                     (GeneratedContent(properties: ["op": "callgraph get", "symbol": "greet"]), graph),
-                    (GeneratedContent(properties: ["op": "lookup symbol", "query": "greet"]), symbol),
-                    (GeneratedContent(properties: ["op": "get impact", "file": Self.fixtureFile]), radius),
                     (GeneratedContent(properties: ["op": "get symbol", "name": "greet"]), symbol),
                     (GeneratedContent(properties: ["op": "list symbol", "path": Self.fixtureFile]), locations),
-                    (GeneratedContent(properties: ["op": "ls symbols", "file": Self.fixtureFile]), locations),
                 ],
                 on: tool
             )
@@ -496,11 +478,10 @@ struct CodeSearchToolTests {
         }
     }
 
-    // MARK: - The fused schema
+    // MARK: - The parameter descriptions
 
-    /// Each operation of the tool that has a shared parameter gives it the
-    /// shared text, also an operation that is GraphQL only and thus not in
-    /// the fused schema of the model.
+    /// Each operation that has a shared parameter gives it the shared text,
+    /// also an operation that is GraphQL only.
     @Test
     func sharedParameterDescriptionsAreTheSharedText() async throws {
         try await Self.withIndexedTool { tool, _ in
@@ -518,19 +499,6 @@ struct CodeSearchToolTests {
         }
     }
 
-    /// The fused schema of the model gives `query`, the parameter of the
-    /// model view, with the shared text.
-    @Test
-    func theFusedSchemaGivesTheSharedQueryText() async throws {
-        try await Self.withIndexedTool { tool, _ in
-            let schema = try TestJSON.encodedObject(tool.parameters)
-            let properties = try #require(schema["properties"] as? [String: Any])
-            let query = try #require(properties["query"] as? [String: Any])
-
-            #expect(query["description"] as? String == Self.queryDescription)
-        }
-    }
-
     /// `query ast` takes its S-expression in `astQuery`, with its own text.
     @Test
     func queryAstHasTheAstQueryParameter() async throws {
@@ -539,19 +507,6 @@ struct CodeSearchToolTests {
             let astQuery = try #require(queryAst.parameters.first { $0.name == "astQuery" })
 
             #expect(astQuery.description == Self.astQueryDescription)
-        }
-    }
-
-    /// The fused schema of the model has no parameter of a GraphQL-only
-    /// operation: `query ast` is not in the model view, so `astQuery` is not
-    /// in the schema.
-    @Test
-    func theFusedSchemaHasNoParameterOfAGraphQLOnlyOperation() async throws {
-        try await Self.withIndexedTool { tool, _ in
-            let schema = try TestJSON.encodedObject(tool.parameters)
-            let properties = try #require(schema["properties"] as? [String: Any])
-
-            #expect(properties["astQuery"] == nil)
         }
     }
 
@@ -662,11 +617,9 @@ struct CodeSearchToolTests {
     func newOperationAliasesDispatch() async throws {
         try await Self.withIndexedTool { tool, context in
             let grep = try TestJSON.encodedText(try await context.grepCode(pattern: Self.grepPattern))
-            let hits = try TestJSON.toolArray(try await context.searchCode(query: Self.searchText).hits)
             let limited = try TestJSON.toolArray(
                 try await context.searchCode(query: Self.searchText, topK: Self.callMaxResults).hits
             )
-            let duplicates = try TestJSON.encodedText(try await context.findDuplicates())
             let ast = try TestJSON.encodedText(
                 try await context.queryAST(language: Self.fixtureLanguage, query: Self.astQuery)
             )
@@ -680,7 +633,6 @@ struct CodeSearchToolTests {
                         ast
                     ),
                     (GeneratedContent(properties: ["op": "grep code", "regex": Self.grepPattern]), grep),
-                    (GeneratedContent(properties: ["op": "find dupes"]), duplicates),
                 ],
                 on: tool
             )
@@ -691,8 +643,7 @@ struct CodeSearchToolTests {
                             "op": "search code", "query": Self.searchText, "k": Self.callMaxResults,
                         ]),
                         limited
-                    ),
-                    (GeneratedContent(properties: ["op": "search source", "query": Self.searchText]), hits),
+                    )
                 ],
                 on: tool
             )

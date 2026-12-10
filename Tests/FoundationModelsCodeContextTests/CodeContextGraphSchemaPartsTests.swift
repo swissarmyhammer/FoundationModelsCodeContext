@@ -1,5 +1,4 @@
 import FoundationModelsExtras
-import Operations
 import Testing
 
 @testable import FoundationModelsCodeContext
@@ -58,21 +57,18 @@ struct CodeContextGraphSchemaPartsTests {
         }
     }
 
-    /// The marks of the parts are the marks that the field views of the
-    /// three tools over a live context give.
+    /// The marks of the parts are the marks that the operation sets of the
+    /// marks (`CodeContextGraph.markOperationSets`) give over the group of a
+    /// live endpoint, with its SDL and its endpoint.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func theMarksAreTheMarksOfTheTools() async throws {
+    func theMarksAreTheMarksOfTheOperationSetsOverALiveGroup() async throws {
         let parts = try CodeContextGraph.schemaParts()
 
-        try await CodeContextGraphTests.withGraph { graph, context in
-            let toolContext = CodeContextToolContext(operating: context)
-            let tools: [any OperationDescribing] = [
-                try CodeSearchTool.make(context: toolContext),
-                try CodeNavigationTool.make(context: toolContext),
-                try CodeIndexTool.make(context: toolContext),
-            ]
-
-            #expect(parts.fieldMarks == CodeContextGraph.marks(of: graph.group(marks: .none), tools: tools))
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            #expect(
+                parts.fieldMarks
+                    == CodeContextGraph.marks(
+                        of: graph.group(marks: .none), operationSets: CodeContextGraph.markOperationSets))
         }
     }
 

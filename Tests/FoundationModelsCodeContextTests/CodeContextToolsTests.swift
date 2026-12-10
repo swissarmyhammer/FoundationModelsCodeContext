@@ -6,8 +6,8 @@ import Testing
 
 @testable import FoundationModelsCodeContext
 
-/// Tests the public factory `CodeContextTools`, and the alias tables of the
-/// three tools.
+/// Tests the public factory `CodeContextTools`, which gives the `code` noun
+/// tool, and the alias tables of that tool.
 struct CodeContextToolsTests {
     /// The file of the fixture, relative to the workspace root.
     private static let fixtureFile = "Greeter.swift"
@@ -24,28 +24,12 @@ struct CodeContextToolsTests {
         }
         """
 
-    /// The number of tools that `CodeContextTools.make` gives.
-    private static let toolCount = 3
+    /// The name of the one tool that `CodeContextTools.make` gives.
+    private static let toolName = "code"
 
-    /// The number of operations of the `code_search` tool.
-    private static let searchOperationCount = 9
-
-    /// The number of operations of the `code_navigation` tool.
-    private static let navigationOperationCount = 10
-
-    /// The number of operations of the `code_index` tool.
-    private static let indexOperationCount = 6
-
-    /// The op strings of the model view of each tool (`exposure: .both`),
-    /// with the name of the tool as the key: the operations that a model
-    /// also sees in the noun tool `code` (Extras `docs/SHARED-SURFACES.md`,
-    /// "The unified namespace", part 2). Each other operation is GraphQL
-    /// only, so `code_navigation` has no model operation.
-    private static let expectedModelOperations: [String: [String]] = [
-        CodeSearchTool.name: ["search symbols", "search code"],
-        CodeNavigationTool.name: [],
-        CodeIndexTool.name: ["detect projects"],
-    ]
+    /// The declared op strings of the one tool, in the order of its fused
+    /// schema.
+    private static let operationNames = ["search code", "search symbols", "detect projects"]
 
     /// The noun that the exposure diagnostics of the group check read: the
     /// symbols of the standard search of the group `code`.
@@ -62,58 +46,8 @@ struct CodeContextToolsTests {
     /// `toolsCanBeRegisteredOnALanguageModelSession`.
     private static let sessionInstructions = "Test session"
 
-    /// The expected number of operations of each tool, with the name of the
-    /// tool as the key.
-    private static let expectedOperationCounts = [
-        CodeSearchTool.name: searchOperationCount,
-        CodeNavigationTool.name: navigationOperationCount,
-        CodeIndexTool.name: indexOperationCount,
-    ]
-
-    /// The tables of one tool, as `aliasTablesAreSafe` reads them.
-    private struct ToolTables {
-        /// The name of the tool.
-        let name: String
-
-        /// The verb aliases of the tool, from the alias to the real verb.
-        let verbAliases: [String: String]
-
-        /// The noun aliases of the tool, from the alias to the real noun.
-        let nounAliases: [String: String]
-
-        /// The operations of the tool.
-        let operations: [AnyOperation<CodeContextToolContext>]
-    }
-
-    /// The tables of the three tools and of the `code` noun tool.
-    private static let toolTables = [
-        ToolTables(
-            name: CodeSearchTool.name,
-            verbAliases: CodeSearchTool.verbAliases,
-            nounAliases: CodeSearchTool.nounAliases,
-            operations: CodeSearchTool.operations()
-        ),
-        ToolTables(
-            name: CodeNavigationTool.name,
-            verbAliases: CodeNavigationTool.verbAliases,
-            nounAliases: CodeNavigationTool.nounAliases,
-            operations: CodeNavigationTool.operations()
-        ),
-        ToolTables(
-            name: CodeIndexTool.name,
-            verbAliases: CodeIndexTool.verbAliases,
-            nounAliases: CodeIndexTool.nounAliases,
-            operations: CodeIndexTool.operations()
-        ),
-        ToolTables(
-            name: CodeTool.name,
-            verbAliases: CodeTool.verbAliases,
-            nounAliases: CodeTool.nounAliases,
-            operations: CodeTool.operations()
-        ),
-    ]
-
-    /// Indexes the fixture, makes the three tools, and gives them to `body`.
+    /// Indexes the fixture, makes the tools of `CodeContextTools.make`, and
+    /// gives them to `body`.
     ///
     /// - Parameter body: The test body.
     /// - Throws: The error that the setup or `body` throws.
@@ -124,6 +58,19 @@ struct CodeContextToolsTests {
             embeddingDimension: embeddingDimension
         ) { context in
             try await body(try CodeContextTools.make(context: context))
+        }
+    }
+
+    /// Indexes the fixture, and gives the one tool of `CodeContextTools.make`
+    /// to `body`.
+    ///
+    /// - Parameter body: The test body.
+    /// - Throws: The error that the setup or `body` throws, or a failure of
+    ///   `#require` when the tools are not one `OperationDescribing` tool.
+    private static func withCodeTool(_ body: (any OperationDescribing) async throws -> Void) async throws {
+        try await withTools { tools in
+            let tool = try #require(tools.count == 1 ? tools.first as? any OperationDescribing : nil)
+            try await body(tool)
         }
     }
 
@@ -138,46 +85,40 @@ struct CodeContextToolsTests {
 
     // MARK: - The factory
 
+    /// `make` gives one tool, the `code` noun tool, named as `toolNames`
+    /// names it.
     @Test
-    func makeReturnsTheThreeNamedTools() async throws {
+    func makeReturnsTheCodeTool() async throws {
         try await Self.withTools { tools in
-            #expect(tools.count == Self.toolCount)
-            #expect(tools.map { $0.name } == CodeContextTools.toolNames)
-            #expect(CodeContextTools.toolNames == ["code_search", "code_navigation", "code_index"])
+            #expect(tools.map(\.name) == [Self.toolName])
         }
     }
 
+    /// `toolNames` names the one tool of `make`.
     @Test
-    func eachToolHasTheExpectedOperationCount() async throws {
-        try await Self.withTools { tools in
-            for tool in tools {
-                let fused = try #require(tool as? any OperationDescribing)
+    func theToolNamesAreTheCodeTool() {
+        #expect(CodeContextTools.toolNames == [Self.toolName])
+    }
 
-                #expect(
-                    fused.operationDescriptors.count == Self.expectedOperationCounts[fused.name], "tool: \(fused.name)")
-            }
+    /// The one tool has the three operations of the noun `code`.
+    @Test
+    func theToolHasTheThreeOperationsOfTheNoun() async throws {
+        try await Self.withCodeTool { tool in
+            #expect(tool.operationDescriptors.map(\.opString) == Self.operationNames)
         }
     }
 
+    /// `operationNames` gives the op strings of the one tool, by its name.
     @Test
-    func operationNamesMatchTheTools() async throws {
-        try await Self.withTools { tools in
-            #expect(CodeContextTools.operationNames.count == Self.toolCount)
-
-            for tool in tools {
-                let fused = try #require(tool as? any OperationDescribing)
-
-                #expect(
-                    CodeContextTools.operationNames[fused.name] == fused.operationDescriptors.map(\.opString),
-                    "tool: \(fused.name)"
-                )
-            }
+    func operationNamesMatchTheTool() async throws {
+        try await Self.withCodeTool { tool in
+            #expect(CodeContextTools.operationNames == [tool.name: tool.operationDescriptors.map(\.opString)])
         }
     }
 
     // MARK: - The exposure
 
-    /// The group check gives no exposure diagnostic for any tool: each
+    /// The group check gives no exposure diagnostic for the tool: each
     /// operation states its exposure.
     @Test
     func eachOperationStatesItsExposure() async throws {
@@ -192,17 +133,12 @@ struct CodeContextToolsTests {
         }
     }
 
-    /// The model view of each tool has only its operations with the
-    /// exposure `.both`.
+    /// The model view of the tool is each of its operations: each one has
+    /// the exposure `.both`.
     @Test
-    func theModelViewOfEachToolIsItsOperationsOfBothSurfaces() async throws {
-        try await Self.withTools { tools in
-            let modelViews = Dictionary(
-                uniqueKeysWithValues: tools.compactMap { tool in tool as? any OperationDescribing }.map { tool in
-                    (tool.name, tool.modelOperationDescriptors.map(\.opString))
-                })
-
-            #expect(modelViews == Self.expectedModelOperations)
+    func theModelViewOfTheToolIsEachOperation() async throws {
+        try await Self.withCodeTool { tool in
+            #expect(tool.modelOperationDescriptors.map(\.opString) == Self.operationNames)
         }
     }
 
@@ -210,8 +146,7 @@ struct CodeContextToolsTests {
     /// `search symbols`.
     @Test
     func theOldSearchSymbolOpRunsSearchSymbols() async throws {
-        try await Self.withTools { tools in
-            let tool = try #require(tools.first { tool in tool.name == CodeSearchTool.name } as? any OperationDescribing)
+        try await Self.withCodeTool { tool in
             let descriptor = tool.operationDescriptor(
                 for: GeneratedContent(properties: ["op": Self.oldSearchSymbolsOp, "query": "greet"]))
 
@@ -230,24 +165,35 @@ struct CodeContextToolsTests {
 
     // MARK: - The alias tables
 
+    /// No verb alias or noun alias of the `code` tool is a real verb or noun
+    /// of the tool, and each one names a real verb or noun.
     @Test
-    func aliasTablesAreSafe() {
-        for tables in Self.toolTables {
-            let verbs = Set(tables.operations.map(\.verb))
-            let nouns = Set(tables.operations.map(\.noun))
+    func theAliasTablesOfTheCodeToolAreSafe() {
+        let operations = CodeTool.operations()
+        let verbs = Set(operations.map(\.verb))
+        let nouns = Set(operations.map(\.noun))
 
-            for (alias, verb) in tables.verbAliases {
-                #expect(verbs.contains(alias) == false, "\(tables.name): the verb alias `\(alias)` is a real verb")
-                #expect(verbs.contains(verb), "\(tables.name): the verb alias `\(alias)` names no real verb")
-            }
-            for (alias, noun) in tables.nounAliases {
-                #expect(nouns.contains(alias) == false, "\(tables.name): the noun alias `\(alias)` is a real noun")
-                #expect(nouns.contains(noun), "\(tables.name): the noun alias `\(alias)` names no real noun")
-            }
-            for operation in tables.operations {
-                Self.expectParameterAliasesAreSafe(of: operation, in: tables.name)
-            }
+        for (alias, verb) in CodeTool.verbAliases {
+            #expect(verbs.contains(alias) == false, "the verb alias `\(alias)` is a real verb")
+            #expect(verbs.contains(verb), "the verb alias `\(alias)` names no real verb")
         }
+        for (alias, noun) in CodeTool.nounAliases {
+            #expect(nouns.contains(alias) == false, "the noun alias `\(alias)` is a real noun")
+            #expect(nouns.contains(noun), "the noun alias `\(alias)` names no real noun")
+        }
+    }
+
+    /// No parameter alias of an operation of the package, those of the
+    /// `code` tool and those that only the marks of the endpoint read, names
+    /// another parameter of its operation.
+    @Test(arguments: CodeContextGraph.markOperationSets.flatMap(\.operations).map(\.opString))
+    func theParameterAliasesOfTheOperationAreSafe(opString: String) throws {
+        let operation = try #require(
+            CodeContextGraph.markOperationSets.flatMap(\.operations).first { operation in
+                operation.opString == opString
+            })
+
+        Self.expectParameterAliasesAreSafe(of: operation)
     }
 
     /// Expects that no alias of a parameter of `operation` normalizes to the
@@ -257,13 +203,8 @@ struct CodeContextToolsTests {
     /// parameter. Two aliases of the same parameter cannot do this, because
     /// they both name that one parameter.
     ///
-    /// - Parameters:
-    ///   - operation: The operation to examine.
-    ///   - toolName: The name of the tool, for the message of a failure.
-    private static func expectParameterAliasesAreSafe(
-        of operation: AnyOperation<CodeContextToolContext>,
-        in toolName: String
-    ) {
+    /// - Parameter operation: The operation to examine.
+    private static func expectParameterAliasesAreSafe(of operation: AnyOperation<CodeContextToolContext>) {
         var ownerOfKey: [String: String] = [:]
         for parameter in operation.parameters {
             ownerOfKey[normalized(parameter.name)] = parameter.name
@@ -274,7 +215,7 @@ struct CodeContextToolsTests {
 
                 #expect(
                     owner == nil || owner == parameter.name,
-                    "\(toolName) `\(operation.opString)`: the alias `\(alias)` of `\(parameter.name)` also names `\(owner ?? "")`"
+                    "`\(operation.opString)`: the alias `\(alias)` of `\(parameter.name)` also names `\(owner ?? "")`"
                 )
                 ownerOfKey[normalized(alias)] = parameter.name
             }

@@ -1,7 +1,7 @@
 import FoundationModels
 import Operations
 
-/// The `get diagnostics` operation of the `code_navigation` tool.
+/// The `get diagnostics` operation, a field of the group `code`.
 ///
 /// It gives the errors and the warnings of a scope: the working tree, one file
 /// or a glob, or the files that a commit changed.

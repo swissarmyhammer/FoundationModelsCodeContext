@@ -9,9 +9,9 @@ controls its language servers, and answers questions about the code.
 Rust, Python, TypeScript, Go, and ten more languages). It embeds code chunks
 for semantic search, monitors file changes, and starts real LSP daemons —
 all in your process, with no server, CLI, or IPC. Each operation returns an
-`Encodable & Sendable` value. The package also ships three FoundationModels
-tools — `code_search`, `code_navigation` and `code_index` — so an in-process
-agent can call the same operations.
+`Encodable & Sendable` value. The package also ships the FoundationModels
+noun tool `code`, so an in-process agent can search the code, and the
+`codeContext` GraphQL endpoint (the group `code`) for each other operation.
 
 ```swift
 import FoundationModels
@@ -90,9 +90,9 @@ not tried again for 24 hours; delete that file to try again now. See
 
 ## Tools
 
-`CodeContextTools.make(context:)` gives the three FoundationModels tools of one
-`CodeContext`: `code_search` (9 operations), `code_navigation` (10) and
-`code_index` (6). Give them to a `LanguageModelSession`:
+`CodeContextTools.make(context:)` gives the one FoundationModels tool of a
+`CodeContext`, the noun tool `code`, with its three operations: `search code`,
+`search symbols` and `detect projects`. Give it to a `LanguageModelSession`:
 
 ```swift
 import FoundationModels
@@ -102,12 +102,12 @@ let tools = try CodeContextTools.make(context: context)
 let session = LanguageModelSession(tools: tools, instructions: instructions)
 ```
 
-Each tool fuses its operations into one schema. The model selects an operation
-with the `op` parameter, for example `search symbols`. A model sees only
-`search symbols`, `search code` and `detect projects`; each other operation is
-GraphQL only, a field of the group `code`. `CodeContextTools.toolNames`
-gives the three names, and `CodeContextTools.operationNames` gives the op
-strings of each tool. For each operation, each parameter and each alias, see
+The tool fuses its operations into one schema. The model selects an operation
+with the `op` parameter, for example `search symbols`. Each other operation of
+the package is GraphQL only, a field of the group `code` that the tool also
+gives to a host. `CodeContextTools.toolNames` gives the name of the tool, and
+`CodeContextTools.operationNames` gives its op strings. For each operation,
+each parameter, each alias and each field of the group, see
 [docs/tools.md](docs/tools.md).
 
 ## Install
@@ -123,8 +123,9 @@ necessary):
 
 - [Examples/CodeContextExample](Examples/CodeContextExample) — the full,
   compile-verified program for one repository.
-- [docs/tools.md](docs/tools.md) — the three tools, with each operation, each
-  parameter and each alias.
+- [docs/tools.md](docs/tools.md) — the `code` tool, with each operation, each
+  parameter and each alias, and the field of the group `code` of each other
+  operation.
 - [docs/multiple-repos.md](docs/multiple-repos.md) — `CodeContextManager`
   for a workspace with many repositories.
 - [docs/language-servers.md](docs/language-servers.md) — the server table

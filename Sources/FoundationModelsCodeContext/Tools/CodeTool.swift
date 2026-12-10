@@ -7,18 +7,19 @@ import Operations
 /// `code` (Extras `docs/SHARED-SURFACES.md`, "How a tool is offered to a
 /// model").
 ///
-/// The tool fuses three operations, and reuses the operation types of the
-/// `code_search` and `code_index` tools: `search code`, `search symbols` and
-/// `detect projects`. Each one gives one standard page (`limit` and `cursor`,
+/// The tool fuses three operations of the package: `search code`,
+/// `search symbols` and `detect projects`. Each one gives one standard page (`limit` and `cursor`,
 /// with `first` and `after` as aliases) and the shared codes of a page. A
 /// model selects an operation with `op`, in its model form
 /// (`ModelOperationName`): `search` for `search code`, because `code` is the
 /// noun of the tool, and `search symbols` and `detect projects`. The declared
 /// names, the snippet names and the singular `search symbol` resolve too.
 ///
-/// A host mounts the tool under ``name``, for example with Multitool's
-/// `withOperationTool(noun:tool:)`. ``CodeContextTools/make(context:includesSchemaInInstructions:)``
-/// does not give it.
+/// ``CodeContextTools/make(context:includesSchemaInInstructions:)`` gives
+/// the tool with the group `code`. A host that mounts the tool under
+/// ``name``, for example with Multitool's `withOperationTool(noun:tool:)`,
+/// makes it with ``make(context:includesSchemaInInstructions:)``, which gives
+/// no group.
 ///
 /// ```swift
 /// let code = try CodeTool.make(context: codeContext)

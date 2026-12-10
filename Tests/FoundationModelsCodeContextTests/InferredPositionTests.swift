@@ -5,7 +5,7 @@ import Testing
 
 @testable import FoundationModelsCodeContext
 
-/// Tests the position operations of the `code_navigation` tool when the model
+/// Tests the position operations (`Tools/Navigation/`) when the model
 /// does not give the column.
 ///
 /// A model knows the file, the line and the name that it wants, but it rarely
@@ -76,7 +76,7 @@ struct InferredPositionTests {
             source: fixtureSource,
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
-            make: { try CodeNavigationTool.make(context: $0) },
+            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet),
             { tool, context in
                 let direct = try TestJSON.toolObject(
                     try await context.definition(filePath: fixtureFile, line: line, character: character)

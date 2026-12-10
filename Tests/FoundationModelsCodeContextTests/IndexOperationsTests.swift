@@ -5,14 +5,15 @@ import Testing
 
 @testable import FoundationModelsCodeContext
 
-/// Tests the six operations of the `code_index` tool.
+/// Tests the six index operations (`Tools/Index/`): the operations of their
+/// mark set, fused into one test tool.
 ///
-/// Each test indexes a small Swift fixture and calls the tool as the model
+/// Each test indexes a small Swift fixture and calls the test tool as a host
 /// calls it: with a `GeneratedContent` payload. The workspace has no project
 /// marker at `start()`, so no LSP daemon starts. The `detect projects` test
 /// writes the marker after `start()`, because `detectProjects()` only
 /// publishes the projects and starts no daemon.
-struct CodeIndexToolTests {
+struct IndexOperationsTests {
     /// The file of the fixture, relative to the workspace root.
     private static let fixtureFile = "Greeter.swift"
 
@@ -27,11 +28,6 @@ struct CodeIndexToolTests {
             }
         }
         """
-
-    /// The op strings of the six operations, in the order of the fused schema.
-    private static let operationStrings = [
-        "get status", "get lsp_status", "stop lsp", "start lsp", "rebuild index", "detect projects",
-    ]
 
     /// The marker file that makes the workspace a Swift project.
     private static let swiftProjectMarker = "Package.swift"
@@ -68,19 +64,9 @@ struct CodeIndexToolTests {
             source: fixtureSource,
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
-            make: { try CodeIndexTool.make(context: $0) },
+            make: ToolTest.fusing(markSet: ToolTest.indexMarkSet),
             body
         )
-    }
-
-    // MARK: - The tool
-
-    @Test
-    func toolExposesSixOperations() async throws {
-        try await Self.withIndexedTool { tool, _ in
-            #expect(tool.name == "code_index")
-            #expect(tool.operations.map(\.opString) == Self.operationStrings)
-        }
     }
 
     // MARK: - The operations
@@ -174,23 +160,7 @@ struct CodeIndexToolTests {
     @Test
     func aliasesDispatchToTheCanonicalOperation() async throws {
         try await Self.withIndexedTool { tool, context in
-            // The `stop lsp` and `start lsp` rows run before the marker file is
-            // written. Thus `start lsp` detects no project and starts no daemon,
-            // and its output does not change with time.
-            let stopped = try TestJSON.encodedText(await context.stopLanguageServers())
-            let started = try TestJSON.encodedText(try await context.startLanguageServers())
-
-            try await ToolTest.expectEachCall(
-                [
-                    (GeneratedContent(properties: ["op": "shutdown lsp"]), stopped),
-                    (GeneratedContent(properties: ["op": "kill lsp"]), stopped),
-                    (GeneratedContent(properties: ["op": "launch lsp"]), started),
-                ],
-                on: tool
-            )
-
             try write(Self.swiftProjectMarkerSource, to: Self.swiftProjectMarker, in: context.rootDirectory)
-            let status = try TestJSON.encodedText(await context.indexStatus())
             let servers = try TestJSON.encodedText(await context.lspStatus())
             let projects = try TestJSON.toolArray(try await context.detectProjects())
             let rebuild = try TestJSON.encodedText(try await context.rebuildIndex(layer: .treeSitter))
@@ -198,13 +168,6 @@ struct CodeIndexToolTests {
             try await ToolTest.expectEachCall(
                 [
                     (GeneratedContent(properties: ["op": "get lspstatus"]), servers),
-                    (GeneratedContent(properties: ["op": "get servers"]), servers),
-                    (GeneratedContent(properties: ["op": "check state"]), status),
-                    (GeneratedContent(properties: ["op": "get progress"]), status),
-                    (
-                        GeneratedContent(properties: ["op": "refresh index", "layer": Self.treeSitterLayerName]),
-                        rebuild
-                    ),
                     (
                         GeneratedContent(properties: [
                             "op": "rebuild index", "target": Self.underscoredTreeSitterLayerName,
@@ -216,9 +179,8 @@ struct CodeIndexToolTests {
             )
             try await ToolTest.expectEachPage(
                 [
-                    (GeneratedContent(properties: ["op": "scan projects"]), projects),
-                    (GeneratedContent(properties: ["op": "list project"]), projects),
-                    (GeneratedContent(properties: ["op": "discover projects"]), projects),
+                    (GeneratedContent(properties: ["op": "detect project"]), projects),
+                    (GeneratedContent(properties: ["op": "projects detect"]), projects),
                 ],
                 on: tool
             )
