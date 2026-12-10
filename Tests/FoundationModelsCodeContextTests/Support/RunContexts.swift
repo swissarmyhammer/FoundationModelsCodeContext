@@ -36,6 +36,9 @@ enum RunContexts {
     /// Makes the context of a root model run: a session with no parent, on a
     /// headless run plane (``headlessRunPlane()``). No person sees a notice
     /// of a test, so the context drops each one (`DroppingPersonNoticeSink`).
+    /// Its working directory is `nil`: no test that uses it reads the folder
+    /// of the session, because the graph reads its folder from
+    /// `CodeContext.rootDirectory`.
     ///
     /// - Returns: The context.
     static func modelRun() -> ToolContext {
@@ -43,19 +46,21 @@ enum RunContexts {
             sessionID: .init(), runPlane: headlessRunPlane(), sink: DiscardingEventSink(), tool: modelRunTool,
             op: modelRunOp, completionToken: RunPlane.makeCompletionToken(), isCancelled: { false },
             inlineSettleGrace: modelRunInlineSettleGrace, correctiveRetryCap: modelRunCorrectiveRetryCap,
-            personNoticeSink: DroppingPersonNoticeSink())
+            personNoticeSink: DroppingPersonNoticeSink(), workingDirectory: nil)
     }
 
     /// Makes the context of a child agent run: the context of a real call
     /// that the site of a child session of a model run mounts, thus its
     /// `parentSessionID` is the session of the model run. The child session
     /// is headless too: a child agent run has no user of its own to answer a
-    /// question.
+    /// question. Its working directory is `nil`, as for ``modelRun()``: no
+    /// test that uses it reads the folder of the session.
     ///
     /// - Returns: The context.
     /// - Throws: When the mounted call reads no context.
     static func childRun() async throws -> ToolContext {
-        let site = modelRun().childSite(sessionID: .init(), runPlane: headlessRunPlane(), sink: DiscardingEventSink())
+        let site = modelRun().childSite(
+            sessionID: .init(), runPlane: headlessRunPlane(), sink: DiscardingEventSink(), workingDirectory: nil)
         let capture = ContextCaptureTool()
         let mounted = try #require(
             ToolMounting.makeWrapped(tool: capture, site: site, configuration: .synchronous)
