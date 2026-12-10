@@ -29,10 +29,27 @@ comments:
     - evidence: /tmp/sah-build swift test 1377/119 passed (implement step's full run on this tree); swift format lint clean. Test-only change in the unit target; IntegrationTests has no gate call and was 25/25 on main's Sources.
     - next: commit, review HEAD~1..HEAD
   timestamp: 2026-12-10T00:17:47.287630+00:00
+- actor: claude-code
+  id: 01m9en1xah1bjxj2dj9a8y099n
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (5ea366b) — 0 findings, 0 confirmed, 0 refuted (7 attempted, 0 failed); 1 file reviewed (Tests/FoundationModelsCodeContextTests/CodeContextGraphFieldMarksTests.swift), 4 .kanban/ files excluded by .reviewignore; no prior Review Findings sections
+    - next: orchestrator's step — build on the Extras main with hints-required (same window as ^ctjzsdm and ^yph8qd9), full run, merge, send the id to Extras and the coordinator
+  timestamp: 2026-12-10T00:18:36.497635+00:00
+- actor: claude-code
+  id: 01m9en26b5swy6x5vg21dam4w8
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — field-marks gate test passes nameHints (all other calls already did)
+    - test: green — swift test 1377/119; lint clean
+    - commit: 5ea366b (branch gate-hints)
+    - review: clean — 0 findings
+    - merge: to main now (builds on current Extras; ahead of hints-required). The window check (a build on the Extras main with hints-required) stays open.
+  timestamp: 2026-12-10T00:18:45.733596+00:00
 depends_on:
 - 01M9EDTETWK41SPPA20X4QMAZB
-position_column: doing
-position_ordinal: '8680'
+position_column: done
+position_ordinal: ffaf80
 title: 'Extras `GraphQLGate.check(nameHints:)` becomes required: pass the endpoint''s hints at the direct doors'
 ---
 Asked by Extras (foundationmodelsextras-4c, 2026-12-09). Extras branch `hints-required` 1b43b5c makes `nameHints:` a REQUIRED argument of `GraphQLGate.check`. It merges in ONE Extras window together with the field-view check (^ctjzsdm) and the ChangeLog capacity (^yph8qd9).
