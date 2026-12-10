@@ -26,9 +26,45 @@ extension CodeContextGraph {
         "duplicates", "queryAst", "blastRadius", "projects", "status", "languageServers",
     ]
 
+    /// Who can run a mutation field of the group: the two words that the
+    /// mark of the mutation states (`GraphQLFieldMark.personOnly` and
+    /// `GraphQLFieldMark.parentOnly`).
+    struct MutationCallers {
+        /// `true` when only a person can run the mutation: a call with no
+        /// viewer (a model) cannot.
+        let personOnly: Bool
+
+        /// `true` when a child agent run cannot run the mutation: only a
+        /// person and a root session can.
+        let parentOnly: Bool
+    }
+
+    /// Who can run each root mutation field of the endpoint, by its name in
+    /// the group. Each value states what the door allowed before 2026-12-09
+    /// and narrows nothing (the coordinator's rule of 2026-12-09 for the
+    /// marks of a mutation; TestudoApp `features/decisions.md` D100 (a): the
+    /// agent can do each thing that the user can do).
+    static let mutationCallers = [
+        // As before 2026-12-09: a model and a child run could run it; D100 (a).
+        "startLanguageServers": MutationCallers(personOnly: false, parentOnly: false),
+        // As before 2026-12-09: a model and a child run could run it; D100 (a).
+        "stopLanguageServers": MutationCallers(personOnly: false, parentOnly: false),
+        // As before 2026-12-09: a model and a child run could run it; D100 (a).
+        "rebuildIndex": MutationCallers(personOnly: false, parentOnly: false),
+    ]
+
     /// The root mutation fields of the endpoint, each with the same name in
-    /// the group.
-    static let extraMutationFields = ["startLanguageServers", "stopLanguageServers", "rebuildIndex"]
+    /// the group: each field of ``mutationCallers``, thus each mutation
+    /// states who can run it.
+    static let extraMutationFields = mutationCallers.keys.sorted()
+
+    /// The mutation fields of the group that only a person can run, from
+    /// ``mutationCallers``.
+    static let personOnlyMutations = Set(mutationCallers.filter { _, callers in callers.personOnly }.keys)
+
+    /// The mutation fields of the group that a child agent run cannot run,
+    /// from ``mutationCallers``.
+    static let parentOnlyMutations = Set(mutationCallers.filter { _, callers in callers.parentOnly }.keys)
 
     /// The operations of each field of the group that runs an operation of a
     /// tool, by the name of the field in the group: the op string of each
@@ -182,8 +218,9 @@ extension CodeContextGraph {
     /// Gives the marks of the endpoint and of its group from the field view
     /// of each tool: the marks that the group derives from the operations of
     /// the field views
-    /// (`GraphQLCatalogGroup.derivedFieldMarks(toolName:descriptors:operations:)`),
-    /// a mark with no operation for each field of ``unmarkedReadFields``, and
+    /// (`GraphQLCatalogGroup.derivedFieldMarks(toolName:descriptors:operations:selections:personOnly:parentOnly:)`),
+    /// whose mark of each mutation states who can run it
+    /// (``personOnlyMutations``, ``parentOnlyMutations``), a mark with no operation for each field of ``unmarkedReadFields``, and
     /// the mark of each field of ``nestedFieldOperations``. An operation
     /// with the exposure `.tool` is in no field view, thus its field gets no
     /// mark from it.
@@ -197,7 +234,9 @@ extension CodeContextGraph {
         let fieldViews = tools.map { tool in (name: tool.name, descriptors: tool.fieldOperationDescriptors) }
         let derived = fieldViews.reduce(into: [String: GraphQLFieldMark]()) { marks, view in
             marks.merge(
-                group.derivedFieldMarks(toolName: view.name, descriptors: view.descriptors, operations: markOperations)
+                group.derivedFieldMarks(
+                    toolName: view.name, descriptors: view.descriptors, operations: markOperations,
+                    personOnly: personOnlyMutations, parentOnly: parentOnlyMutations)
             ) { first, _ in first }
         }
         let reads = unmarkedReadFields.map { field in ("\(queryRoot).\(field)", GraphQLFieldMark()) }
@@ -208,7 +247,9 @@ extension CodeContextGraph {
     }
 
     /// Gives the mark of each field of ``nestedFieldOperations``: its
-    /// operation, from the field view of the tool that declares it.
+    /// operation, from the field view of the tool that declares it. A nested
+    /// field is no root mutation, thus its mark is a query mark, which a
+    /// model and a child run can select.
     ///
     /// - Parameter fieldViews: The name and the field view of each tool.
     /// - Returns: The marks, by the coordinate of the field.
@@ -220,7 +261,7 @@ extension CodeContextGraph {
                 view.descriptors.first { descriptor in descriptor.opString == opString }.map { descriptor in
                     GraphQLFieldOperation(tool: view.name, descriptor: descriptor)
                 }
-            }.first.map { operation in GraphQLFieldMark(operations: [operation]) }
+            }.first.map { operation in GraphQLFieldMark.query(operations: [operation]) }
         }
     }
 

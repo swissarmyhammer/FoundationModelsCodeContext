@@ -66,10 +66,62 @@ comments:
     - `GraphQLEndpoint` requires `nameHints: [String: String]` with no default (the hints we pass to `respond`): `CodeContextGraph` conforms → expose `nameHints` (CodeContextGraph.nameHints already exists as a static; add the instance requirement).
     - Plus the earlier items: `GraphQLGateSchema(endpoint: self)` built once in CodeContextGraph.init and passed as `schema:`; no `retryCap:` use here.
   timestamp: 2026-12-10T01:06:44.974149+00:00
+- actor: claude-code
+  id: 01m9erc2mvnvfswt344ern8613
+  text: |-
+    ### picked up on Extras main 9969799 (2026-12-09)
+    - `swift package update FoundationModelsExtras` (root and IntegrationTests): Extras fcac2a8 → 9969799 in both Package.resolved; FolderWatch 7239247 and mlx-swift 6ba624b did not move (diff of Package.resolved shows the Extras line only). Package.resolved is gitignored here, so the move shows in no diff.
+    - numbers-required (2ba803a) is NOT an ancestor of 9969799 → `schema:` (GraphQLGateSchema), `personNoticeSink:`, GraphQLEndpoint `nameHints` stay OPEN on this card.
+    - Compiler breaks at 9969799 (source): CodeContextGraph+Group.swift `derivedFieldMarks` (personOnly/parentOnly sets) and `nestedMarks` (`GraphQLFieldMark(operations:)` now needs both words; nested fields are not root fields → `GraphQLFieldMark.query(operations:)`, same values as before: externalViewer true, both flags false). Tests: RunContexts.swift `RunPlane(userPresence:)` (×2), `GraphQLGate.check(isChildRun:)` in CodeContextGraphFieldMarksTests and CodeContextGraphGateTests.
+    - Already stated, compile as they are: the door's gate call (isChildRun from ToolContext.current?.parentSessionID), `api.respond/subscribe(nameHints:)`. No GraphQLTool(checks:) or CatalogTags use in this repo (git grep).
+  timestamp: 2026-12-10T01:16:35.355488+00:00
+- actor: claude-code
+  id: 01m9ert96441z6p9nf2kphk51y
+  text: |-
+    ### implementation landed on Extras main 9969799 (not committed)
+    - Marks: `CodeContextGraph.mutationCallers` (CodeContextGraph+Group.swift) states, for each of startLanguageServers, stopLanguageServers and rebuildIndex, `MutationCallers(personOnly: false, parentOnly: false)`, each with the one-line reason `// As before 2026-12-09: a model and a child run could run it; D100 (a).` (source: /tmp/sah-shared/model-change-rule.md). `extraMutationFields` is now the sorted keys of that table, so a new mutation cannot reach the group without stating its callers. `personOnlyMutations` / `parentOnlyMutations` (both empty) go to `derivedFieldMarks(personOnly:parentOnly:)`. Nested (non-root) field marks use `GraphQLFieldMark.query(operations:)`: the same values as the old `init(operations:)`. Nothing a model or a child run could do is narrowed.
+    - Tests: RunContexts states `RunPlane(userPresence: .headless)` for the model run and for the child session (no user in a test to answer a question; a child run has no user of its own). Gate calls in the tests state `isChildRun: false`. New `theMutationMarkStatesThatAModelAndAChildRunCanRunIt(coordinate:)` (statesCallerRule, !personOnly, !parentOnly, ×3). `aKnownCallerRunsTheMutation(origin:mutation:)` now runs each of the 3 mutations from a person, a root model run and a child run through `execute` (9 cases), counting the operation call. The spy fake is renamed StopSpyOperating → MutationSpyOperating and counts starts and rebuilds too (its error case `notTheStop` → `notGiven`).
+
+    ### modelChanges(of:) of the `code` group — paste beside rows 13-15 of /tmp/sah-shared/model-change-table.md
+    (CodeContext `safety-required` working tree on df9e882, Extras main 9969799)
+    ```
+    A model may change Mutation.rebuildIndex in the group code (rebuild index, get status); a child run can too.
+    A model may change Mutation.startLanguageServers in the group code (start lsp); a child run can too.
+    A model may change Mutation.stopLanguageServers in the group code (stop lsp); a child run can too.
+    ```
+    (from a scratch test, deleted after the run)
+
+    ### still open: Extras numbers-required (2ba803a is not on Extras main 9969799)
+    `schema:` (GraphQLGateSchema built once in CodeContextGraph.init), `personNoticeSink:` in RunContexts, `GraphQLEndpoint.nameHints` on CodeContextGraph — a subtask on the description; do it after numbers-required merges to Extras main.
+  timestamp: 2026-12-10T01:24:20.804946+00:00
+- actor: claude-code
+  id: 01m9ertegmret0jga7es8chxz8
+  text: |-
+    ### implement — changed
+    - evidence: 5 files — Sources/FoundationModelsCodeContext/GraphQL/CodeContextGraph+Group.swift, Tests/FoundationModelsCodeContextTests/CodeContextGraphFieldMarksTests.swift, Tests/FoundationModelsCodeContextTests/CodeContextGraphGateTests.swift, Tests/FoundationModelsCodeContextTests/Support/MutationSpyOperating.swift (renamed from StopSpyOperating.swift), Tests/FoundationModelsCodeContextTests/Support/RunContexts.swift. `/tmp/sah-build swift test`: 1386 tests in 119 suites passed, 0 failures, only the allowed mlx-swift_Cmlx warning; `swift build --build-tests --package-path IntegrationTests` clean except the same warning. Extras 9969799 in both Package.resolved; FolderWatch 7239247 and mlx-swift 6ba624b unchanged.
+    - next: /review. numbers-required items stay open (not on Extras main); modelChanges(of:) output is in the comment above for rows 13-15.
+  timestamp: 2026-12-10T01:24:26.260671+00:00
+- actor: claude-code
+  id: 01m9erzqx99w1btpj3h7awm6bj
+  text: |-
+    ### test — green
+    - evidence: /tmp/sah-build swift test — 1386 tests in 119 suites passed; swift test --package-path IntegrationTests (venv PATH) — 25 tests in 18 suites passed; swift build (Examples) complete; swift format lint -s clean. Only warning is the CLAUDE.md allowed mlx "missing creator". Zero failures, zero skips.
+    - next: review/commit
+  timestamp: 2026-12-10T01:27:19.721656+00:00
+- actor: claude-code
+  id: 01m9es038y4d2vnt6zdfy7ngyw
+  text: |-
+    ### scope
+    The numbers-required items (schema:, personNoticeSink:, GraphQLEndpoint.nameHints, retryCap) are split to ^nr? — see the new card that depends on this one; this card merges the safety-required part on Extras main 9969799. modelChanges(of:) output is pasted into /tmp/sah-shared/model-change-table.md beside rows 13-15.
+  timestamp: 2026-12-10T01:27:31.358371+00:00
+- actor: claude-code
+  id: 01m9es05m249xa3sabr1d3mz3z
+  text: 'Correction: the numbers-required card is ^vsgbvb9.'
+  timestamp: 2026-12-10T01:27:33.762362+00:00
 depends_on:
 - 01M9EER4W7VGCSX08SKBMZ1W43
-position_column: todo
-position_ordinal: 8f80
+position_column: doing
+position_ordinal: '8580'
 title: 'Extras safety-required (deb1c52): state every safety value — RunPlane userPresence, isChildRun, nameHints, mutation marks personOnly/parentOnly'
 ---
 Asked by Extras (foundationmodelsextras-4c, 2026-12-09), the coordinator's safety audit. Extras branch `safety-required` deb1c52 (after the window 213c738) removes the defaults of: `RunPlane(userPresence:)`, `GraphQLGate.check(isChildRun:)`, `GraphQLTool.init(checks:)`, Extras `API.respond/subscribe(nameHints:)`, `CatalogTags.write/untag(check:)`; a MUTATION mark states `personOnly:` and `parentOnly:`; `derivedFieldMarks` needs `personOnly:` / `parentOnly:` sets. List: /tmp/sah-shared/extras-safety-breaks.md (a search; the compiler is final). Our lines (origin/main search):
@@ -79,6 +131,8 @@ Asked by Extras (foundationmodelsextras-4c, 2026-12-09), the coordinator's safet
 - Sources/.../GraphQL/CodeContextGraph+Group.swift:112, :127, :130, :150 — `derivedFieldMarks` and the mutation marks: state `personOnly:` / `parentOnly:` for each mutation (startLanguageServers, stopLanguageServers, rebuildIndex).
 - Every `api.respond` / `api.subscribe` (CodeContextGraph.execute/subscribe) — `nameHints:` already passed; check.
 
-- [ ] Decide personOnly / parentOnly for each of our 3 mutations FROM A SOURCE: the contract table (Extras docs/SHARED-SURFACES.md) or the coordinator; do not guess. Record the source on the card.
-- [ ] Build on Extras main once it has deb1c52 (the coordinator's window); fix every compile error; tests for the marks (a person-only mutation refused for a model run, etc., if any are person-only).
+- [x] Decide personOnly / parentOnly for each of our 3 mutations FROM A SOURCE: the contract table (Extras docs/SHARED-SURFACES.md) or the coordinator; do not guess. Record the source on the card.
+- [x] Build on Extras main once it has deb1c52 (the coordinator's window); fix every compile error; tests for the marks (a person-only mutation refused for a model run, etc., if any are person-only).
+- [ ] Extras `numbers-required` (NOT on Extras main 9969799; open until it lands): `GraphQLGateSchema(endpoint: self)` built once in CodeContextGraph.init and passed as `schema:` at the door's gate call and in the tests; `personNoticeSink:` on MountSite / ToolContext in Tests/.../Support/RunContexts.swift (a test sink); `GraphQLEndpoint.nameHints` instance requirement on CodeContextGraph.
+- [ ] Paste the `modelChanges(of:)` output (in the comments) beside rows 13-15 of /tmp/sah-shared/model-change-table.md (the user does it).
 - [ ] Full run, review, merge, ids to Extras and the coordinator. #cross-repo

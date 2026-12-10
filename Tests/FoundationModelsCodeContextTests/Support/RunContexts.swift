@@ -12,23 +12,36 @@ enum RunContexts {
     /// The op of the context of a model run.
     private static let modelRunOp = "run graphql"
 
-    /// Makes the context of a root model run: a session with no parent.
+    /// Makes the run plane of a session of a test: headless. No user is
+    /// present in a test to answer a question, so a question of the run ends
+    /// at once with a cancel instead of waiting for an answer that never
+    /// comes.
+    ///
+    /// - Returns: The run plane.
+    private static func headlessRunPlane() -> RunPlane {
+        RunPlane(userPresence: .headless)
+    }
+
+    /// Makes the context of a root model run: a session with no parent, on a
+    /// headless run plane (``headlessRunPlane()``).
     ///
     /// - Returns: The context.
     static func modelRun() -> ToolContext {
         ToolContext(
-            sessionID: .init(), runPlane: RunPlane(), sink: DiscardingEventSink(), tool: modelRunTool,
+            sessionID: .init(), runPlane: headlessRunPlane(), sink: DiscardingEventSink(), tool: modelRunTool,
             op: modelRunOp, completionToken: RunPlane.makeCompletionToken(), isCancelled: { false })
     }
 
     /// Makes the context of a child agent run: the context of a real call
     /// that the site of a child session of a model run mounts, thus its
-    /// `parentSessionID` is the session of the model run.
+    /// `parentSessionID` is the session of the model run. The child session
+    /// is headless too: a child agent run has no user of its own to answer a
+    /// question.
     ///
     /// - Returns: The context.
     /// - Throws: When the mounted call reads no context.
     static func childRun() async throws -> ToolContext {
-        let site = modelRun().childSite(sessionID: .init(), runPlane: RunPlane(), sink: DiscardingEventSink())
+        let site = modelRun().childSite(sessionID: .init(), runPlane: headlessRunPlane(), sink: DiscardingEventSink())
         let capture = ContextCaptureTool()
         let mounted = try #require(
             ToolMounting.makeWrapped(tool: capture, site: site, configuration: .synchronous)

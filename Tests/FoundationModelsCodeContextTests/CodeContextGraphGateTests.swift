@@ -9,11 +9,13 @@ import Testing
 /// rule before they run a document, so a host that calls the endpoint
 /// directly does not go around the gate of the composed endpoint.
 ///
-/// Each test runs the `stopLanguageServers` mutation on an endpoint over
-/// ``StopSpyOperating``, whose count of stops tells if the mutation ran, and
-/// whose count of calls tells if any resolver ran. A denial of the gate is
-/// final at the door: for each code, the door gives the response of the gate
-/// and passes no denied document on to the engine.
+/// Each test runs a mutation on an endpoint over ``MutationSpyOperating``,
+/// whose count of the calls of the operation of each mutation tells if the
+/// mutation ran, and whose count of calls tells if any resolver ran. A known
+/// caller, a model run and a child run included, runs each mutation, as before
+/// 2026-12-09 (D100 (a)). A denial of the gate is final at the door: for each
+/// code, the door gives the response of the gate and passes no denied document
+/// on to the engine; each denied document is `stopLanguageServers`.
 struct CodeContextGraphGateTests {
     // MARK: - Constants
 
@@ -48,17 +50,65 @@ struct CodeContextGraphGateTests {
         }
     }
 
+    // MARK: - Mutations
+
+    /// A mutation of the endpoint, with the count of the fake that tells if
+    /// it ran.
+    enum Mutation: String, CaseIterable, CustomTestStringConvertible {
+        /// `startLanguageServers`.
+        case startLanguageServers
+
+        /// `stopLanguageServers`.
+        case stopLanguageServers
+
+        /// `rebuildIndex`.
+        case rebuildIndex
+
+        /// The document of the mutation.
+        var document: String {
+            switch self {
+            case .startLanguageServers:
+                "mutation { startLanguageServers { \(CodeContextGraphGateTests.realFieldName) } }"
+            case .stopLanguageServers:
+                CodeContextGraphGateTests.stopDocument
+            case .rebuildIndex:
+                "mutation { rebuildIndex(input: { layer: ALL }) { filesWalked } }"
+            }
+        }
+
+        /// The count of the calls of the operation of the mutation.
+        var calls: KeyPath<MutationSpyOperating, Counter> {
+            switch self {
+            case .startLanguageServers:
+                \.starts
+            case .stopLanguageServers:
+                \.stops
+            case .rebuildIndex:
+                \.rebuilds
+            }
+        }
+
+        /// The name of the mutation in the test report.
+        var testDescription: String {
+            rawValue
+        }
+    }
+
     // MARK: - execute
 
-    /// A known caller runs the mutation: the stop is called one time.
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: KnownOrigin.allCases)
-    func aKnownCallerRunsTheMutation(origin: KnownOrigin) async throws {
-        let spy = StopSpyOperating()
+    /// A known caller runs each mutation through `execute`: its operation is
+    /// called one time. A root model run and a child run are known callers:
+    /// the mark of each mutation states that a model and a child run can run
+    /// it.
+    @Test(
+        .timeLimit(.minutes(testTimeLimitMinutes)), arguments: KnownOrigin.allCases, Mutation.allCases)
+    func aKnownCallerRunsTheMutation(origin: KnownOrigin, mutation: Mutation) async throws {
+        let spy = MutationSpyOperating()
         let graph = try Self.graph(over: spy)
 
-        _ = try await Self.run(Self.stopDocument, on: graph, from: origin)
+        _ = try await Self.run(mutation.document, on: graph, from: origin)
 
-        #expect(await spy.stops.value == 1)
+        #expect(await spy[keyPath: mutation.calls].value == 1)
     }
 
     // MARK: - Denied documents
@@ -123,7 +173,7 @@ struct CodeContextGraphGateTests {
     /// of the fake is called.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
     func aDeniedDocumentReachesNoResolver(denied: DeniedDocument) async throws {
-        let spy = StopSpyOperating()
+        let spy = MutationSpyOperating()
         let graph = try Self.graph(over: spy)
 
         _ = try await Self.execute(denied, on: graph)
@@ -134,7 +184,7 @@ struct CodeContextGraphGateTests {
     /// `execute` gives the code of the denial of the gate.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
     func executeGivesTheCodeOfTheDenial(denied: DeniedDocument) async throws {
-        let graph = try Self.graph(over: StopSpyOperating())
+        let graph = try Self.graph(over: MutationSpyOperating())
 
         let response = try await Self.execute(denied, on: graph)
 
@@ -145,7 +195,7 @@ struct CodeContextGraphGateTests {
     /// the engine for the same document.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
     func executeGivesTheResponseOfTheGate(denied: DeniedDocument) async throws {
-        let graph = try Self.graph(over: StopSpyOperating())
+        let graph = try Self.graph(over: MutationSpyOperating())
 
         let response = try await Self.execute(denied, on: graph)
 
@@ -156,7 +206,7 @@ struct CodeContextGraphGateTests {
     /// `extensions.correction` names the real field.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func theDenialOfAWrongFieldNameNamesTheRealField() async throws {
-        let graph = try Self.graph(over: StopSpyOperating())
+        let graph = try Self.graph(over: MutationSpyOperating())
 
         let response = try await Self.execute(.wrongFieldName, on: graph)
 
@@ -171,7 +221,7 @@ struct CodeContextGraphGateTests {
     /// refuses.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
     func aDeniedDocumentReachesNoResolverThroughSubscribe(denied: DeniedDocument) async throws {
-        let spy = StopSpyOperating()
+        let spy = MutationSpyOperating()
         let graph = try Self.graph(over: spy)
 
         _ = try await Self.firstSubscribeResponse(of: denied, on: graph)
@@ -182,7 +232,7 @@ struct CodeContextGraphGateTests {
     /// The first response of `subscribe` is the response of the gate itself.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
     func subscribeGivesTheResponseOfTheGate(denied: DeniedDocument) async throws {
-        let graph = try Self.graph(over: StopSpyOperating())
+        let graph = try Self.graph(over: MutationSpyOperating())
 
         let response = try await Self.firstSubscribeResponse(of: denied, on: graph)
 
@@ -192,7 +242,7 @@ struct CodeContextGraphGateTests {
     /// The stream of a denial of `subscribe` ends after its one response.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: DeniedDocument.allCases)
     func theStreamOfADenialEndsAfterOneResponse(denied: DeniedDocument) async throws {
-        let graph = try Self.graph(over: StopSpyOperating())
+        let graph = try Self.graph(over: MutationSpyOperating())
         let stream = try await Self.subscribeStream(of: denied, on: graph)
 
         var responses = 0
@@ -210,7 +260,7 @@ struct CodeContextGraphGateTests {
     /// - Parameter operating: The fake that each field calls.
     /// - Returns: The endpoint.
     /// - Throws: An error of the schema builder.
-    private static func graph(over operating: StopSpyOperating) throws -> CodeContextGraph {
+    private static func graph(over operating: MutationSpyOperating) throws -> CodeContextGraph {
         try CodeContextGraph(
             operating: operating, rootDirectory: FileManager.default.temporaryDirectory, changeLog: IndexChangeLog())
     }
@@ -227,7 +277,9 @@ struct CodeContextGraphGateTests {
     }
 
     /// Gives the response of the gate itself for a denied document: the
-    /// denial of `GraphQLGate.check` as the direct doors run it, as JSON.
+    /// denial of `GraphQLGate.check` as the direct doors run it, as JSON. The
+    /// call is not a child run: a person or an unknown caller sends each
+    /// denied document, out of any `ToolContext`.
     ///
     /// - Parameters:
     ///   - denied: The denied document.
@@ -238,7 +290,7 @@ struct CodeContextGraphGateTests {
     private static func gateResponse(of denied: DeniedDocument, on graph: CodeContextGraph) async throws -> String {
         let denial = await GraphQLGate.check(
             query: denied.document, variables: [:], operationName: nil, endpoint: graph, viewer: denied.viewer,
-            checks: [], refusesUnknownCaller: true, nameHints: CodeContextGraph.nameHints)
+            checks: [], isChildRun: false, refusesUnknownCaller: true, nameHints: CodeContextGraph.nameHints)
         return try #require(denial).responseJSON()
     }
 

@@ -138,7 +138,7 @@ struct CodeContextGraphFieldMarksTests {
 
     /// The gate lets each mutation of the endpoint run: it does not refuse it
     /// with `UNMARKED_MUTATION`. The call has no viewer, no tool context and
-    /// no child run, so the unknown-caller rule is off: it would refuse each
+    /// is no child run, so the unknown-caller rule is off: it would refuse each
     /// mutation with `UNKNOWN_CALLER` before the gate reads the marks. The
     /// name hints are the endpoint's own (`CodeContextGraph.nameHints`), as
     /// the direct doors pass them, thus the unknown-caller rule is the one
@@ -151,9 +151,21 @@ struct CodeContextGraphFieldMarksTests {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let denial = await GraphQLGate.check(
                 query: document, variables: [:], operationName: nil, endpoint: graph, viewer: nil, checks: [],
-                refusesUnknownCaller: false, nameHints: CodeContextGraph.nameHints)
+                isChildRun: false, refusesUnknownCaller: false, nameHints: CodeContextGraph.nameHints)
 
             #expect(denial == nil)
+        }
+    }
+
+    /// The mark of each mutation states, on purpose, that a model (a call
+    /// with no viewer) and a child agent run can select it: `personOnly` and
+    /// `parentOnly` are `false`, as before 2026-12-09 (D100 (a)).
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: mutationDocuments.keys.sorted())
+    func theMutationMarkStatesThatAModelAndAChildRunCanRunIt(coordinate: String) async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let mark = try #require(graph.fieldMarks[coordinate])
+
+            #expect(mark.statesCallerRule && !mark.personOnly && !mark.parentOnly)
         }
     }
 
