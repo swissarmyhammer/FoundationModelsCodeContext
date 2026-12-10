@@ -28,8 +28,26 @@ comments:
     - evidence: `/tmp/sah-build swift test` exit 0 — 1396 tests in 123 suites passed, 0 failed, 0 skipped (new anIndexPassThatTheLoopRequestsDuringAStopWritesNoStoreAfterTheStopReturned passed); `swift test --package-path IntegrationTests` (venv PATH) exit 0 — 25 tests in 18 suites passed, 0 failed, 0 skipped; `swift build` exit 0; `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift` exit 0. Only warning in each run is the CLAUDE.md-allowed mlx-swift_Cmlx.bundle "missing creator for mutated node". No SWIFT_BACKTRACE. Pins in both Package.resolved: FoundationModelsExtras 2ba803a, FolderWatch 7239247, mlx-swift 6ba624b. No files changed by the test step.
     - next: review
   timestamp: 2026-12-10T12:59:45.271416+00:00
-position_column: doing
-position_ordinal: '8280'
+- actor: claude-code
+  id: 01m9g0p1hp26sz3y643k8rc6sq
+  text: |-
+    ### review — clean
+    - evidence: review sha HEAD~1..HEAD (9788fd7) — findings 0, confirmed 0, refuted 0, attempted 7, failed 0; 2 source files reviewed, 2 .kanban files excluded by .reviewignore; no prior Review Findings sections
+    - next: orchestrator merge/notify
+  timestamp: 2026-12-10T13:01:04.950209+00:00
+- actor: claude-code
+  id: 01m9g0php7ewfz4a55jghkdwp0
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — lifecycle phase idle/started/stopping; requestIndexPass starts nothing while stopping (cause: a pass requested by the index loop while stop waited for the loop was never awaited)
+    - test: green — swift test 1396/123; IntegrationTests 25/18, 0 skipped; build; lint (no SWIFT_BACKTRACE)
+    - commit: 9788fd7 (branch lsp-after-stop)
+    - review: clean — 0 findings
+    - orchestrator check of performStop (CodeContext.swift:594-617): phase set to stopping before cancelling the loop and passes; the only pass task creation (:1260) is gated on `lifecyclePhase != .stopping`; LSP index tasks are created only in start (:438) and lifecycle calls are serialized (runAfterPriorLifecycleCalls); the watcher flush that stop waits for afterwards can only nudge requestIndexPass, which is refused while stopping.
+    - merge: to main now.
+  timestamp: 2026-12-10T13:01:21.479022+00:00
+position_column: done
+position_ordinal: ffb780
 title: 'Flaky: aWatcherFlushThatAStopOvertakesWritesNoStoreAfterTheStopReturned — filesLspIndexed goes 0 to 1 after CodeContext.stop() returned'
 ---
 Found during ^e8843n2 (branch `step5-old-tools`, HEAD d3afb24 plus the ^e8843n2 working tree, which touches no index/watcher/LSP code).
