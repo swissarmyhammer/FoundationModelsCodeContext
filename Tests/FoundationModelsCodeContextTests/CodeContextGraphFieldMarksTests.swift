@@ -94,14 +94,19 @@ struct CodeContextGraphFieldMarksTests {
     /// The gate lets each mutation of the endpoint run: it does not refuse it
     /// with `UNMARKED_MUTATION`. The call has no viewer, no tool context and
     /// no child run, so the unknown-caller rule is off: it would refuse each
-    /// mutation with `UNKNOWN_CALLER` before the gate reads the marks.
+    /// mutation with `UNKNOWN_CALLER` before the gate reads the marks. The
+    /// name hints are the endpoint's own (`CodeContextGraph.nameHints`), as
+    /// the direct doors pass them, thus the unknown-caller rule is the one
+    /// difference from the gate of a door. The hints shape only the
+    /// correction of a document that does not validate, so they cannot make
+    /// the gate allow a mutation that it would deny.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: mutationDocuments.keys.sorted())
     func theGateAllowsTheMutation(coordinate: String) async throws {
         let document = try #require(Self.mutationDocuments[coordinate])
         try await CodeContextGraphTests.withGraph { graph, _ in
             let denial = await GraphQLGate.check(
                 query: document, variables: [:], operationName: nil, endpoint: graph, viewer: nil, checks: [],
-                refusesUnknownCaller: false)
+                refusesUnknownCaller: false, nameHints: CodeContextGraph.nameHints)
 
             #expect(denial == nil)
         }
