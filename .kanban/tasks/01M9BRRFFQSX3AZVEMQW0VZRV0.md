@@ -20,11 +20,19 @@ comments:
     ### waiting in review for step 5 (coordinator, 2026-12-09)
     Reviewed clean on branch `code-tool` (c5d58be, rebased on main ef21885, green 1408 unit / 25 integration). Held in `review` on main and on the branch so the board counts do not swing. Step 5 order: ACPAgent and Multitool stop binding the old code tools, then `code-tool` merges (^jj4qjdh). Not for a /finish re-review: nothing changes until then.
   timestamp: 2026-12-10T03:38:38.206041+00:00
+- actor: claude-code
+  id: 01m9gqcrm6xkg023a7ckhhqpbf
+  text: |-
+    ### held — waits for the step 5 release (gate ^8a7xmg0)
+    - Done and reviewed clean on branch `code-tool` (head 4ab88dd, green on main 19fecfa). The unchecked boxes above are checked on the branch board.
+    - Moved out of `review` to `todo`, depends on ^8a7xmg0 (coordinator, 2026-12-10). At the release: merge the branch, then this card closes.
+  timestamp: 2026-12-10T19:37:58.150661+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
-position_column: review
-position_ordinal: '80'
+- 01M9ASC815NC2BN75KW8A7XMG0
+position_column: todo
+position_ordinal: '8280'
 title: 'The `code` noun tool: one OperationTool with search code, search symbols, detect projects'
 ---
 Decision of the coordinator (swissarmyhammer-f0), 2026-12-08. Part of ^qyba2gf. Do it after the stop() hang fix ^c33n4d2.

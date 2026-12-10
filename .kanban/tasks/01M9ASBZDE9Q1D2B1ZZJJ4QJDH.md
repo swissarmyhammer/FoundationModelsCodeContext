@@ -37,11 +37,18 @@ comments:
     - evidence: branch `step5-old-tools` head 1e311fb (on code-tool 4ab88dd / main 19fecfa). `/tmp/sah-build swift test` — 1424 tests in 126 suites passed, 0 failed, 0 skipped, status 0; `swift test --package-path IntegrationTests` (venv on PATH) — 25 tests in 18 suites passed, 0 failed, 0 skipped, status 0; `swift build` — Build complete, status 0; `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift` — status 0, no output. Only warning in every run: the CLAUDE.md-allowed mlx-swift_Cmlx.bundle "missing creator for mutated node". No fix needed, no commit; head stays 1e311fb.
     - next: held in review for the step 5 release (merge at release, coordinator sends consumer mapping).
   timestamp: 2026-12-10T15:29:06.097001+00:00
+- actor: claude-code
+  id: 01m9gqcv5853w8sxmwd8z20q5y
+  text: |-
+    ### held — waits for the step 5 release (gate ^8a7xmg0)
+    - Done and reviewed clean on branch `step5-old-tools` (head 1e311fb, green on main 19fecfa: 1424 unit, 25 integration). Consumers have the op mapping (/tmp/sah-shared/codecontext-step5-mapping.md).
+    - Moved out of `review` to `todo`; it already depends on ^8a7xmg0 (coordinator, 2026-12-10). At the release: merge the branch, then this card closes.
+  timestamp: 2026-12-10T19:38:00.744312+00:00
 depends_on:
 - 01M9ASC815NC2BN75KW8A7XMG0
 - 01M9ASBVNXHZ2ADE5Q39YPD2YH
-position_column: review
-position_ordinal: '8380'
+position_column: todo
+position_ordinal: '8480'
 title: 'Step 5 (HELD): tell ACPAgent and Multitool when the old code tools go'
 ---
 HELD until the coordinator releases step 5. Part of ^qyba2gf.
