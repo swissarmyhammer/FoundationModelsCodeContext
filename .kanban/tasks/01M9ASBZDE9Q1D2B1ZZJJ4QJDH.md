@@ -111,10 +111,27 @@ comments:
     - evidence: `/tmp/sah-build swift test` exit 0, 1415 tests in 125 suites passed, 0 failed, 0 skipped; `swift test --package-path IntegrationTests` (venv on PATH) exit 0, 25 tests in 18 suites passed, 0 failed, 0 skipped; `swift build` (with the Examples targets) exit 0; `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift` exit 0 with no output. The only warning in each build is the CLAUDE.md mlx-swift_Cmlx.bundle "missing creator" warning. Run on uncommitted step5-old-tools (Extras 2ba803a, FolderWatch 7239247, mlx-swift 6ba624b), no SWIFT_BACKTRACE, no fixes needed.
     - next: review
   timestamp: 2026-12-10T12:27:04.642945+00:00
+- actor: claude-code
+  id: 01m9fyzsakezpcd7az6gkzfmwe
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (746437f) — 51 files reviewed, counts findings 0 / confirmed 0 / refuted 0 (14 attempted, 0 failed). Not covered by a validator: ARCHITECTURE.md, README.md, docs/tools.md, plan.md; tool-rule declines were only for the 6 deleted files. Driver checks: all 25 @Operation types are in `CodeContextGraph.markOperationSets` (3 also in `CodeTool`: search code, search symbols, detect projects); `CodeContextGraphFieldMarksTests.eachMarkHasTheOperationsOfItsFieldOfTheCodeTool` pins every field's operations with tool `code`; no reference to CodeSearchTool/CodeNavigationTool/CodeIndexTool/markTools or the old tool names remains in Sources, Tests, Examples, README.md or docs/tools.md (ARCHITECTURE.md names them only as removed at step 5).
+    - next: merge waits for the step 5 release (^8a7xmg0); sending the consumer mapping is the coordinator's step.
+  timestamp: 2026-12-10T12:31:27.059333+00:00
+- actor: claude-code
+  id: 01m9fz06gptp941yz18xwhy7xz
+  text: |-
+    ### finish iteration 1 — clean; waiting in review for the step 5 release
+    - implement: changed — the three old tools removed; CodeContextTools.make gives the `code` tool; marks from the operations, tool `code`
+    - test: green — swift test 1415/125; IntegrationTests 25/18, 0 skipped; build; lint
+    - commit: 746437f (branch step5-old-tools, pushed)
+    - review: clean — 0 findings
+    - Held in `review` (not done): it merges only at the step 5 release (^8a7xmg0), after ACPAgent and Multitool stop binding the old tools. Mapping sent to ACPAgent, Multitool, testudoapp-a4 and the coordinator.
+  timestamp: 2026-12-10T12:31:40.566153+00:00
 depends_on:
 - 01M9ASC815NC2BN75KW8A7XMG0
 - 01M9ASBVNXHZ2ADE5Q39YPD2YH
-position_column: doing
+position_column: review
 position_ordinal: '8280'
 title: 'Step 5 (HELD): tell ACPAgent and Multitool when the old code tools go'
 ---
