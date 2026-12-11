@@ -53,6 +53,22 @@ struct StoreTests {
         }
     }
 
+    /// An open and a write wait for the lock of another connection to the same database, for
+    /// example of an earlier store of the root that still closes. GRDB gives its writer no wait
+    /// as its default: the first statement then fails with `SQLITE_BUSY`.
+    @Test
+    func aWriteWaitsForTheLockOfAnotherConnection() async throws {
+        try await withTemporaryWorkspace { root in
+            let store = try Store(rootDirectory: root)
+
+            let milliseconds = try await store.write { db in
+                try Int.fetchOne(db, sql: "PRAGMA busy_timeout")
+            }
+
+            #expect(milliseconds == 10_000)
+        }
+    }
+
     @Test
     func freshOpenRunsAllMigrations() async throws {
         try await withTemporaryWorkspace { root in
