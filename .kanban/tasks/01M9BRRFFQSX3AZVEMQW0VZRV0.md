@@ -159,8 +159,8 @@ depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
 - 01M9ASC815NC2BN75KW8A7XMG0
-position_column: todo
-position_ordinal: '8280'
+position_column: done
+position_ordinal: ffbf80
 title: 'The `code` noun tool: one OperationTool with search code, search symbols, detect projects'
 ---
 Decision of the coordinator (swissarmyhammer-f0), 2026-12-08. Part of ^qyba2gf. Do it after the stop() hang fix ^c33n4d2.

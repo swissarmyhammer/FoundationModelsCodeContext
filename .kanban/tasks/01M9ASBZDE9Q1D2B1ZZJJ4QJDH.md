@@ -173,8 +173,8 @@ comments:
 depends_on:
 - 01M9ASC815NC2BN75KW8A7XMG0
 - 01M9ASBVNXHZ2ADE5Q39YPD2YH
-position_column: todo
-position_ordinal: '8480'
+position_column: done
+position_ordinal: ffc280
 title: 'Step 5 (HELD): tell ACPAgent and Multitool when the old code tools go'
 ---
 HELD until the coordinator releases step 5. Part of ^qyba2gf.
