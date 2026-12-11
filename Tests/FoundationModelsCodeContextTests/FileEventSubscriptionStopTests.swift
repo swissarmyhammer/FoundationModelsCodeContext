@@ -8,8 +8,10 @@ import Testing
 /// Tests that a stop returns only after the folder watch ended: the shared `FolderWatcher` then
 /// has no route for the folder.
 ///
-/// Each watcher uses the fake service `GivenFolderEvents`. A `TestGate` holds the start of its
-/// stream, thus `FolderWatcher.watch(_:)` does not return while the test holds the gate. No test
+/// Each watcher uses the fake service `GivenFolderEvents`. A test holds a watch in one of two
+/// ways. A `TestGate` holds the start of the stream: `FolderWatcher.watch(_:)` then returns only
+/// at a cancel, with no watch. An `AsyncGate` holds the handler of the first batch of a running
+/// watch: that watch cannot end before the test opens the gate, also after a cancel. No test
 /// sleeps: each one reads the `StopSignal`s of its stop.
 ///
 /// A stop of a `Watcher` gives two `.watchEndWaitBegan` signals: one of the removal that
@@ -33,8 +35,23 @@ struct FileEventSubscriptionStopTests {
         /// Gets the `.stopReturned` signal of the test.
         let continuation: AsyncStream<StopSignal>.Continuation
 
+        /// Holds the handler of each watch of `heldSource` until the test opens it.
+        let deliveryGate = AsyncGate()
+
+        /// One element for each batch event that a handler of `heldSource` got.
+        private let deliveries: AsyncStream<Void>
+
+        /// Gets one element for each such event.
+        private let delivered: AsyncStream<Void>.Continuation
+
+        /// `source`, with each handler held at `deliveryGate`.
+        var heldSource: HeldDeliveryFileEventSource {
+            HeldDeliveryFileEventSource(wrapping: source, gate: deliveryGate, delivered: delivered)
+        }
+
         init() {
             (signals, continuation) = AsyncStream<StopSignal>.makeStream()
+            (deliveries, delivered) = AsyncStream<Void>.makeStream()
             watcher = FolderWatcher(events: service, clock: GivenClock())
             source = StopSignallingFileEventSource(
                 wrapping: FSEventsFileEventSource(watcher: watcher),
@@ -49,6 +66,16 @@ struct FileEventSubscriptionStopTests {
                 entry.recordArrival()
                 entry.blockUntilReleased()
             }
+        }
+
+        /// Proves the root of a watch of `heldSource`, and returns when its handler holds the
+        /// first event. From then on the watch cannot end before the test opens `deliveryGate`.
+        /// - Parameter root: The watched root.
+        func waitForHeldDelivery(of root: URL) async {
+            _ = await service.nextMarker()
+            service.give(markerOf: root)
+            var iterator = deliveries.makeAsyncIterator()
+            await iterator.next()
         }
 
         /// Runs `stop` in a new task, which yields `.stopReturned` after it.
@@ -71,6 +98,36 @@ struct FileEventSubscriptionStopTests {
         }
     }
 
+    /// A source that forwards to another source, and holds each handler at a gate. The handler
+    /// of the test gets an event only after the gate opens.
+    private struct HeldDeliveryFileEventSource: FileEventSource {
+        /// The source that watches.
+        let wrapped: any FileEventSource
+
+        /// Holds each handler while it is closed.
+        let gate: AsyncGate
+
+        /// Gets one element when a handler gets an event, before the gate.
+        let delivered: AsyncStream<Void>.Continuation
+
+        init(wrapping wrapped: any FileEventSource, gate: AsyncGate, delivered: AsyncStream<Void>.Continuation) {
+            self.wrapped = wrapped
+            self.gate = gate
+            self.delivered = delivered
+        }
+
+        func start(
+            rootDirectory: URL,
+            handler: @escaping @Sendable (RawFileEvent) async -> Void
+        ) -> any FileEventSubscription {
+            wrapped.start(rootDirectory: rootDirectory) { [gate, delivered] event in
+                delivered.yield()
+                await gate.waitUntilOpen()
+                await handler(event)
+            }
+        }
+    }
+
     /// The stop of a subscription whose watch runs returns after the watch ended. The handler
     /// holds the delivery of the first batch, thus the watch cannot end before the test opens
     /// its gate.
@@ -78,20 +135,12 @@ struct FileEventSubscriptionStopTests {
     func aStopOfARunningWatchReturnsWithNoRouteForTheFolder() async throws {
         try await withTemporaryWorkspace { root in
             let watch = SignallingWatch()
-            let gate = AsyncGate()
-            let (deliveries, delivered) = AsyncStream<Void>.makeStream()
-            let subscription = watch.source.start(rootDirectory: root) { _ in
-                delivered.yield()
-                await gate.waitUntilOpen()
-            }
-            _ = await watch.service.nextMarker()
-            watch.service.give(markerOf: root)
-            var delivery = deliveries.makeAsyncIterator()
-            await delivery.next()
+            let subscription = watch.heldSource.start(rootDirectory: root) { _ in }
+            await watch.waitForHeldDelivery(of: root)
 
             let stop = watch.runStop { await subscription.stop() }
             _ = await watch.nextSignal()
-            await gate.open()
+            await watch.deliveryGate.open()
 
             #expect(await stop.value.isEmpty)
         }
@@ -118,25 +167,22 @@ struct FileEventSubscriptionStopTests {
 
     /// A cancel of the caller ends its wait, also while the watch cannot end.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func aCancelledCallerOfTheStopReturnsWhileTheWatchStillStarts() async throws {
+    func aCancelledCallerOfTheStopReturnsWhileTheWatchStillRuns() async throws {
         try await withTemporaryWorkspace { root in
             let watch = SignallingWatch()
-            let gate = TestGate()
-            defer { gate.release() }
-            watch.holdStreamStarts(at: gate)
-            let subscription = watch.source.start(rootDirectory: root) { _ in }
-            await gate.waitForArrival()
+            let subscription = watch.heldSource.start(rootDirectory: root) { _ in }
+            await watch.waitForHeldDelivery(of: root)
             let stop = watch.runStop { await subscription.stop() }
             _ = await watch.nextSignal()
 
             stop.cancel()
 
             // The read of the signal ends at the time limit of the test, thus a stop that hangs
-            // fails the test, and the `defer` releases the watch.
+            // fails the test, and the open of the gate below lets the watch end.
             #expect(await watch.nextSignal() == .stopReturned)
 
             // The watch must end before the workspace is removed.
-            gate.release()
+            await watch.deliveryGate.open()
             await subscription.stop()
         }
     }
@@ -251,17 +297,14 @@ struct FileEventSubscriptionStopTests {
     func aCancelledCallerOfTheWatcherStopKeepsTheWatchThatStillRuns() async throws {
         try await withTemporaryWorkspace { root in
             let watch = SignallingWatch()
-            let gate = TestGate()
-            defer { gate.release() }
-            watch.holdStreamStarts(at: gate)
             let watcher = Watcher(
                 store: try Store(rootDirectory: root),
                 rootDirectory: root,
-                eventSource: watch.source,
+                eventSource: watch.heldSource,
                 nudgeWorkers: {}
             )
             await watcher.start()
-            await gate.waitForArrival()
+            await watch.waitForHeldDelivery(of: root)
             let stop = watch.runStop { await watcher.stopAndWaitForFlush() }
             _ = await watch.nextSignal()
             _ = await watch.nextSignal()
@@ -272,7 +315,7 @@ struct FileEventSubscriptionStopTests {
             #expect(await watcher.cancelledWatchCount == 1)
 
             // The watch must end before the workspace is removed.
-            gate.release()
+            await watch.deliveryGate.open()
             await watcher.stopAndWaitForFlush()
         }
     }

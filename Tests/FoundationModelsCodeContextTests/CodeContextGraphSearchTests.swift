@@ -186,7 +186,7 @@ struct CodeContextGraphSearchTests {
     func searchSymbolsGivesInvalidQueryForAFilterThatDoesNotParse() async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let response = try await CodeContextGraphTests.run(
-                "{ searchSymbols(query: \"helper\", filter: \"(kind:function\") { total } }", on: graph)
+                "{ searchSymbols(query: \"helper\", filter: \"kind:function )\") { total } }", on: graph)
 
             #expect(try CodeContextGraphTests.codes(of: response) == ["INVALID_QUERY"])
         }

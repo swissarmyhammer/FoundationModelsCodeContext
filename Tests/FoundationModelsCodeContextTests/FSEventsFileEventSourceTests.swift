@@ -1,6 +1,8 @@
 import FolderWatch
 import FolderWatchTestSupport
 import Foundation
+import InMemoryLogging
+import Logging
 import Testing
 
 @testable import FoundationModelsCodeContext
@@ -75,6 +77,57 @@ struct FSEventsFileEventSourceTests {
             }
 
             #expect(events == [RawFileEvent(url: root, kind: .eventsLost)])
+        }
+    }
+
+    /// Makes a source whose log records go into `records` only. Thus a test reads the records of
+    /// its own source, and not the records of each other test of the process.
+    /// - Parameters:
+    ///   - service: The fake FSEvents service of the watcher of the source.
+    ///   - records: Gets each log record of the source.
+    /// - Returns: The source.
+    private static func source(of service: GivenFolderEvents, loggingTo records: InMemoryLogHandler) -> FSEventsFileEventSource {
+        FSEventsFileEventSource(
+            watcher: FolderWatcher(events: service, clock: GivenClock()),
+            logger: { Logger(label: "FSEventsFileEventSourceTests") { _ in records } }
+        )
+    }
+
+    /// A stop that overtakes a `watch(_:)` that still starts is not a failure of the watch.
+    /// `FolderWatcher` then ends that call with `FolderWatchError.cancelled`. The `TestGate` holds
+    /// the start of the stream, thus the stop returns while the start still runs.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aStopThatOvertakesAStartingWatchLogsNothing() async throws {
+        try await withTemporaryWorkspace { root in
+            let service = GivenFolderEvents()
+            let gate = TestGate()
+            defer { gate.release() }
+            service.onStart { [entry = gate.entry] _ in
+                entry.recordArrival()
+                entry.blockUntilReleased()
+            }
+            let records = InMemoryLogHandler()
+            let subscription = Self.source(of: service, loggingTo: records).start(rootDirectory: root) { _ in }
+            await gate.waitForArrival()
+
+            await subscription.stop()
+
+            #expect(records.entries.map(\.message.description) == [])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aStreamThatTheSystemRefusesLogsAnError() async throws {
+        try await withTemporaryWorkspace { root in
+            let service = GivenFolderEvents()
+            service.refuseStarts()
+            let records = InMemoryLogHandler()
+            let subscription = Self.source(of: service, loggingTo: records).start(rootDirectory: root) { _ in }
+
+            try await waitUntil { !records.entries.isEmpty }
+            await subscription.stop()
+
+            #expect(records.entries.map(\.level) == [.error])
         }
     }
 }

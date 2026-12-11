@@ -95,6 +95,10 @@ public final class Store: Sendable {
 
     private let dbPool: DatabasePool
 
+    /// The time that the writer waits for the lock of another connection to `kit.db` before it
+    /// fails with `SQLITE_BUSY`. It is the wait that GRDB gives each reader of a pool.
+    private static let writerBusyTimeoutSeconds: TimeInterval = 10
+
     private let generationCounter = GenerationCounter()
 
     /// The change log of the index: the feed of the `changes` subscription of the `codeContext`
@@ -117,6 +121,10 @@ public final class Store: Sendable {
     /// which `DatabasePool` configures automatically — and runs all
     /// migrations synchronously, so the store is fully ready to use as
     /// soon as `init` returns.
+    ///
+    /// The open and each write wait up to `writerBusyTimeoutSeconds` for the
+    /// lock of another connection to the same database, for example of an
+    /// earlier store of the root that still closes, or of another process.
     ///
     /// - Parameters:
     ///   - rootDirectory: The workspace root to open or create the store for.
@@ -141,7 +149,9 @@ public final class Store: Sendable {
 
         let pool: DatabasePool
         do {
-            pool = try DatabasePool(path: databaseURL.path)
+            var configuration = Configuration()
+            configuration.busyMode = .timeout(Self.writerBusyTimeoutSeconds)
+            pool = try DatabasePool(path: databaseURL.path, configuration: configuration)
         } catch {
             throw CodeContextError.storage("failed to open \(databaseURL.path): \(error.localizedDescription)")
         }

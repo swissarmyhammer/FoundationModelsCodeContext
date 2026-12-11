@@ -936,19 +936,32 @@ public final class FSEventsFileEventSource: FileEventSource {
     /// The watcher of the root.
     private let watcher: FolderWatcher
 
+    /// Gives the logger of the source. The source reads it at each log call (see `Log`).
+    private let logger: @Sendable () -> Logger
+
     /// Creates a source that watches through `watcher`.
     /// - Parameter watcher: The one `FolderWatcher` of the process, which the
     ///   host makes, or the watcher of a test. It has no default: this package
     ///   makes no `FolderWatcher`.
-    public init(watcher: FolderWatcher) {
+    public convenience init(watcher: FolderWatcher) {
+        self.init(watcher: watcher, logger: { Log.watcher })
+    }
+
+    /// Creates a source that writes its log records to `logger`.
+    /// - Parameters:
+    ///   - watcher: The watcher of the root.
+    ///   - logger: Gives the logger. A test gives a logger that keeps the records of this source only.
+    init(watcher: FolderWatcher, logger: @escaping @Sendable () -> Logger) {
         self.watcher = watcher
+        self.logger = logger
     }
 
     /// Starts to watch `rootDirectory` and each folder in it.
     ///
     /// The watch starts in a new task, because `FolderWatcher.watch(_:)` is
     /// asynchronous. When the watch cannot start, the source logs an error
-    /// and gives no event.
+    /// and gives no event. A cancel or a stop of the subscription during the
+    /// start is not such a failure: the source then logs nothing.
     /// - Parameters:
     ///   - rootDirectory: The directory to watch, recursively.
     ///   - handler: Gets each event, in the order of the batches.
@@ -958,10 +971,10 @@ public final class FSEventsFileEventSource: FileEventSource {
         rootDirectory: URL,
         handler: @escaping @Sendable (RawFileEvent) async -> Void
     ) -> any FileEventSubscription {
-        let watcher = watcher
+        let (watcher, logger) = (watcher, logger)
         let watchEnd = CancellableWaiters(false) { hasEnded in hasEnded }
         let delivery = Task {
-            await Self.deliverChanges(of: rootDirectory, watcher: watcher, to: handler)
+            await Self.deliverChanges(of: rootDirectory, watcher: watcher, to: handler, logger: logger)
             watchEnd.update { hasEnded in hasEnded = true }
         }
         return FolderWatchSubscription(delivery: delivery, watchEnd: watchEnd)
@@ -973,16 +986,21 @@ public final class FSEventsFileEventSource: FileEventSource {
     ///   - rootDirectory: The directory to watch.
     ///   - watcher: The watcher of the process.
     ///   - handler: Gets each event.
+    ///   - logger: Gives the logger of the source.
     private static func deliverChanges(
         of rootDirectory: URL,
         watcher: FolderWatcher,
-        to handler: @Sendable (RawFileEvent) async -> Void
+        to handler: @Sendable (RawFileEvent) async -> Void,
+        logger: @Sendable () -> Logger
     ) async {
         let watched: WatchedFolder
         do {
             watched = try await watcher.watch(rootDirectory)
+        } catch FolderWatchError.cancelled {
+            // The subscription cancelled this task during the start. No folder is watched.
+            return
         } catch {
-            Log.watcher.error("the watcher cannot start to watch the root directory", metadata: Log.errorDetail(of: error))
+            logger().error("the watcher cannot start to watch the root directory", metadata: Log.errorDetail(of: error))
             return
         }
         for await batch in watched.changes {
@@ -1010,9 +1028,9 @@ public final class FSEventsFileEventSource: FileEventSource {
 /// The subscription of an `FSEventsFileEventSource`: `cancel()` cancels the
 /// task that delivers the events, and that task stops the watch.
 ///
-/// A `FolderWatcher.watch(_:)` call does not end at a cancel. A cancel during
-/// that call thus ends the watch only after the call returns, and `stop()`
-/// waits for it.
+/// A cancel ends a `FolderWatcher.watch(_:)` call that still starts: the call
+/// throws `FolderWatchError.cancelled`, and no folder is watched. A watch that
+/// runs ends after the handler returns from the event that it has.
 private struct FolderWatchSubscription: FileEventSubscription {
     /// The task that watches the root and delivers the events.
     let delivery: Task<Void, Never>
