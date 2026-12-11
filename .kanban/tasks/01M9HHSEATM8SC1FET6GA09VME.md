@@ -1,8 +1,16 @@
 ---
 assignees:
 - claude-code
-position_column: todo
-position_ordinal: '8580'
+comments:
+- actor: claude-code
+  id: 01m9hjk7f2e31ckrv5nperxpen
+  text: |-
+    ### review — clean
+    - evidence: `review sha 352dbeb~1..352dbeb` (commit 352dbeb7dd70ffe2648ab91ef62f2f4a812487b2 on step5-old-tools): 0 findings, 0 confirmed, 1 refuted; 7 attempted, 0 failed, 0 skipped. 6 files reviewed. 2 not reviewed, no validator matched: `Package.resolved`, `IntegrationTests/Package.resolved`.
+    - next: card stays in `review`, not done: its acceptance items about appending the line are still open. No code was edited.
+  timestamp: 2026-12-11T03:33:21.506166+00:00
+position_column: review
+position_ordinal: '80'
 title: 'Step 5 id round: pin `step5-old-tools` to the round''s ids, one full run, push, append our line'
 ---
 From /tmp/sah-shared/step5-id-round.md (coordinator). We are number 9.
