@@ -28,6 +28,12 @@ comments:
     - commit: 639b7b3
     - review: clean — 0 findings; card is done
   timestamp: 2026-12-11T14:13:44.920646+00:00
+- actor: claude-code
+  id: 01m9jtpk4tg2axwstntyxg6y9x
+  text: |-
+    ### CI — green
+    - Run 48800098289 on e40dea6: build and test, integration, both examples passed.
+  timestamp: 2026-12-11T15:14:14.810407+00:00
 position_column: done
 position_ordinal: ffc480
 title: 'Move to Extras c2d9f075: `SchemaOnlyGraphQLEndpoint.init` requires `executableSchema:`'
