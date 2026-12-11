@@ -22,7 +22,8 @@ struct FSEventsFileEventSourceTests {
     }
 
     /// Starts a source on `root` with a watcher of `service`, gives `giveEvents` the service, and
-    /// gives the first event that the handler gets.
+    /// gives the first event that the handler gets. It returns only after the watch ended, thus
+    /// no watch runs when the workspace is removed.
     /// - Parameters:
     ///   - root: The watched root.
     ///   - service: The fake FSEvents service of the watcher.
@@ -39,11 +40,14 @@ struct FSEventsFileEventSourceTests {
         let subscription = source.start(rootDirectory: root) { event in
             await received.append(event)
         }
-        defer { subscription.cancel() }
-        _ = await service.nextMarker()
-        try await giveEvents()
-        try await waitUntil { await !received.events.isEmpty }
-        return await received.events
+        return try await withAsyncCleanup {
+            _ = await service.nextMarker()
+            try await giveEvents()
+            try await waitUntil { await !received.events.isEmpty }
+            return await received.events
+        } cleanup: {
+            await subscription.stop()
+        }
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))

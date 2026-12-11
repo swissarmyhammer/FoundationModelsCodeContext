@@ -227,9 +227,25 @@ public actor Watcher {
         return true
     }
 
-    /// Each subscription that `stop()` cancelled. A watch can still run after its cancel, thus
-    /// `stopAndWaitForFlush()` waits for each of them, also for one of an earlier `stop()`.
-    private var cancelledSubscriptions: [any FileEventSubscription] = []
+    /// The identity of one entry of `cancelledWatches`.
+    private struct CancelledWatchID: Hashable {
+        private let uuid = UUID()
+    }
+
+    /// A watch that `stop()` cancelled and that did not end yet.
+    private struct CancelledWatch {
+        /// The cancelled subscription of the watch.
+        let subscription: any FileEventSubscription
+
+        /// Waits for the end of the watch, then removes the entry of the watch.
+        let removal: Task<Void, Never>
+    }
+
+    /// Each watch that `stop()` cancelled and that did not end yet. A watch can still run after
+    /// its cancel, thus `stopAndWaitForFlush()` waits for each of them, also for one of an
+    /// earlier `stop()`. An ended watch leaves this table, thus a watcher that starts and stops
+    /// many times keeps no history.
+    private var cancelledWatches: [CancelledWatchID: CancelledWatch] = [:]
 
     /// The maximum number of writes of one change. After this number of
     /// failed writes, the watcher drops the change.
@@ -446,8 +462,7 @@ public actor Watcher {
     /// subscription that the source returns.
     public func stop() {
         if let subscription = subscriptionState.subscriptionToEnd {
-            subscription.cancel()
-            cancelledSubscriptions.append(subscription)
+            cancelWatch(of: subscription)
         }
         subscriptionState = .idle
         debounceTask?.cancel()
@@ -455,6 +470,25 @@ public actor Watcher {
         pendingWork = .none
         failedWriteCounts.removeAll()
         failedTreeCompareCount = 0
+    }
+
+    /// Cancels `subscription`, and keeps it in `cancelledWatches` until its watch ended.
+    /// - Parameter subscription: The subscription that a stop ends.
+    private func cancelWatch(of subscription: any FileEventSubscription) {
+        subscription.cancel()
+        let id = CancelledWatchID()
+        // No code cancels this task, thus `stop()` returns only at the end of the watch.
+        let removal = Task { [weak self] in
+            await subscription.stop()
+            await self?.removeCancelledWatch(id)
+        }
+        cancelledWatches[id] = CancelledWatch(subscription: subscription, removal: removal)
+    }
+
+    /// Removes the entry of an ended watch. Does nothing when the entry is not there any more.
+    /// - Parameter id: The identity of the entry.
+    private func removeCancelledWatch(_ id: CancelledWatchID) {
+        cancelledWatches[id] = nil
     }
 
     /// Stops watching, as `stop()`, and then waits until the watch of the event source ended
@@ -470,8 +504,14 @@ public actor Watcher {
     /// this method.
     func stopAndWaitForFlush() async {
         stop()
-        for subscription in cancelledSubscriptions {
-            await subscription.stop()
+        // The loop reads a copy of the table: a `stop()` during a wait can add an entry.
+        for (id, watch) in cancelledWatches {
+            await watch.subscription.stop()
+            // A cancel of the caller ends the wait before the end of the watch, thus the entry
+            // stays for a later call.
+            if !Task.isCancelled {
+                removeCancelledWatch(id)
+            }
         }
         await flushTask?.value
     }
@@ -855,6 +895,18 @@ public actor Watcher {
     /// - Parameter hook: Called before the change of each path of a flush, or `nil` for no hook.
     func setFlushStepHookForTesting(_ hook: (@Sendable () async -> Void)?) {
         flushStepHookForTesting = hook
+    }
+
+    /// Test-only: the number of cancelled watches that the watcher still holds.
+    var cancelledWatchCount: Int {
+        cancelledWatches.count
+    }
+
+    /// Test-only: waits until each cancelled watch ended and the watcher removed it.
+    func waitForCancelledWatchRemovals() async {
+        for watch in cancelledWatches.values {
+            await watch.removal.value
+        }
     }
 
     /// Test-only: the number of paths in the pending work, or 1 for a pending

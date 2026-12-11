@@ -98,8 +98,8 @@ extension SystemFolderWatchers {
         }
 
         /// Starts a watcher of `root` with its own `FolderWatcher`, waits until that `FolderWatcher`
-        /// proves the root live, and runs `body`. The watcher stops on every exit path, before the
-        /// workspace is removed.
+        /// proves the root live, and runs `body`. The watcher stops on every exit path, and its
+        /// watch and its flush end before the workspace is removed.
         /// - Parameters:
         ///   - root: The workspace root to watch.
         ///   - body: The change of the test and its check, given the store of the watcher.
@@ -124,7 +124,7 @@ extension SystemFolderWatchers {
                 )
                 return try await body(store)
             } cleanup: {
-                await watcher.stop()
+                await watcher.stopAndWaitForFlush()
             }
         }
 

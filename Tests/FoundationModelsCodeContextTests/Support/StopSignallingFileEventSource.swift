@@ -15,8 +15,9 @@ enum StopSignal: Sendable, Equatable {
 /// a subscription is called.
 ///
 /// A test holds the end of a watch, calls a stop in a task that yields `.stopReturned` at its
-/// end, and reads the first signal. A stop that waits for the watch gives `.watchEndWaitBegan`;
-/// a stop that does not wait gives `.stopReturned`. Thus the test needs no sleep.
+/// end, and reads the signals. A stop that waits for the watch gives `.watchEndWaitBegan`
+/// before its `.stopReturned`; a stop that does not wait gives no such signal. Thus the test
+/// needs no sleep.
 final class StopSignallingFileEventSource: FileEventSource {
     /// The source that watches.
     private let wrapped: any FileEventSource
@@ -24,13 +25,19 @@ final class StopSignallingFileEventSource: FileEventSource {
     /// Gets each signal.
     private let signals: AsyncStream<StopSignal>.Continuation
 
+    /// Holds the end of each watch while it is closed. `nil` for no hold.
+    private let endGate: AsyncGate?
+
     /// Makes a source that forwards to `wrapped`.
     /// - Parameters:
     ///   - wrapped: The source that watches.
     ///   - signals: Gets `.watchEndWaitBegan` at each `stop()` of a subscription.
-    init(wrapping wrapped: any FileEventSource, signals: AsyncStream<StopSignal>.Continuation) {
+    ///   - endGate: Holds each `stop()` of a subscription, after its signal, until the test
+    ///     opens the gate. Defaults to `nil` for no hold.
+    init(wrapping wrapped: any FileEventSource, signals: AsyncStream<StopSignal>.Continuation, endGate: AsyncGate? = nil) {
         self.wrapped = wrapped
         self.signals = signals
+        self.endGate = endGate
     }
 
     /// Starts the wrapped source.
@@ -44,7 +51,8 @@ final class StopSignallingFileEventSource: FileEventSource {
     ) -> any FileEventSubscription {
         StopSignallingFileEventSubscription(
             wrapped: wrapped.start(rootDirectory: rootDirectory, handler: handler),
-            signals: signals
+            signals: signals,
+            endGate: endGate
         )
     }
 }
@@ -57,12 +65,16 @@ private struct StopSignallingFileEventSubscription: FileEventSubscription {
     /// Gets `.watchEndWaitBegan` at each `stop()`.
     let signals: AsyncStream<StopSignal>.Continuation
 
+    /// Holds each `stop()` while it is closed. `nil` for no hold.
+    let endGate: AsyncGate?
+
     func cancel() {
         wrapped.cancel()
     }
 
     func stop() async {
         signals.yield(.watchEndWaitBegan)
+        await endGate?.waitUntilOpen()
         await wrapped.stop()
     }
 }

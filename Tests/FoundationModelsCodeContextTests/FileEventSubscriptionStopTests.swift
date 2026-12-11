@@ -10,7 +10,11 @@ import Testing
 ///
 /// Each watcher uses the fake service `GivenFolderEvents`. A `TestGate` holds the start of its
 /// stream, thus `FolderWatcher.watch(_:)` does not return while the test holds the gate. No test
-/// sleeps: each one reads the first `StopSignal` of its stop.
+/// sleeps: each one reads the `StopSignal`s of its stop.
+///
+/// A stop of a `Watcher` gives two `.watchEndWaitBegan` signals: one of the removal that
+/// `Watcher.stop()` starts, and one of the wait of `Watcher.stopAndWaitForFlush()`. A watcher
+/// stop that does not wait gives `.stopReturned` in the place of the second one.
 struct FileEventSubscriptionStopTests {
     /// A shared watcher and a source over it that tells the test about each stop.
     private struct SignallingWatch {
@@ -130,6 +134,10 @@ struct FileEventSubscriptionStopTests {
             // The read of the signal ends at the time limit of the test, thus a stop that hangs
             // fails the test, and the `defer` releases the watch.
             #expect(await watch.nextSignal() == .stopReturned)
+
+            // The watch must end before the workspace is removed.
+            gate.release()
+            await subscription.stop()
         }
     }
 
@@ -156,6 +164,7 @@ struct FileEventSubscriptionStopTests {
 
             let stop = watch.runStop { await context.stop() }
             _ = await watch.nextSignal()
+            _ = await watch.nextSignal()
             gate.release()
 
             #expect(await stop.value.isEmpty)
@@ -163,16 +172,19 @@ struct FileEventSubscriptionStopTests {
     }
 
     /// A watcher stop that overtakes the start of the event source waits for the subscription
-    /// that the source gives later, also after an earlier `stop()` that did not wait.
+    /// that the source gives later, also after an earlier `stop()` that did not wait. The test
+    /// holds the end of the watch until it saw both waits, thus the watch cannot end before the
+    /// stop under test begins.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aWatcherStopThatOvertakesTheSourceStartWaitsForItsSubscription() async throws {
         try await withTemporaryWorkspace { root in
             let (signals, continuation) = AsyncStream<StopSignal>.makeStream()
             let recording = RecordingFileEventSource(isGated: true)
+            let endGate = AsyncGate()
             let watcher = Watcher(
                 store: try Store(rootDirectory: root),
                 rootDirectory: root,
-                eventSource: StopSignallingFileEventSource(wrapping: recording, signals: continuation),
+                eventSource: StopSignallingFileEventSource(wrapping: recording, signals: continuation, endGate: endGate),
                 nudgeWorkers: {}
             )
             var startCalls = recording.startCalls.makeAsyncIterator()
@@ -186,11 +198,82 @@ struct FileEventSubscriptionStopTests {
             }
             recording.openGate()
             var iterator = signals.makeAsyncIterator()
-            let first = await iterator.next()
+            let waits = [await iterator.next(), await iterator.next()]
+            await endGate.open()
             await stop.value
             await start.value
 
-            #expect(first == .watchEndWaitBegan)
+            #expect(waits == [.watchEndWaitBegan, .watchEndWaitBegan])
+        }
+    }
+
+    /// After `stopAndWaitForFlush()` the watcher holds no watch that ended.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aWatcherStopThatWaitsKeepsNoEndedWatch() async throws {
+        try await withTemporaryWorkspace { root in
+            let watcher = Watcher(
+                store: try Store(rootDirectory: root),
+                rootDirectory: root,
+                eventSource: RecordingFileEventSource(),
+                nudgeWorkers: {}
+            )
+            await watcher.start()
+
+            await watcher.stopAndWaitForFlush()
+
+            #expect(await watcher.cancelledWatchCount == 0)
+        }
+    }
+
+    /// A host that only calls `stop()` does not collect the ended watches: the watcher removes
+    /// each one at its end.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aWatcherStopRemovesTheWatchAtItsEnd() async throws {
+        try await withTemporaryWorkspace { root in
+            let watcher = Watcher(
+                store: try Store(rootDirectory: root),
+                rootDirectory: root,
+                eventSource: RecordingFileEventSource(),
+                nudgeWorkers: {}
+            )
+            await watcher.start()
+
+            await watcher.stop()
+            await watcher.waitForCancelledWatchRemovals()
+
+            #expect(await watcher.cancelledWatchCount == 0)
+        }
+    }
+
+    /// A cancel of the caller ends its wait before the watch ended, thus the watcher keeps that
+    /// watch for a later stop.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aCancelledCallerOfTheWatcherStopKeepsTheWatchThatStillRuns() async throws {
+        try await withTemporaryWorkspace { root in
+            let watch = SignallingWatch()
+            let gate = TestGate()
+            defer { gate.release() }
+            watch.holdStreamStarts(at: gate)
+            let watcher = Watcher(
+                store: try Store(rootDirectory: root),
+                rootDirectory: root,
+                eventSource: watch.source,
+                nudgeWorkers: {}
+            )
+            await watcher.start()
+            await gate.waitForArrival()
+            let stop = watch.runStop { await watcher.stopAndWaitForFlush() }
+            _ = await watch.nextSignal()
+            _ = await watch.nextSignal()
+
+            stop.cancel()
+            _ = await stop.value
+
+            #expect(await watcher.cancelledWatchCount == 1)
+
+            // The watch must end before the workspace is removed.
+            gate.release()
+            await watcher.stopAndWaitForFlush()
         }
     }
 
