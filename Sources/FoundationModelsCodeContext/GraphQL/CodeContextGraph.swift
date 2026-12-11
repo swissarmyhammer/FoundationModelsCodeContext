@@ -139,8 +139,7 @@ public struct CodeContextGraph: GraphQLEndpoint {
     public let fieldMarks: GraphQLFieldMarks
 
     /// The schema that the gate of each direct door checks a document
-    /// against, built one time at the init: the SDL of the endpoint does not
-    /// change after its init.
+    /// against: ``executableSchema``, wrapped one time at the init.
     let gateSchema: GraphQLGateSchema
 
     /// Makes the endpoint over a `CodeContext`.
@@ -161,19 +160,26 @@ public struct CodeContextGraph: GraphQLEndpoint {
     ///   - rootDirectory: The session folder: the workspace root of
     ///     `operating`.
     ///   - changeLog: The change log of the index of `operating`.
-    /// - Throws: An error of the schema builder, also when the SDL of the
-    ///   endpoint does not build into the schema of the gate.
+    /// - Throws: An error of the schema builder.
     init(operating: any CodeContextOperating, rootDirectory: URL, changeLog: IndexChangeLog) throws {
         api = try CodeContextGraphAPI(
             resolver: CodeContextGraphResolver(
                 operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
-        gateSchema = GraphQLGateSchema(schema: try buildSchema(source: api.sdl))
+        gateSchema = GraphQLGateSchema(schema: api.schema.schema)
         fieldMarks = Self.derivedFieldMarks()
     }
 
     /// The schema of the endpoint in SDL.
     public var schema: String {
         api.sdl
+    }
+
+    /// The schema that runs the documents of the endpoint. A gate reads it,
+    /// so that a check gets the arguments that the resolver gets: the SDL
+    /// (``schema``) does not hold each default of a schema that is built in
+    /// Swift.
+    public var executableSchema: GraphQLSchema? {
+        api.schema.schema
     }
 
     /// Runs one GraphQL document, after the gate (``gateDenial(query:variables:operationName:viewer:)``).
@@ -249,8 +255,12 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// a mutation of a call with no viewer, no `ToolContext.current` and no
     /// child run gives `UNKNOWN_CALLER`, and a document that the gate cannot
     /// examine gets a denial too: `GRAPHQL_PARSE_FAILED`,
-    /// `GRAPHQL_VALIDATION_FAILED` or `GATE_CANNOT_CHECK`. A denial is final
-    /// at the door, for each code: the door gives it and runs no field.
+    /// `GRAPHQL_VALIDATION_FAILED`, `DOCUMENT_TOO_LARGE` or
+    /// `GATE_CANNOT_CHECK`. Before the engine reads a document, the gate
+    /// refuses one that is past a ceiling of size or depth, or in which a
+    /// name selects no one operation or fragment
+    /// (`GraphQLDocumentRefusal`). A denial is final at the door, for each
+    /// code: the door gives it and runs no field.
     ///
     /// The gate, not the engine, corrects a wrong name, so it gets the name
     /// hints of the endpoint (``nameHints``) for the correction.
