@@ -12,8 +12,24 @@ comments:
     - other places checked: the only gate schema in Sources is `GraphQLGateSchema(schema: api.schema.schema)` in the CodeContextGraph init (already Swift-built); the only SchemaOnlyGraphQLEndpoint is in schemaOnlyGroup(). buildSchema(source:) appears only in tests that read type and field names, never for a gate.
     - next: coordinator decides whether the empty-set proof satisfies criterion 3. Criteria 1 and 2 are done, so the work is ready for /review once that is accepted.
   timestamp: 2026-12-11T14:08:22.888145+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m9jq7j7ak5ta72z5j8hdgybk
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (639b7b3): 0 findings, 0 confirmed, 0 refuted; 7 attempted, 0 failed. 5 files reviewed. Not reviewed: 2 `.kanban/` files (.reviewignore), ARCHITECTURE.md, Package.resolved, IntegrationTests/Package.resolved (no validator matches). Criterion 3 was taken as reworded on the card.
+    - next: none. Moved to done.
+  timestamp: 2026-12-11T14:13:36.618893+00:00
+- actor: claude-code
+  id: 01m9jq7tarck7ztxmp1e67efqt
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — Extras c2d9f075, Swift-built schema for the schema-only group (criterion 3 reworded: the schema has no custom-scalar input)
+    - test: green — 1442 unit, 25 integration, lint clean, both examples
+    - commit: 639b7b3
+    - review: clean — 0 findings; card is done
+  timestamp: 2026-12-11T14:13:44.920646+00:00
+position_column: done
+position_ordinal: ffc480
 title: 'Move to Extras c2d9f075: `SchemaOnlyGraphQLEndpoint.init` requires `executableSchema:`'
 ---
 From the coordinator (swissarmyhammer-4e, 2026-12-11). Extras main c2d9f075c203922c78cb608a37266e8e04229e5a: `SchemaOnlyGraphQLEndpoint.init` requires `executableSchema:`. CodeContext 440a830 calls it without, so consumers of this package cannot pin that Extras. Kanban and Multitool wait on this.
