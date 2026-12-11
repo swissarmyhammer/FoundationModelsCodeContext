@@ -103,6 +103,18 @@ comments:
     - next: orchestrator sends foundationmodelsmultitool-29 and swissarmyhammer-f0 the commit id and type name after the branch is pushed (the one unchecked subtask).
   timestamp: 2026-12-09T05:19:48.019321+00:00
 - actor: claude-code
+  id: 01m9ckxr3df146kt42k1yzhvgb
+  text: |-
+    ### Parked on `main` (board note)
+    This card is DONE on branch `code-tool` (882b74e, 7c03445, b971899; reviewed clean; pushed). The branch's own board shows its full history and the clean review. On `main` it is parked in `doing`, so /finish does not redo it. It merges to main at step 5, with Multitool's binding update (the mounted `code_context` names and shapes change). The type `CodeTool` and the branch id were sent to foundationmodelsmultitool-29 and swissarmyhammer-f0.
+  timestamp: 2026-12-09T05:20:22.637213+00:00
+- actor: claude-code
+  id: 01m9cky0yhs83y7wza3v934p57
+  text: |-
+    ### Keep the branch current (Multitool, 2026-12-08)
+    Multitool has noted its step 5 work: mount `CodeTool`, update `resultShapes` for the new names and page shapes, and remove the old tools, in ONE window with our `code-tool` merge. It will say when it is ready. Until then, after each push to `main`, rebase `code-tool` onto `main`, run the gates, and push the branch (force-with-lease on the branch only).
+  timestamp: 2026-12-09T05:20:31.697547+00:00
+- actor: claude-code
   id: 01m9eqkh14pyvhdw36cvd9apqb
   text: |-
     ### implement — changed
@@ -124,17 +136,31 @@ comments:
     - next: review/commit as the caller decides
   timestamp: 2026-12-10T02:09:18.179179+00:00
 - actor: claude-code
+  id: 01m9f0g5qyqgz9mzat15qk2k0z
+  text: |-
+    ### waiting in review for step 5 (coordinator, 2026-12-09)
+    Reviewed clean on branch `code-tool` (c5d58be, rebased on main ef21885, green 1408 unit / 25 integration). Held in `review` on main and on the branch so the board counts do not swing. Step 5 order: ACPAgent and Multitool stop binding the old code tools, then `code-tool` merges (^jj4qjdh). Not for a /finish re-review: nothing changes until then.
+  timestamp: 2026-12-10T03:38:38.206041+00:00
+- actor: claude-code
   id: 01m9ftks75kpmxa9h5y3xtzk1e
   text: |-
     ### test — green
     - evidence: code-tool head 6d1d41f, rebased onto main 4aa7328 (pins Extras 2ba803a, FolderWatch 7239247, mlx-swift 6ba624b, both Package.resolved). `/tmp/sah-build swift test` — status 0, 1416 tests in 125 suites passed, 0 failed, 0 skipped. `swift test --package-path IntegrationTests` (venv on PATH) — status 0, 25 tests in 18 suites passed, 0 failed, 0 skipped. `swift build` — status 0. `swift format lint -s -r Sources Tests IntegrationTests Examples Package.swift` — status 0. Only warning in each run is the CLAUDE.md-allowed mlx-swift_Cmlx.bundle "missing creator for mutated node". No SWIFT_BACKTRACE set. No code change, no commit.
     - next: review (step 5), then the cross-repo hand-off item.
   timestamp: 2026-12-10T11:14:59.429548+00:00
+- actor: claude-code
+  id: 01m9gqcrm6xkg023a7ckhhqpbf
+  text: |-
+    ### held — waits for the step 5 release (gate ^8a7xmg0)
+    - Done and reviewed clean on branch `code-tool` (head 4ab88dd, green on main 19fecfa). The unchecked boxes above are checked on the branch board.
+    - Moved out of `review` to `todo`, depends on ^8a7xmg0 (coordinator, 2026-12-10). At the release: merge the branch, then this card closes.
+  timestamp: 2026-12-10T19:37:58.150661+00:00
 depends_on:
 - 01M9BR8Y15KR95MRG1BC33N4D2
 - 01M9C2EEGV1R2Q4C0X8FGFB1T1
-position_column: review
-position_ordinal: '80'
+- 01M9ASC815NC2BN75KW8A7XMG0
+position_column: todo
+position_ordinal: '8280'
 title: 'The `code` noun tool: one OperationTool with search code, search symbols, detect projects'
 ---
 Decision of the coordinator (swissarmyhammer-f0), 2026-12-08. Part of ^qyba2gf. Do it after the stop() hang fix ^c33n4d2.
