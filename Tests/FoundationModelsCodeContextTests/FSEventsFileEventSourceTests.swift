@@ -39,7 +39,7 @@ struct FSEventsFileEventSourceTests {
         let subscription = source.start(rootDirectory: root) { event in
             await received.append(event)
         }
-        defer { subscription.stop() }
+        defer { subscription.cancel() }
         _ = await service.nextMarker()
         try await giveEvents()
         try await waitUntil { await !received.events.isEmpty }

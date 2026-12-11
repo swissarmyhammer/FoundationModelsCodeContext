@@ -359,8 +359,9 @@ public actor CodeContextManager<Connection: LanguageServerConnection> {
     /// this package starts work: each context is stopped (see `CodeContext.stop()`), thus a
     /// folder event that the event source still delivers and a notification that a language
     /// server still sends start no flush, no index pass, no store write, no embed call and no LSP
-    /// call. A watcher flush that began before the shutdown has ended when this method returns
-    /// (see `CodeContext.stop()`).
+    /// call. A watcher flush that began before the shutdown has ended when this method returns,
+    /// and so has the folder watch of each context, unless the caller was cancelled (see
+    /// `CodeContext.stop()`).
     public func shutdown() async {
         for root in Array(contexts.keys) {
             await close(root: root)

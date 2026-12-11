@@ -43,23 +43,27 @@ final class FakeFileEventSource: FileEventSource, @unchecked Sendable {
 }
 
 /// Boxes `FakeFileEventSource`'s registered handler so a
-/// `FakeFileEventSubscription`'s `stop()` can clear it without needing a
+/// `FakeFileEventSubscription`'s `cancel()` can clear it without needing a
 /// back-reference to the (non-final-until-`stop`) source itself.
 ///
 /// `@unchecked Sendable`: `handler` is mutated only by `start(rootDirectory:
-/// handler:)` (assignment) and `stop()` (clearing to `nil`), and read only by
+/// handler:)` (assignment) and `cancel()` (clearing to `nil`), and read only by
 /// `emit(_:)` — a test drives these strictly sequentially (set up, emit
 /// zero or more events, tear down), never from concurrent tasks.
 private final class FakeFileEventHandlerBox: @unchecked Sendable {
     var handler: (@Sendable (RawFileEvent) async -> Void)?
 }
 
-/// `FakeFileEventSource`'s subscription handle: `stop()` clears the boxed
-/// handler so no further `emit(_:)` calls are delivered.
+/// `FakeFileEventSource`'s subscription handle: `cancel()` and `stop()` clear
+/// the boxed handler so no further `emit(_:)` calls are delivered.
 private struct FakeFileEventSubscription: FileEventSubscription {
     let box: FakeFileEventHandlerBox
 
-    func stop() {
+    func cancel() {
         box.handler = nil
+    }
+
+    func stop() async {
+        cancel()
     }
 }

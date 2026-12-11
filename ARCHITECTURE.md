@@ -31,6 +31,7 @@ After step 1 returns, no callback of this package starts work, also when FSEvent
 - A stopped `Watcher` ignores each event that its source still delivers, thus no debounce timer, no flush and no store write starts (`WatcherLateEventTests`). A stopped context also drops its watcher, and a nudge after the stop starts no index pass (`CodeContextLateEventTests`).
 - `LSPDaemon` closes the `LspSession` of each connection that it releases (`LspSession.close()`): the session takes no notification, writes no diagnostics, and ends each diagnostics subscription (`LspSupervisorLateNotificationTests`).
 - A watcher flush that began before the stop ends after the change of its current path (or after its compare of the whole workspace), and `CodeContext.stop()` returns only after that flush ended (`Watcher.stopAndWaitForFlush()`), thus no store write of the watcher runs after the stop returns (`WatcherStopDuringFlushTests`, `CodeContextLateEventTests`).
+- `CodeContext.stop()` returns only after the folder watch ended, thus the `FolderWatcher` of the host has no route for the root, also when the stop overtook a `watch(_:)` that was still starting (`FileEventSubscriptionStopTests`). `FileEventSubscription` has two ways to end: `stop() async` ends the watch and waits for its end, and `cancel()` does not wait, for a `deinit`. A cancel of the caller ends the wait, and the watch then ends with no further call.
 
 ## Line numbers start at 1 at the tool boundary
 

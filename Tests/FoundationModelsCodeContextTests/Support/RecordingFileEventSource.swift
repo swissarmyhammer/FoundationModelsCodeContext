@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModelsCodeContext
+import Synchronization
 
 /// The thread facts that a `RecordingFileEventSource` records at one
 /// `start(rootDirectory:handler:)` call.
@@ -12,8 +13,8 @@ struct FileEventSourceStartRecord: Sendable, Equatable {
 }
 
 /// A `FileEventSource` test double that records the thread of each
-/// `start(rootDirectory:handler:)` call and each `stop()` of its
-/// subscriptions. It never delivers an event.
+/// `start(rootDirectory:handler:)` call, and counts the subscriptions that
+/// ended. It never delivers an event.
 ///
 /// A gated source holds each `start` call until `openGate()`. Thus a test can
 /// do work while a start is not complete. The gate blocks the thread that
@@ -30,7 +31,7 @@ final class RecordingFileEventSource: FileEventSource, @unchecked Sendable {
     /// One record for each `start` call, in call order.
     private var records: [FileEventSourceStartRecord] = []
 
-    /// The number of `stop()` calls on the subscriptions of this source.
+    /// The number of subscriptions of this source that ended.
     private var stopCount = 0
 
     /// Holds each `start` call while the gate is closed. `nil` for a source
@@ -57,8 +58,8 @@ final class RecordingFileEventSource: FileEventSource, @unchecked Sendable {
         lock.withLock { records }
     }
 
-    /// The number of `stop()` calls on the subscriptions of this source up to
-    /// now.
+    /// The number of subscriptions of this source that a `cancel()` or a
+    /// `stop()` ended up to now.
     var stoppedSubscriptionCount: Int {
         lock.withLock { stopCount }
     }
@@ -74,7 +75,7 @@ final class RecordingFileEventSource: FileEventSource, @unchecked Sendable {
     /// - Parameters:
     ///   - rootDirectory: Not used. The source watches nothing.
     ///   - handler: Not used. The source delivers no event.
-    /// - Returns: A subscription whose `stop()` this source counts.
+    /// - Returns: A subscription whose end this source counts.
     func start(
         rootDirectory: URL,
         handler: @escaping @Sendable (RawFileEvent) async -> Void
@@ -89,18 +90,38 @@ final class RecordingFileEventSource: FileEventSource, @unchecked Sendable {
         return RecordingFileEventSubscription(source: self)
     }
 
-    /// Counts one `stop()` call on a subscription of this source.
+    /// Counts the end of one subscription of this source.
     fileprivate func recordStop() {
         lock.withLock { stopCount += 1 }
     }
 }
 
-/// The subscription of a `RecordingFileEventSource`. `stop()` tells the source.
-private struct RecordingFileEventSubscription: FileEventSubscription {
-    /// The source that counts each `stop()` call.
-    let source: RecordingFileEventSource
+/// The subscription of a `RecordingFileEventSource`. The first `cancel()` or
+/// `stop()` tells the source that the subscription ended.
+private final class RecordingFileEventSubscription: FileEventSubscription {
+    /// The source that counts the end of this subscription.
+    private let source: RecordingFileEventSource
 
-    func stop() {
-        source.recordStop()
+    /// `true` after the first `cancel()` or `stop()`.
+    private let isEnded = Mutex(false)
+
+    /// Makes a subscription of `source` that did not end.
+    /// - Parameter source: The source that counts the end.
+    init(source: RecordingFileEventSource) {
+        self.source = source
+    }
+
+    func cancel() {
+        let wasEnded = isEnded.withLock { isEnded in
+            defer { isEnded = true }
+            return isEnded
+        }
+        if !wasEnded {
+            source.recordStop()
+        }
+    }
+
+    func stop() async {
+        cancel()
     }
 }

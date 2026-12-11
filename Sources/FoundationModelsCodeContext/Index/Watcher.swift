@@ -48,9 +48,21 @@ public struct RawFileEvent: Sendable, Hashable {
 
 /// A handle to a live subscription started by
 /// `FileEventSource.start(rootDirectory:handler:)`.
+///
+/// A subscription has two ways to end. `stop()` ends the watch and waits for its end.
+/// `cancel()` asks for the end and does not wait, for a caller that cannot wait, for example a
+/// `deinit`. Each of them is safe to call more than once, and in each order.
 public protocol FileEventSubscription: Sendable {
-    /// Stops delivering events and releases any underlying resources.
-    func stop()
+    /// Asks the watch to end, and returns at once. The watch can still run when this method
+    /// returns, and it ends with no further call.
+    func cancel()
+
+    /// Ends the watch, as `cancel()`, and returns after the watch ended: the source then holds
+    /// no resource of the watch, and calls its handler no more.
+    ///
+    /// The method also returns when the task of the caller is cancelled. Then the watch can
+    /// still run, and it ends with no further call.
+    func stop() async
 }
 
 /// Abstraction over a live filesystem-change notification stream.
@@ -61,7 +73,7 @@ public protocol FileEventSubscription: Sendable {
 /// implementation.
 public protocol FileEventSource: Sendable {
     /// Begins delivering raw filesystem-change events under `rootDirectory`
-    /// to `handler`, until the returned subscription's `stop()` is called.
+    /// to `handler`, until the returned subscription's `cancel()` or `stop()` is called.
     ///
     /// - Parameters:
     ///   - rootDirectory: The directory to watch, recursively.
@@ -69,7 +81,7 @@ public protocol FileEventSource: Sendable {
     ///     test source can await full delivery before returning from its
     ///     own synthetic `emit(_:)` call, instead of racing a
     ///     fire-and-forget dispatch.
-    /// - Returns: A subscription whose `stop()` ends the watch.
+    /// - Returns: A subscription whose `cancel()` and `stop()` end the watch.
     func start(rootDirectory: URL, handler: @escaping @Sendable (RawFileEvent) async -> Void) -> any FileEventSubscription
 }
 
@@ -120,7 +132,8 @@ public protocol FileEventSource: Sendable {
 /// checkout) does not stop that flush. The flushes run one after the other.
 /// A stop ends a flush after the change of its current path (a compare of
 /// the whole workspace is one step, thus it ends after that compare), and
-/// `stopAndWaitForFlush()` waits for that end.
+/// `stopAndWaitForFlush()` waits for that end and for the end of the watch of
+/// the event source.
 ///
 /// When a write of a path fails, the watcher logs a warning and puts the
 /// change back in the pending batch for the next flush, if no newer event
@@ -172,9 +185,9 @@ public actor Watcher {
         /// No subscription: before `start()`, and after `stop()`.
         case idle
 
-        /// A `start()` call waits for `eventSource` to start. The payload is the number of that
-        /// call, from `startCallCount`.
-        case starting(call: Int)
+        /// A `start()` call waits for `eventSource` to start. The payload stands for the
+        /// subscription that the source did not return yet.
+        case starting(PendingFileEventSubscription)
 
         /// The subscription delivers events.
         case running(any FileEventSubscription)
@@ -185,6 +198,19 @@ public actor Watcher {
                 return nil
             }
             return subscription
+        }
+
+        /// The subscription that a stop must end: the pending one of `.starting`, the one of
+        /// `.running`, or `nil` for `.idle`.
+        var subscriptionToEnd: (any FileEventSubscription)? {
+            switch self {
+            case .idle:
+                nil
+            case .starting(let pending):
+                pending
+            case .running(let subscription):
+                subscription
+            }
         }
     }
 
@@ -201,10 +227,9 @@ public actor Watcher {
         return true
     }
 
-    /// The number of `start()` calls that started `eventSource` up to now. A `start()` call
-    /// compares its number with `subscriptionState` when the source returns, thus it knows if
-    /// `stop()` ran during the start.
-    private var startCallCount = 0
+    /// Each subscription that `stop()` cancelled. A watch can still run after its cancel, thus
+    /// `stopAndWaitForFlush()` waits for each of them, also for one of an earlier `stop()`.
+    private var cancelledSubscriptions: [any FileEventSubscription] = []
 
     /// The maximum number of writes of one change. After this number of
     /// failed writes, the watcher drops the change.
@@ -367,20 +392,21 @@ public actor Watcher {
     ///
     /// Safe to call more than once; a call while the watcher starts or
     /// watches is a no-op. When `stop()` runs before the source returns, this
-    /// method stops the subscription that the source returns.
+    /// method cancels the subscription that the source returns.
     public func start() async {
         guard case .idle = subscriptionState else {
             return
         }
-        startCallCount += 1
-        let call = startCallCount
-        subscriptionState = .starting(call: call)
+        let pending = PendingFileEventSubscription()
+        subscriptionState = .starting(pending)
 
         await pathFilter.reload()
         let subscription = await startEventSource()
+        pending.arrive(subscription)
 
-        guard case .starting(call: call) = subscriptionState else {
-            subscription.stop()
+        // A `stop()` during the waits changed the state, and a later `start()` has its own
+        // pending subscription. `arrive(_:)` then cancelled this subscription.
+        guard case .starting(let current) = subscriptionState, current === pending else {
             return
         }
         subscriptionState = .running(subscription)
@@ -411,14 +437,18 @@ public actor Watcher {
     ///
     /// A flush that runs ends after the change of its current path (or after
     /// its compare of the whole workspace): it changes no further path, puts no failed change back, and does not call
-    /// `nudgeWorkers`. This method does not wait for that end;
+    /// `nudgeWorkers`. The method cancels the subscription to the event source.
+    /// It does not wait for the end of that flush or of that watch;
     /// `stopAndWaitForFlush()` does.
     ///
     /// Safe to call more than once, and safe to call without a prior
-    /// `start()`. A call while `start()` waits for the source makes that
-    /// `start()` stop the subscription that the source returns.
+    /// `start()`. A call while `start()` waits for the source cancels the
+    /// subscription that the source returns.
     public func stop() {
-        subscriptionState.runningSubscription?.stop()
+        if let subscription = subscriptionState.subscriptionToEnd {
+            subscription.cancel()
+            cancelledSubscriptions.append(subscription)
+        }
         subscriptionState = .idle
         debounceTask?.cancel()
         debounceTask = nil
@@ -427,19 +457,27 @@ public actor Watcher {
         failedTreeCompareCount = 0
     }
 
-    /// Stops watching, as `stop()`, and then waits until the flush that runs, if one runs, ends.
+    /// Stops watching, as `stop()`, and then waits until the watch of the event source ended
+    /// (see `FileEventSubscription.stop()`), and until the flush that runs, if one runs, ends.
+    ///
+    /// The wait for the watch also covers a `start()` that still waits for the source. It ends
+    /// when the task of the caller is cancelled. The wait for the flush does not, thus no store
+    /// write of the watcher runs after this method returns.
     ///
     /// A flush that the stop overtakes changes no further path of its batch and does not call
     /// `nudgeWorkers` (see `flushPendingWork()`), thus the wait ends after at most the change of
-    /// one path, or after the compare of the whole workspace that runs. `CodeContext.stop()` calls this method, thus no store write of the watcher runs
-    /// after that stop returns.
+    /// one path, or after the compare of the whole workspace that runs. `CodeContext.stop()` calls
+    /// this method.
     func stopAndWaitForFlush() async {
         stop()
+        for subscription in cancelledSubscriptions {
+            await subscription.stop()
+        }
         await flushTask?.value
     }
 
     deinit {
-        subscriptionState.runningSubscription?.stop()
+        subscriptionState.subscriptionToEnd?.cancel()
         debounceTask?.cancel()
     }
 
@@ -862,16 +900,19 @@ public final class FSEventsFileEventSource: FileEventSource {
     /// - Parameters:
     ///   - rootDirectory: The directory to watch, recursively.
     ///   - handler: Gets each event, in the order of the batches.
-    /// - Returns: A subscription whose `stop()` ends the watch.
+    /// - Returns: A subscription whose `stop()` returns after the `FolderWatcher`
+    ///   has no route for the watch.
     public func start(
         rootDirectory: URL,
         handler: @escaping @Sendable (RawFileEvent) async -> Void
     ) -> any FileEventSubscription {
         let watcher = watcher
+        let watchEnd = CancellableWaiters(false) { hasEnded in hasEnded }
         let delivery = Task {
             await Self.deliverChanges(of: rootDirectory, watcher: watcher, to: handler)
+            watchEnd.update { hasEnded in hasEnded = true }
         }
-        return FolderWatchSubscription(delivery: delivery)
+        return FolderWatchSubscription(delivery: delivery, watchEnd: watchEnd)
     }
 
     /// Watches `rootDirectory` and gives the events of each batch to
@@ -914,13 +955,27 @@ public final class FSEventsFileEventSource: FileEventSource {
     }
 }
 
-/// The subscription of an `FSEventsFileEventSource`: `stop()` cancels the
+/// The subscription of an `FSEventsFileEventSource`: `cancel()` cancels the
 /// task that delivers the events, and that task stops the watch.
+///
+/// A `FolderWatcher.watch(_:)` call does not end at a cancel. A cancel during
+/// that call thus ends the watch only after the call returns, and `stop()`
+/// waits for it.
 private struct FolderWatchSubscription: FileEventSubscription {
     /// The task that watches the root and delivers the events.
     let delivery: Task<Void, Never>
 
-    func stop() {
+    /// `true` after `delivery` stopped the watch, or could not start it. A
+    /// plain `await delivery.value` does not return at a cancel of the caller,
+    /// thus `stop()` waits here.
+    let watchEnd: CancellableWaiters<Bool>
+
+    func cancel() {
         delivery.cancel()
+    }
+
+    func stop() async {
+        cancel()
+        await watchEnd.wait()
     }
 }

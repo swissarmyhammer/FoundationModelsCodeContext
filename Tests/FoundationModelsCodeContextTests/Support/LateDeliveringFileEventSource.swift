@@ -3,11 +3,11 @@ import FoundationModelsCodeContext
 import Synchronization
 
 /// A `FileEventSource` test double whose subscription still delivers an event
-/// after its `stop()`, as FSEvents can deliver a batch late, while a process
+/// after its end, as FSEvents can deliver a batch late, while a process
 /// exits.
 ///
-/// `start(rootDirectory:handler:)` keeps the handler. A `stop()` of the
-/// subscription does not remove it, thus `deliverLateEvent(_:)` still reaches
+/// `start(rootDirectory:handler:)` keeps the handler. A `cancel()` or a
+/// `stop()` of the subscription does not remove it, thus `deliverLateEvent(_:)` still reaches
 /// the watcher after the stop.
 final class LateDeliveringFileEventSource: FileEventSource {
     /// The handler of the last `start(rootDirectory:handler:)` call, or `nil`
@@ -22,7 +22,8 @@ final class LateDeliveringFileEventSource: FileEventSource {
     /// - Parameters:
     ///   - rootDirectory: Not used. The source watches nothing.
     ///   - handler: Gets each event that the test delivers.
-    /// - Returns: A subscription whose `stop()` does not remove `handler`.
+    /// - Returns: A subscription whose `cancel()` and `stop()` do not remove
+    ///   `handler`.
     func start(
         rootDirectory: URL,
         handler: @escaping @Sendable (RawFileEvent) async -> Void
@@ -41,9 +42,11 @@ final class LateDeliveringFileEventSource: FileEventSource {
     }
 }
 
-/// The subscription of a `LateDeliveringFileEventSource`: `stop()` does
-/// nothing, thus the source continues to deliver, as a stream that delivers
+/// The subscription of a `LateDeliveringFileEventSource`: `cancel()` and
+/// `stop()` do nothing, thus the source continues to deliver, as a stream that delivers
 /// one more batch after its stop.
 private struct LateDeliveringFileEventSubscription: FileEventSubscription {
-    func stop() {}
+    func cancel() {}
+
+    func stop() async {}
 }

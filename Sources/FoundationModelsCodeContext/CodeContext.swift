@@ -583,6 +583,11 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// flush that began before the stop ends after the change of its current path (or after its
     /// compare of the whole workspace), and this method returns only after that flush ended (see
     /// `Watcher.stopAndWaitForFlush()`), thus no store write of the watcher runs after it returns.
+    /// This method also returns only after the watch of the event source ended (see
+    /// `FileEventSubscription.stop()`): with `FSEventsFileEventSource`, the host's `FolderWatcher`
+    /// then has no route for the root of this context, also when this call overtook the start of
+    /// that watch. A cancel of the caller ends the wait for the watch, and the watch then ends
+    /// with no further call.
     /// No index pass starts while this method runs, also when the index loop or a
     /// `rebuildIndex(layer:)` call requests one (see `requestIndexPass()`), thus no store write of
     /// an index pass runs after it returns.
