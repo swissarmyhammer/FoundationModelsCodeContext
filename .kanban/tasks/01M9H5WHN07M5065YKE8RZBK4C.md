@@ -56,8 +56,24 @@ comments:
     - files: Sources/FoundationModelsCodeContext/Index/Watcher.swift, Tests/FoundationModelsCodeContextTests/{FSEventsFileEventSourceTests,FileEventSubscriptionStopTests}.swift, Tests/FoundationModelsCodeContextTests/Support/StopSignallingFileEventSource.swift, IntegrationTests/Tests/FoundationModelsCodeContextIntegrationTests/RealFSEventsWatcherTests.swift
     - next: /review (not committed; card stays in doing)
   timestamp: 2026-12-11T00:19:03.268841+00:00
-position_column: doing
-position_ordinal: '8280'
+- actor: claude-code
+  id: 01m9h7resat0e3mc9f5zabpt0y
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (commit 6d675b6); counts: 0 findings, 0 confirmed, 1 refuted, 0 failed, 7 attempted. 5 files reviewed; 2 `.kanban/` files excluded by .reviewignore. Both prior findings are checked.
+    - next: none; card moved to done
+  timestamp: 2026-12-11T00:23:58.506201+00:00
+- actor: claude-code
+  id: 01m9h7rnz4rsp84s3h1wm31wwd
+  text: |-
+    ### finish iteration 2 — clean
+    - implement: changed — 5 files
+    - test: green — 1411 unit, 25 integration, lint clean
+    - commit: 6d675b6
+    - review: clean — 0 findings; card is done
+  timestamp: 2026-12-11T00:24:05.860603+00:00
+position_column: done
+position_ordinal: ffbb80
 title: '`FileEventSubscription` stop waits until the folder watch has ended'
 ---
 Asked by ACPAgent (foundationmodelsacpagent-76, 2026-12-10): a session close can return while the code context still watches its folder.
