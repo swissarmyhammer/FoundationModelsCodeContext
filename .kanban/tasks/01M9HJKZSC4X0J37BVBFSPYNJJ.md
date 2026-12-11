@@ -13,8 +13,24 @@ comments:
     - evidence: 2 files — Sources/FoundationModelsCodeContext/Index/Store.swift, Tests/FoundationModelsCodeContextTests/StoreTests.swift; both have no diff against 352dbeb. RED: `aWriteWaitsForTheLockOfAnotherConnection` read busy_timeout 0, not 10000. GREEN: it passes. `swift test --force-resolved-versions`: 1412 tests in 125 suites passed, only the allowed mlx-swift_Cmlx warning. IntegrationTests package not run. Both Package.resolved files unchanged. Not committed.
     - next: /review
   timestamp: 2026-12-11T03:36:22.562550+00:00
-position_column: doing
-position_ordinal: '8280'
+- actor: claude-code
+  id: 01m9hk0kgw04q1bz9z4mm8h5dd
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (df70776): 0 findings, 0 confirmed, 0 refuted; 7 attempted, 0 failed, 0 skipped. 2 files reviewed; 4 `.kanban/` files excluded by .reviewignore. No prior findings sections on the card.
+    - next: none; moved to done
+  timestamp: 2026-12-11T03:40:39.836317+00:00
+- actor: claude-code
+  id: 01m9hk0w5ss44bm8p8ajrb15b4
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — Store.swift, StoreTests.swift
+    - test: green — 1412 unit, 25 integration, lint clean
+    - commit: df70776
+    - review: clean — 0 findings; card is done
+  timestamp: 2026-12-11T03:40:48.697729+00:00
+position_column: done
+position_ordinal: ffbd80
 title: Opening a `Store` fails with `database is locked` while another connection holds the lock
 ---
 ## Cause
