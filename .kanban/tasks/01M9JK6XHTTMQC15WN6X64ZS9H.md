@@ -19,8 +19,24 @@ comments:
     - public API: added `CodeContextGraph.executableSchema: GraphQLSchema?`. Nothing removed or re-signed.
     - next: /review. Not committed.
   timestamp: 2026-12-11T13:11:27.835005+00:00
-position_column: doing
-position_ordinal: '80'
+- actor: claude-code
+  id: 01m9jm1skve3rgpsve1ag4grte
+  text: |-
+    ### review — clean
+    - evidence: `review sha HEAD~1..HEAD` (commit bb69ecc): findings 0, confirmed 0, refuted 1, attempted 7, failed 0. No file:line findings. 2 files reviewed; not reviewed: Package.resolved, IntegrationTests/Package.resolved (no validator matches), 2 .kanban/ files (.reviewignore).
+    - next: moved to done. Board changes are not committed or pushed.
+  timestamp: 2026-12-11T13:18:01.851253+00:00
+- actor: claude-code
+  id: 01m9jm1zxcmeer1d71gfy2cmah
+  text: |-
+    ### finish iteration 1 — clean
+    - implement: changed — Extras pin 2c23d200, executableSchema gate, tests
+    - test: green — 1440 unit, 25 integration with pylsp (0 skipped; the implement run's 3 skips were a missing PATH), lint clean, both examples
+    - commit: bb69ecc
+    - review: clean — 0 findings; card is done
+  timestamp: 2026-12-11T13:18:08.300872+00:00
+position_column: done
+position_ordinal: ffc380
 title: 'Security: pin Extras 2c23d200 (repeated-operation crash, gate bypasses) and fix the breaks'
 ---
 From the coordinator (swissarmyhammer-4e, 2026-12-11). Extras main 2c23d2006987e871c00cb588a2efa89b07745b4a refuses at the door a GraphQL document with the same operation written several times (it SIGTRAPped GraphQL 4.4.0's validate; a model's text can send it) and duplicate operation or fragment names. It also brings the gate step of c4841c74: /tmp/sah-shared/extras-gate-fix-c4841c7.md.
