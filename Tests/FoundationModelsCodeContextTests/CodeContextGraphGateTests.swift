@@ -43,6 +43,17 @@ struct CodeContextGraphGateTests {
     /// The times that a document writes its one operation.
     private static let repetitions = 3
 
+    // MARK: - The endpoints of a host
+
+    /// An endpoint of the package that a host builds its gate from.
+    enum HostEndpoint: CaseIterable {
+        /// The endpoint over the operations of a code context.
+        case live
+
+        /// The endpoint of the schema-only group, with no context.
+        case schemaOnly
+    }
+
     // MARK: - Origins
 
     /// A caller of the direct door whose origin the gate knows.
@@ -372,16 +383,21 @@ struct CodeContextGraphGateTests {
         #expect(await spy.rebuilds.value == 1)
     }
 
-    /// A call that relies on a default of the schema passes the gate that a
-    /// host builds from the endpoint.
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func aCallThatReliesOnASchemaDefaultPassesTheGateOfAHost() async throws {
-        let graph = try Self.graph(over: MutationSpyOperating())
+    /// A call that leaves out an optional input field with a default of the
+    /// schema passes the gate that a host builds from the endpoint, the
+    /// schema-only one and the live one.
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)), arguments: HostEndpoint.allCases)
+    func aCallThatReliesOnASchemaDefaultPassesTheGateOfAHost(hostEndpoint: HostEndpoint) async throws {
+        let endpoint: any GraphQLEndpoint =
+            switch hostEndpoint {
+            case .live: try Self.graph(over: MutationSpyOperating())
+            case .schemaOnly: try CodeContextGraph.schemaOnlyGroup().endpoint(nil)
+            }
 
         let denial = await GraphQLGate.check(
-            query: Self.defaultedDocument, variables: [:], operationName: nil, endpoint: graph,
-            schema: GraphQLGateSchema(endpoint: graph), viewer: CodeContextGraphTests.person, checks: [],
-            isChildRun: false, refusesUnknownCaller: true, nameHints: graph.nameHints)
+            query: Self.defaultedDocument, variables: [:], operationName: nil, endpoint: endpoint,
+            schema: GraphQLGateSchema(endpoint: endpoint), viewer: CodeContextGraphTests.person, checks: [],
+            isChildRun: false, refusesUnknownCaller: true, nameHints: endpoint.nameHints)
 
         #expect(denial == nil)
     }

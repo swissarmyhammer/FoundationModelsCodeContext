@@ -339,21 +339,14 @@ struct CodeContextGraphAPI: API {
         schema = try Self.makeSchema()
     }
 
-    /// The schema in SDL, built with no resolver: the same text as ``sdl``
-    /// of each engine.
-    ///
-    /// - Returns: The SDL.
-    /// - Throws: An error of the schema builder.
-    static func makeSDL() throws -> String {
-        printSchema(schema: try makeSchema().schema)
-    }
-
     /// Builds the schema. The schema needs the type of the root resolver,
-    /// not a resolver: a field reads its resolver at a call.
+    /// not a resolver: a field reads its resolver at a call. Thus
+    /// ``CodeContextGraph/schemaParts()`` builds the schema of each engine
+    /// with no `CodeContext`.
     ///
     /// - Returns: The schema.
     /// - Throws: An error of the schema builder.
-    private static func makeSchema() throws -> Graphiti.Schema<CodeContextGraphResolver, CodeContextGraphContext> {
+    static func makeSchema() throws -> Graphiti.Schema<CodeContextGraphResolver, CodeContextGraphContext> {
         try SchemaBuilder(CodeContextGraphResolver.self, CodeContextGraphContext.self)
             .addToolkitScalars()
             .addToolkitIDScalar()

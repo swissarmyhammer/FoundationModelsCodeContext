@@ -1,4 +1,5 @@
 import FoundationModelsExtras
+import GraphQL
 
 /// The parts of the `codeContext` endpoint and of its group `code` that need
 /// no `CodeContext`: the name, the version, the scope, the schema, the marks
@@ -21,6 +22,11 @@ struct CodeContextGraphSchemaParts: Sendable {
 
     /// The schema of the endpoint in SDL.
     let schema: String
+
+    /// The schema of the endpoint as built in Swift, from which ``schema`` is
+    /// printed. The gate of a host reads it, because the SDL does not hold
+    /// each default of it.
+    let executableSchema: GraphQLSchema
 
     /// The marks of the root fields and of the fields below them.
     let fieldMarks: GraphQLFieldMarks
@@ -46,8 +52,10 @@ extension CodeContextGraph {
     /// - Returns: The parts.
     /// - Throws: An error of the schema builder.
     static func schemaParts() throws -> CodeContextGraphSchemaParts {
-        CodeContextGraphSchemaParts(
+        let executableSchema = try CodeContextGraphAPI.makeSchema().schema
+        return CodeContextGraphSchemaParts(
             name: endpointName, version: schemaVersion, scope: endpointScope,
-            schema: try CodeContextGraphAPI.makeSDL(), fieldMarks: derivedFieldMarks(), nameHints: nameHints)
+            schema: printSchema(schema: executableSchema), executableSchema: executableSchema,
+            fieldMarks: derivedFieldMarks(), nameHints: nameHints)
     }
 }

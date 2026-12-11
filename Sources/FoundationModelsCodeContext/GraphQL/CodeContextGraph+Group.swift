@@ -356,9 +356,10 @@ extension CodeContextGraph {
     ///
     /// It opens no index and no store, starts no task, no language server
     /// and no watcher, and reads no file (``schemaParts()``). Its endpoint
-    /// is a `SchemaOnlyGraphQLEndpoint`, which gives the schema and refuses
-    /// each call with `STORE_NOT_BOUND`: the host binds the endpoint of the
-    /// folder of a session at the call with
+    /// is a `SchemaOnlyGraphQLEndpoint`, which gives the schema, in SDL and
+    /// as built in Swift (`executableSchema`, which the gate of a host reads),
+    /// and refuses each call with `STORE_NOT_BOUND`: the host binds the
+    /// endpoint of the folder of a session at the call with
     /// `GraphQLCatalogGroup.with(endpoint:)`.
     ///
     /// - Returns: The group.
@@ -367,7 +368,7 @@ extension CodeContextGraph {
         let parts = try schemaParts()
         let endpoint = SchemaOnlyGraphQLEndpoint(
             name: parts.name, version: parts.version, scope: parts.scope, schema: parts.schema,
-            fieldMarks: parts.fieldMarks, nameHints: parts.nameHints)
+            executableSchema: parts.executableSchema, fieldMarks: parts.fieldMarks, nameHints: parts.nameHints)
         return parts.group { _ in endpoint }
     }
 
