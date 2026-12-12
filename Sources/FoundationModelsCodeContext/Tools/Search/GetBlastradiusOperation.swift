@@ -18,20 +18,20 @@ import Operations
     exposure: .graphQL
 )
 internal struct GetBlastradiusOperation {
-    /// The file that changes, or the glob of the files that change. Not with
-    /// `scope`.
-    @Guide(description: ParameterGuide.blastRadiusFile)
-    @OperationParam(aliases: ["paths", "path", "filePath", "filename"])
-    var file: String?
+    /// The files that change, or the globs of the files that change: the
+    /// `paths` of the endpoint. Not with `scope`.
+    @Guide(description: ParameterGuide.blastRadiusPaths)
+    @OperationParam(aliases: ["file", "path", "filePath", "filename"])
+    var paths: [String]?
 
-    /// The symbol inside `file` that changes, or `nil` for all the symbols of
-    /// the file. Only for a `file` that is one path.
+    /// The symbol inside the file that changes, or `nil` for all the symbols
+    /// of the file. Only for one path that is not a glob.
     @Guide(description: ParameterGuide.graphSymbol)
     @OperationParam(aliases: ["name"])
     var symbol: String?
 
     /// The scope of the change: the working tree, or a commit or a range. Not
-    /// with `file`.
+    /// with `paths`.
     @Guide(description: ParameterGuide.blastRadiusScope)
     @OperationParam(aliases: ["mode", "sha", "ref", "commit", "revision", "range"])
     var scope: String?
@@ -70,31 +70,42 @@ extension GetBlastradiusOperation {
     /// `blastRadius(paths:maxHops:)` for a glob, or
     /// `blastRadius(scope:maxHops:)` for the working tree or a commit.
     ///
-    /// `file` and `scope` are the `paths` and the `scope` of the endpoint,
-    /// and the same rule reads them (`CodeContextGraphBlastRadiusTarget`): no
-    /// `file` and no `scope`, both of them, and a `symbol` for more than one
-    /// `file` that is a path, each give a corrective message, and the engine
-    /// call does not run.
+    /// `paths` and `scope` are the `paths` and the `scope` of the endpoint,
+    /// and the same rule reads them (`CodeContextGraphBlastRadiusTarget`),
+    /// each path as the endpoint reads it: no `paths` and no `scope`, both of
+    /// them, and a `symbol` for more than one path or a glob, each give a
+    /// corrective message, and the engine call does not run. A path that is
+    /// not in the session folder gives `INVALID_PATH`, and a `maxHops` below 1
+    /// does not reach the engine as a count: the engine clamps it.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<BlastRadius> {
+        let target: CodeContextGraphBlastRadiusTarget
+        do throws(CodeContextGraphError) {
+            target = try .resolve(paths: paths ?? [], symbol: symbol, scope: scope, in: context.root)
+        } catch {
+            return Self.refusal(of: error)
+        }
         let hops = maxHops ?? CodeContextDefaults.blastRadiusMaxHops
-        return try await ToolSupport.outcome(after: parsedTarget()) { target in
+        return try await ToolSupport.outcome {
             try await Self.run(target: target, maxHops: hops, on: context.operating)
         }
     }
 
-    /// Reads `file`, `symbol` and `scope` as the files that change.
+    /// Gives the outcome of a refusal of the one rule of the files that
+    /// change: the message of the endpoint for parameters that do not name
+    /// one set of files, or the shared code of a path that is not in the
+    /// session folder.
     ///
-    /// - Returns: `.value(_:)` with the target, or `.corrective(_:)` when the
-    ///   parameters do not name one set of changed files.
-    private func parsedTarget() -> ChoiceParse<CodeContextGraphBlastRadiusTarget> {
-        do {
-            return .value(try .resolve(paths: file.map { path in [path] } ?? [], symbol: symbol, scope: scope))
-        } catch {
-            return .corrective(error.message)
+    /// - Parameter error: The refusal.
+    /// - Returns: A corrective message for `INVALID_TARGET`, else the coded
+    ///   answer of the error.
+    private static func refusal(of error: CodeContextGraphError) -> ToolOutcome<BlastRadius> {
+        if case .invalidTarget(let problem) = error {
+            return .corrective(problem.message)
         }
+        return .coded(error)
     }
 }

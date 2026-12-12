@@ -47,6 +47,32 @@ comments:
     - gaps to note: no behaviour tests for the new `maxResults` caps of `find duplicates` and `search workspace_symbol`. Docs (docs/tools.md, ARCHITECTURE.md, skills) updated.
     - next: /review
   timestamp: 2026-12-12T12:46:52.087611+00:00
+- actor: claude-code
+  id: 01m9n598jb8jtf86kf4zkphcz4
+  text: |-
+    ### finish iteration 1 — findings
+    - implement: changed — 48 files
+    - test: green — swift test 1458 passed, 128 suites
+    - commit: 3850620
+    - review (reading, no sah review op): findings — see below
+
+    ## Review Findings (2026-12-12, reading review of 3850620)
+    - [x] `prefix(_:)` on a model-sent count crashes on a negative value: FindDuplicatesOperation.execute, SearchWorkspaceSymbolOperation.execute, QueryAstOperation.execute, SearchSymbolsOperation.matches(_:passing:most:) (~70-95). Reject maxResults/first < 1 with the same coded PageError (INVALID_PAGE_SIZE) as the endpoint, before any prefix; a tool test per operation for -1 and 0.
+    - [x] QueryAstOperation (matches(of:inFile:), execute) and GetBlastradiusOperation.parsedTarget skip the path normalization the endpoint does (`relativePath(of:)`, CodeContextGraphSchema.swift ~754-760; INVALID_PATH). Move it into one shared helper used by both surfaces; parity tests with an absolute path and a path outside the root for both operations.
+    - [x] GetBlastradiusOperation `file` (one String, alias paths) vs endpoint `paths: [String]`: make the tool parameter a list (`paths: [String]?`, aliases file, path, filePath, filename) passed to `resolve` unchanged; extend ToolEndpointParameterParityTests to compare list vs scalar shape.
+    - [x] FindDuplicatesOperation `first`/`maxResults` counts groups; the endpoint `first` counts deduplicated pairs. Same spelling must mean the same thing: cap the same pair list on both (shared helper) and test that tool and field return the same count for the same `first`.
+    - [x] Add behaviour tests that `maxResults` and the `first` alias cap results for find duplicates and search workspace_symbol (with the finding-1 edge cases); run swift test fresh and record counts on the card.
+  timestamp: 2026-12-12T12:57:41.195806+00:00
+- actor: claude-code
+  id: 01m9n6bstcsax50qjasbfk72jy
+  text: |-
+    ### implement — changed
+    - evidence: swift test fresh: 1490 tests, 129 suites, 0 failures; only the allowed mlx-swift_Cmlx "missing creator" warning. All 5 findings of the newest Review Findings comment ticked.
+    - cause removed across all operations: (1) one check `CodeContextGraphPaging.requireCount` (INVALID_PAGE_SIZE for a count < 1) before every model-sent count reaches the engine or a prefix: tool maxResults of get symbol, grep code, search symbols, query ast, find duplicates (also maxPerChunk), search workspace_symbol, get references, get implementations; topK of search code; and the endpoint topK and maxPerChunk (negative reached engine prefix there too). (2) one path rule `WorkspaceRoot.sessionPath(of:)` (resolver.relativePath delegates; tools use `CodeContextToolContext.sessionPath(of:)`, `CodeContextOperating.rootDirectory` added): position ops (via ToolSupport.outcome(in:), which now hands the normalized path to the call), list symbol, get code_actions, get diagnostics scope file, query ast, find duplicates, get blastradius; ToolSupport.outcome now codes CodeContextGraphError (INVALID_PATH). (3) get blastradius takes `paths: [String]?` (aliases file, path, filePath, filename); `CodeContextGraphBlastRadiusTarget.resolve(paths:symbol:scope:in:)` normalizes and resolves for both surfaces. (4) `FindDuplicatesOperation.pairs(of:)` is the one deduplicated pair list; tool and field cap it; the tool regroups kept pairs by source chunk. (5) tests: new ToolInputGuardTests (27 tests: -1 and 0 per op, absolute/outside paths for tool and endpoint, same pair count tool vs field, workspace_symbol cap) and the list-vs-scalar shape test in ToolEndpointParameterParityTests; SearchOperationsTests blastradius payloads updated to lists.
+    - schema: unchanged, golden not re-recorded (golden test passes). Docs updated: docs/tools.md, ARCHITECTURE.md. Shared parameter texts updated (file: absolute allowed; blastRadiusPaths).
+    - note for review: workspace_symbol cap behaviour is tested on `SearchWorkspaceSymbolOperation.capped` with synthetic symbols, because no fake server answers workspace/symbol in the tool fixture.
+    - next: /review (no commit made, tree uncommitted)
+  timestamp: 2026-12-12T13:16:32.972483+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW

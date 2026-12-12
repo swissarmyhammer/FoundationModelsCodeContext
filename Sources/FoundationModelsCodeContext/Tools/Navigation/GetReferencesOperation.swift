@@ -49,16 +49,18 @@ internal struct GetReferencesOperation {
 extension GetReferencesOperation {
     /// Calls `references(filePath:line:character:includeDeclaration:maxResults:)`.
     ///
-    /// `maxResults` goes to the engine as it is: the engine reads `nil` as
+    /// `maxResults` goes to the engine after the check of
+    /// `CodeContextGraphPaging.requireCount(_:)`: the engine reads `nil` as
     /// "give each result".
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<PositionedResult<ReferencesResult>> {
-        try await ToolSupport.outcome(in: context, file: file, line: line, character: character, symbol: symbol) { position in
-            try await context.operating.references(
-                filePath: file,
+        try await ToolSupport.outcome(in: context, file: file, line: line, character: character, symbol: symbol) { path, position in
+            try CodeContextGraphPaging.requireCount(maxResults)
+            return try await context.operating.references(
+                filePath: path,
                 line: position.line,
                 character: position.character,
                 includeDeclaration: includeDeclaration ?? CodeContextDefaults.referencesIncludeDeclaration,

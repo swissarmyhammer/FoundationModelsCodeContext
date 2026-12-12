@@ -128,4 +128,19 @@ enum CodeContextGraphPaging {
         let cursors = counted.items.map { item in PageCursor(id: id(item), orderValue: nil, list: list.key).text }
         return Page(items: counted.items, nextCursor: counted.nextCursor, cursors: cursors)
     }
+
+    /// Checks a count that a caller sent, before the count reaches a
+    /// `prefix`, a top-K or a cap: the page size of a list, `maxResults`,
+    /// `topK` and `maxPerChunk`, on the endpoint and in each tool operation.
+    /// The check is the check of the page size, so that one count below 1
+    /// gives one code (`INVALID_PAGE_SIZE`) on each surface.
+    ///
+    /// - Parameter count: The count that the caller sent, or `nil` when the
+    ///   caller left it out.
+    /// - Throws: `PageError.pageSizeBelowOne` for a count below 1.
+    static func requireCount(_ count: Int?) throws(PageError) {
+        guard count.map({ count in count >= 1 }) ?? true else {
+            throw .pageSizeBelowOne
+        }
+    }
 }

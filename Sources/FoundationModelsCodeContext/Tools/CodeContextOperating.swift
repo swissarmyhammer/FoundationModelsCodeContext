@@ -12,6 +12,9 @@ import FoundationModelsRanker
 /// operation gives each optional tool parameter as
 /// `value ?? CodeContextDefaults.<name>`.
 internal protocol CodeContextOperating: Sendable {
+    /// See `CodeContext.rootDirectory`.
+    var rootDirectory: URL { get }
+
     /// See `CodeContext.detectProjects()`.
     @discardableResult
     func detectProjects() async throws -> [DetectedProject]

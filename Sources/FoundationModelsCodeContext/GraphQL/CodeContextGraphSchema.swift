@@ -753,7 +753,23 @@ struct CodeContextGraphResolver: Sendable {
     ///   absolute path that is not in the folder, and a relative path that can
     ///   leave the folder.
     func relativePath(of path: String) throws -> String {
-        let relative = path.hasPrefix("/") ? root.relativePath(of: URL(fileURLWithPath: path)) : path
+        try root.sessionPath(of: path)
+    }
+}
+
+extension WorkspaceRoot {
+    /// Gives the path of a call relative to the session folder. The
+    /// endpoint and each tool operation that takes a path read it here, so
+    /// that one path means one file on each surface.
+    ///
+    /// - Parameter path: The path that the call sent: relative to the session
+    ///   folder, or absolute in it.
+    /// - Returns: The path relative to the session folder.
+    /// - Throws: `CodeContextGraphError.invalidPath` for an empty path, an
+    ///   absolute path that is not in the folder, and a relative path that can
+    ///   leave the folder.
+    func sessionPath(of path: String) throws(CodeContextGraphError) -> String {
+        let relative = path.hasPrefix("/") ? relativePath(of: URL(fileURLWithPath: path)) : path
         guard let relative, !relative.isEmpty, RelativePath.isSafeRelativePath(relative) else {
             throw CodeContextGraphError.invalidPath(path)
         }

@@ -43,7 +43,8 @@ extension SearchCodeOperation {
     /// hits, in the order of the selection model.
     ///
     /// The page has no `total`: the hits are the top of the rank, not each
-    /// chunk that matches.
+    /// chunk that matches. A `topK` below 1 gives `INVALID_PAGE_SIZE` before
+    /// the engine call.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The page, or a corrective message, or the shared code of a
@@ -51,6 +52,7 @@ extension SearchCodeOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<SearchCodePage> {
         try await ToolSupport.outcome {
+            try CodeContextGraphPaging.requireCount(topK)
             let count = topK ?? CodeContextDefaults.searchTopK
             let result = try await context.operating.searchCode(
                 query: query, topK: count, weights: CodeContextDefaults.searchWeights)

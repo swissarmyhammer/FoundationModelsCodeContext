@@ -40,10 +40,10 @@ struct SearchOperationsTests {
     /// The shared description of the `symbol` parameter.
     private static let symbolDescription =
         "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. "
-        + "For `get blastradius`: the name of a symbol inside `file`."
+        + "For `get blastradius`: the name of a symbol inside the one path of `paths`."
 
     /// The shared description of the `file` parameter.
-    private static let fileDescription = "A file path relative to the workspace root."
+    private static let fileDescription = "A file path relative to the workspace root, or absolute in it."
 
     /// The description of the `astQuery` parameter.
     private static let astQueryDescription =
@@ -137,7 +137,7 @@ struct SearchOperationsTests {
                     ),
                     (
                         GeneratedContent(properties: [
-                            "op": "get blastradius", "file": Self.fixtureFile, "symbol": "helper", "maxHops": 1,
+                            "op": "get blastradius", "file": [Self.fixtureFile], "symbol": "helper", "maxHops": 1,
                         ]),
                         try TestJSON.encodedText(radius)
                     ),
@@ -175,7 +175,7 @@ struct SearchOperationsTests {
                         try TestJSON.encodedText(graph)
                     ),
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureFile]),
+                        GeneratedContent(properties: ["op": "get blastradius", "file": [Self.fixtureFile]]),
                         try TestJSON.encodedText(radius)
                     ),
                     (
@@ -328,11 +328,11 @@ struct SearchOperationsTests {
             try await ToolTest.expectEachCall(
                 [
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureGlob]),
+                        GeneratedContent(properties: ["op": "get blastradius", "file": [Self.fixtureGlob]]),
                         try TestJSON.encodedText(radius)
                     ),
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "paths": Self.fixtureGlob]),
+                        GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.fixtureGlob]]),
                         try TestJSON.encodedText(radius)
                     ),
                 ],
@@ -350,7 +350,7 @@ struct SearchOperationsTests {
                 [
                     (
                         GeneratedContent(properties: [
-                            "op": "get blastradius", "paths": Self.fixtureFile, "symbol": "helper",
+                            "op": "get blastradius", "paths": [Self.fixtureFile], "symbol": "helper",
                         ]),
                         try TestJSON.encodedText(radius)
                     )
@@ -509,7 +509,7 @@ struct SearchOperationsTests {
     func getBlastradiusWithAFileAndAScopeGivesTheMessageOfTheEndpoint() async throws {
         try await Self.withIndexedTool { tool, _ in
             let output = try await tool.perform(
-                GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureFile, "scope": "working"])
+                GeneratedContent(properties: ["op": "get blastradius", "file": [Self.fixtureFile], "scope": "working"])
             )
 
             #expect(try ToolTest.decodedString(output) == CodeContextGraphError.invalidTarget(.pathsAndScope).message)
@@ -532,7 +532,7 @@ struct SearchOperationsTests {
                         ["Give symbol only with exactly one path"]
                     ),
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureGlob, "symbol": "helper"]),
+                        GeneratedContent(properties: ["op": "get blastradius", "file": [Self.fixtureGlob], "symbol": "helper"]),
                         ["Give symbol only with exactly one path"]
                     ),
                 ],
@@ -553,9 +553,9 @@ struct SearchOperationsTests {
                 (name: "symbol", expected: Self.symbolDescription),
                 (name: "file", expected: Self.fileDescription),
             ]
-            // `get blastradius` and `query ast` give `file` their own text, as `query ast` does for `astQuery`.
+            // `query ast` gives `file` its own text, as it does for `astQuery`.
             let ownTexts: [String: Set<String>] = [
-                "file": [ParameterGuide.blastRadiusFile, ParameterGuide.queryAstFile]
+                "file": [ParameterGuide.queryAstFile]
             ]
 
             for parameter in descriptions {

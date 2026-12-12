@@ -15,7 +15,9 @@ import Testing
 /// (``everyEndpointArgumentIsAToolSpelling()``), and each parameter of the
 /// operation is an argument of those fields, or a parameter that the endpoint
 /// reaches in another way and that ``endpointReachesInAnotherWay`` names
-/// (``everyToolParameterIsAnEndpointArgument()``).
+/// (``everyToolParameterIsAnEndpointArgument()``). A parameter and its
+/// argument also have one shape: a list in both, or a scalar in both
+/// (``everyToolParameterHasTheShapeOfItsEndpointArgument()``).
 struct ToolEndpointParameterParityTests {
     // MARK: - Constants
 
@@ -128,6 +130,36 @@ struct ToolEndpointParameterParityTests {
         return Set(try homes.flatMap { home in try arguments(at: home, in: schema) })
     }
 
+    /// The argument names of the endpoint at one coordinate whose type is a
+    /// list, and those whose type is a scalar.
+    ///
+    /// - Parameters:
+    ///   - coordinate: See ``endpointHomes``.
+    ///   - schema: The schema of the endpoint.
+    /// - Returns: The comparable names of the arguments that are lists, and of
+    ///   the arguments that are not.
+    private static func shapes(
+        at coordinate: String, in schema: GraphQLSchema
+    ) throws -> (lists: Set<String>, scalars: Set<String>) {
+        let parts = coordinate.split(separator: ".").map(String.init)
+        guard parts.count > 1 else {
+            return ([], Set(try arguments(at: coordinate, in: schema).map(normalized)))
+        }
+        let type = try #require(schema.typeMap[parts[0]] as? GraphQLObjectType)
+        let field = try #require(try type.fields()[parts[1]], "The endpoint has no field \(coordinate).")
+        let named = field.args.filter { name, _ in parts.count == 2 || name == parts[2] }
+        let lists = named.filter { _, argument in isList(argument.type) }.keys
+        return (Set(lists.map(normalized)), Set(named.keys.filter { !lists.contains($0) }.map(normalized)))
+    }
+
+    /// Whether a type of the endpoint is a list, with or without `!`.
+    private static func isList(_ type: GraphQLType) -> Bool {
+        if let required = type as? GraphQLNonNull {
+            return isList(required.ofType)
+        }
+        return type is GraphQLList
+    }
+
     // MARK: - Tests
 
     @Test
@@ -174,5 +206,27 @@ struct ToolEndpointParameterParityTests {
             }
         }
         #expect(missing == [])
+    }
+
+    /// A parameter of a tool operation and its argument of the endpoint have
+    /// one shape: a list in both, or a scalar in both. The endpoint takes
+    /// `paths` of `blastRadius` as a list, so the tool takes it as a list.
+    @Test
+    func everyToolParameterHasTheShapeOfItsEndpointArgument() throws {
+        let schema = try CodeContextGraph.schemaParts().executableSchema
+        let descriptors = Self.descriptors()
+        let differing = try Self.endpointHomes.keys.sorted().flatMap { opString -> [String] in
+            let shapes = try Self.endpointHomes[opString, default: []].map { home in try Self.shapes(at: home, in: schema) }
+            let lists = shapes.reduce(into: Set<String>()) { names, shape in names.formUnion(shape.lists) }
+            let scalars = shapes.reduce(into: Set<String>()) { names, shape in names.formUnion(shape.scalars) }
+            return try #require(descriptors[opString]).parameters.compactMap { parameter in
+                let spelled = Self.spellings(of: parameter)
+                let isListParameter: Bool
+                if case .array = parameter.type { isListParameter = true } else { isListParameter = false }
+                let mismatch = isListParameter ? !spelled.isDisjoint(with: scalars) : !spelled.isDisjoint(with: lists)
+                return mismatch ? "\(opString): \(parameter.name)" : nil
+            }
+        }
+        #expect(differing == [])
     }
 }

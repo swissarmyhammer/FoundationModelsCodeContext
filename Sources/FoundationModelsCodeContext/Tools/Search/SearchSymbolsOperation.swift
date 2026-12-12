@@ -60,7 +60,8 @@ extension SearchSymbolsOperation {
     /// Calls `searchSymbol(query:kind:maxResults:)` and gives one page of the
     /// matches, in the order of the engine.
     ///
-    /// A `filter` keeps the matches that pass it, before the cap of
+    /// A `maxResults` below 1 gives `INVALID_PAGE_SIZE` before the engine
+    /// call. A `filter` keeps the matches that pass it, before the cap of
     /// `maxResults`, as the argument `filter` of the `searchSymbols` query of
     /// the `codeContext` endpoint does.
     ///
@@ -71,6 +72,7 @@ extension SearchSymbolsOperation {
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<Page<SearchSymbolMatch>> {
         let parse = ToolSupport.parseOptionalChoice(kind, choices: Self.kindChoices, parameter: "kind")
         return try await ToolSupport.outcome(after: parse) { symbolKind in
+            try CodeContextGraphPaging.requireCount(maxResults)
             let most = maxResults ?? CodeContextDefaults.maxQueryResults
             let test = try CodeContextGraphResolver.filterText(filter).map { text in
                 try SearchQuery(parsing: text, timeZone: .current)

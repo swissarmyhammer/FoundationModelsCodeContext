@@ -100,12 +100,12 @@ internal enum PositionGuide {
 /// parameter.
 internal enum ParameterGuide {
     /// The description of `file` in the search operations (`Tools/Search/`).
-    static let file = "A file path relative to the workspace root."
+    static let file = "A file path relative to the workspace root, or absolute in it."
 
     /// The description of `file` in the navigation operations
     /// (`Tools/Navigation/`),
-    /// where `get diagnostics` also takes an absolute path or a glob.
-    static let navigationFile = file + " `get diagnostics` also accepts an absolute path or a glob."
+    /// where `get diagnostics` also takes a glob.
+    static let navigationFile = file + " `get diagnostics` also accepts a glob."
 
     /// The description of `query` in `get symbol`, `search symbols` and
     /// `search code`.
@@ -127,23 +127,23 @@ internal enum ParameterGuide {
     /// The description of `sha`, the commit of the scope `sha`.
     static let sha = "The commit of the scope sha: a commit name, or a `<from>..<to>` range."
 
-    /// The description of `file` in `get blastradius`: the `paths` of the
+    /// The description of `paths` in `get blastradius`: the `paths` of the
     /// `blastRadius` query of the `codeContext` endpoint.
-    static let blastRadiusFile =
-        "The file that changes, relative to the workspace root, or a glob of the files that change. Give `file` or `scope`."
+    static let blastRadiusPaths =
+        "The files that change: paths relative to the workspace root, or absolute in it, or globs. Give `paths` or `scope`."
 
     /// The description of `file` in `query ast`: the `path` of the `queryAst`
     /// query of the `codeContext` endpoint.
-    static let queryAstFile = "Only this file is queried: a path relative to the workspace root."
+    static let queryAstFile = "Only this file is queried: a path relative to the workspace root, or absolute in it."
 
     /// The description of `scope` in `get blastradius`: the changes of the
     /// working tree, or of a commit.
     static let blastRadiusScope =
-        "The changes to walk from: working (each file that the working tree changes), or a commit name, or a `<from>..<to>` range. Give `file` or `scope`."
+        "The changes to walk from: working (each file that the working tree changes), or a commit name, or a `<from>..<to>` range. Give `paths` or `scope`."
 
     /// The description of `symbol` in `get callgraph` and `get blastradius`.
     static let graphSymbol =
-        "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. For `get blastradius`: the name of a symbol inside `file`."
+        "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. For `get blastradius`: the name of a symbol inside the one path of `paths`."
 }
 
 /// The result of `ToolSupport.parseChoice(_:choices:parameter:)`.
@@ -316,15 +316,18 @@ internal enum ToolSupport {
     /// used.
     ///
     /// The model gives the line and the column from 1; `ToolCoordinates`
-    /// converts them to the 0-based position that `call` receives.
+    /// converts them to the 0-based position that `call` receives. The model
+    /// gives the file as the endpoint reads it (`CodeContextToolContext.sessionPath(of:)`),
+    /// and `call` receives the path relative to the session folder.
     ///
     /// - Parameters:
     ///   - context: The tool context.
-    ///   - file: The file of the position.
+    ///   - file: The file of the position, as the model gave it.
     ///   - line: The 1-based line that the model gave.
     ///   - character: The 1-based column that the model gave, or `nil`.
     ///   - symbol: The symbol name that the model gave, or `nil`.
-    ///   - call: The `CodeContext` call at the resolved, 0-based position.
+    ///   - call: The `CodeContext` call at the path relative to the session
+    ///     folder and the resolved, 0-based position.
     /// - Returns: The outcome of `call`, as in `outcome(of:)`.
     /// - Throws: The error that `call` threw, when the model cannot correct it.
     static func outcome<Success: Encodable & Sendable>(
@@ -333,28 +336,32 @@ internal enum ToolSupport {
         line: Int,
         character: Int?,
         symbol: String?,
-        of call: (ResolvedPosition) async throws -> Success
+        of call: (String, ResolvedPosition) async throws -> Success
     ) async throws -> ToolOutcome<PositionedResult<Success>> {
-        var position = await context.operating.resolvePosition(
-            filePath: file,
-            line: ToolCoordinates.zeroBased(line: line),
-            character: ToolCoordinates.zeroBased(character: character),
-            symbol: symbol
-        )
-        if let lineNote = ToolCoordinates.lineNote(line) {
-            let note = [lineNote, position.note].compactMap { $0 }.joined(separator: " ")
-            position = ResolvedPosition(line: position.line, character: position.character, note: note)
+        try await outcome {
+            let path = try context.sessionPath(of: file)
+            var position = await context.operating.resolvePosition(
+                filePath: path,
+                line: ToolCoordinates.zeroBased(line: line),
+                character: ToolCoordinates.zeroBased(character: character),
+                symbol: symbol
+            )
+            if let lineNote = ToolCoordinates.lineNote(line) {
+                let note = [lineNote, position.note].compactMap { $0 }.joined(separator: " ")
+                position = ResolvedPosition(line: position.line, character: position.character, note: note)
+            }
+            return PositionedResult(result: try await call(path, position), position: position)
         }
-        return try await outcome { PositionedResult(result: try await call(position), position: position) }
     }
 
     /// Runs one `CodeContext` call and gives its outcome.
     ///
     /// A recoverable `CodeContextError` becomes `.corrective(_:)` with the
     /// message of `correctiveMessage(for:)`. A `PageError` of a page that the
-    /// call cuts, and a `SearchQueryError` of a filter that does not parse,
-    /// become `.coded(_:)`, with their shared code. Each other error is
-    /// thrown again.
+    /// call cuts or of a count below 1, a `CodeContextGraphError` of a path
+    /// that is not in the session folder, and a `SearchQueryError` of a filter
+    /// that does not parse, become `.coded(_:)`, with their shared code. Each
+    /// other error is thrown again.
     ///
     /// - Parameter call: The `CodeContext` call.
     /// - Returns: `.success(_:)` with the result of `call`, or
@@ -367,6 +374,8 @@ internal enum ToolSupport {
         do {
             return .success(try await call())
         } catch let error as PageError {
+            return .coded(error)
+        } catch let error as CodeContextGraphError {
             return .coded(error)
         } catch let error as SearchQueryError {
             return .coded(error)

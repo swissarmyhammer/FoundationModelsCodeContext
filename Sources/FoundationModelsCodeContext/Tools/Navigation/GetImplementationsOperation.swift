@@ -48,14 +48,17 @@ internal struct GetImplementationsOperation {
 
 extension GetImplementationsOperation {
     /// Calls `implementations(filePath:line:character:includeSource:maxResults:)`.
+    /// A `maxResults` below 1 gives `INVALID_PAGE_SIZE` before the engine
+    /// call.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<PositionedResult<ImplementationsResult>> {
-        try await ToolSupport.outcome(in: context, file: file, line: line, character: character, symbol: symbol) { position in
-            try await context.operating.implementations(
-                filePath: file,
+        try await ToolSupport.outcome(in: context, file: file, line: line, character: character, symbol: symbol) { path, position in
+            try CodeContextGraphPaging.requireCount(maxResults)
+            return try await context.operating.implementations(
+                filePath: path,
                 line: position.line,
                 character: position.character,
                 includeSource: includeSource ?? CodeContextDefaults.includeSource,

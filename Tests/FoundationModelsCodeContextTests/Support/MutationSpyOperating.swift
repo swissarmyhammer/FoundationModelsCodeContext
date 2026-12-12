@@ -20,6 +20,10 @@ struct MutationSpyOperating: CodeContextOperating {
         case notGiven
     }
 
+    /// The session folder of the fake: the temporary folder. The fake has no
+    /// workspace there.
+    let rootDirectory = URL(fileURLWithPath: NSTemporaryDirectory())
+
     /// The number of calls of `stopLanguageServers()`.
     let stops = Counter()
 

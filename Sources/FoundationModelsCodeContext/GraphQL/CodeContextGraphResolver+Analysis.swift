@@ -18,19 +18,28 @@ enum CodeContextGraphBlastRadiusTarget: Equatable, Sendable {
 
     /// Reads the files that change from the paths, the symbol and the scope,
     /// which the field `blastRadius` and the tool operation `get blastradius`
-    /// both take.
+    /// both take. Each path is read as the session folder reads each path
+    /// (`WorkspaceRoot.sessionPath(of:)`) before the rule runs, so that one
+    /// path means one file on both surfaces.
     ///
     /// - Parameters:
-    ///   - paths: The paths that change, already checked, or none.
+    ///   - paths: The paths that the call sent, or none.
     ///   - symbol: The symbol that changes in the one path, or `nil`.
     ///   - scope: `working`, or a commit or a `<from>..<to>` range, or `nil`.
+    ///   - root: The session folder.
     /// - Returns: One path that is not a glob, with the symbol; several
-    ///   paths or a glob; or the scope `working` or a commit.
-    /// - Throws: `CodeContextGraphError.invalidTarget` for no path and no
+    ///   paths or a glob; or the scope `working` or a commit. Each path is
+    ///   relative to the session folder.
+    /// - Throws: `CodeContextGraphError.invalidPath` for a path that is not
+    ///   valid, and `CodeContextGraphError.invalidTarget` for no path and no
     ///   scope, for paths and a scope, and for a symbol with no single path.
     static func resolve(
-        paths: [String], symbol: String?, scope: String?
+        paths sent: [String], symbol: String?, scope: String?, in root: WorkspaceRoot
     ) throws(CodeContextGraphError) -> CodeContextGraphBlastRadiusTarget {
+        var paths: [String] = []
+        for path in sent {
+            paths.append(try root.sessionPath(of: path))
+        }
         switch (paths.first, scope) {
         case (nil, nil):
             throw .invalidTarget(.noTarget)
@@ -152,7 +161,7 @@ extension CodeContextGraphResolver {
     ///   `CodeContextGraphError.invalidPath` for a path that is not valid.
     func blastRadiusTarget(of arguments: CodeContextGraphBlastRadiusArguments) throws -> CodeContextGraphBlastRadiusTarget {
         try CodeContextGraphBlastRadiusTarget.resolve(
-            paths: try (arguments.paths ?? []).map(relativePath(of:)), symbol: arguments.symbol, scope: arguments.scope)
+            paths: arguments.paths ?? [], symbol: arguments.symbol, scope: arguments.scope, in: root)
     }
 
     /// Gives the files and the symbols of a blast radius of the engine.

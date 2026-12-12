@@ -187,11 +187,27 @@ is the name or an alias of a parameter of its operation:
 
 - `file` has the alias `path`, and `character` has the alias `column`, as the
   place arguments of the endpoint are named.
-- `get blastradius` takes `file` (alias `paths`), `symbol`, `scope` and
-  `maxHops`. `scope` is `working`, or a commit or a `<from>..<to>` range (the
-  aliases `sha`, `ref`, `commit`, `revision` and `range` name the same
-  parameter). `file` and `scope` are the `paths` and the `scope` of the
-  endpoint, and one rule reads them for the two.
+- `get blastradius` takes `paths`, a list (the aliases `file`, `path`,
+  `filePath` and `filename`), `symbol`, `scope` and `maxHops`. `scope` is
+  `working`, or a commit or a `<from>..<to>` range (the aliases `sha`, `ref`,
+  `commit`, `revision` and `range` name the same parameter). `paths` and
+  `scope` are the `paths` and the `scope` of the endpoint, and one rule reads
+  them for the two.
+- A path is read in one way on the two surfaces
+  (`WorkspaceRoot.sessionPath(of:)`): relative to the session folder, or
+  absolute in it. An empty path, an absolute path outside the folder and a
+  relative path with `..` give `INVALID_PATH`. This holds for each operation
+  that takes a file: the position operations, `list symbol`, `get code_actions`,
+  `get diagnostics` with the scope `file`, `query ast`, `find duplicates` and
+  `get blastradius`.
+- A count that the model sends (`maxResults`, `first`, `topK`, `maxPerChunk`)
+  must be 1 or more, else the answer is `INVALID_PAGE_SIZE`, before the count
+  reaches the engine. The check is `CodeContextGraphPaging.requireCount(_:)`,
+  and the endpoint makes the same check.
+- `first` and `maxResults` of `find duplicates` count pairs of near copies,
+  each pair one time (`FindDuplicatesOperation.pairs(of:)`), as `first` of the
+  field `findDuplicates` does. The tool groups the kept pairs by their source
+  chunk.
 - `search code` takes `topK`, `search symbols` takes `filter`, `kind` and
   `maxResults`, and `find duplicates` takes `file` (alias `path`),
   `minSimilarity`, `minChunkBytes` and `maxPerChunk`, as their fields do.

@@ -48,9 +48,9 @@ extension GetDefinitionOperation {
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<PositionedResult<DefinitionResult>> {
-        try await ToolSupport.outcome(in: context, file: file, line: line, character: character, symbol: symbol) { position in
+        try await ToolSupport.outcome(in: context, file: file, line: line, character: character, symbol: symbol) { path, position in
             try await context.operating.definition(
-                filePath: file,
+                filePath: path,
                 line: position.line,
                 character: position.character,
                 includeSource: includeSource ?? CodeContextDefaults.includeSource

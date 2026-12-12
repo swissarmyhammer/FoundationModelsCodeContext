@@ -59,23 +59,28 @@ extension QueryAstOperation {
     ///
     /// With a `file`, the engine call reads each match of the language, and
     /// the operation keeps the first `maxResults` matches of the file, so
-    /// that the cap counts the matches of the file only.
+    /// that the cap counts the matches of the file only. The `file` is read
+    /// as the endpoint reads its `path` (`CodeContextToolContext.sessionPath(of:)`),
+    /// and a `maxResults` below 1 gives `INVALID_PAGE_SIZE`, before the
+    /// engine call.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<QueryASTResult> {
         try await ToolSupport.outcome {
+            try CodeContextGraphPaging.requireCount(maxResults)
             let most = maxResults ?? CodeContextDefaults.queryASTMaxResults
+            let path = try file.map { file in try context.sessionPath(of: file) }
             let result = try await context.operating.queryAST(
                 language: language,
                 query: astQuery,
-                options: QueryASTOptions(maxResults: file == nil ? most : CodeContextGraphResolver.allMatches)
+                options: QueryASTOptions(maxResults: path == nil ? most : CodeContextGraphResolver.allMatches)
             )
-            guard file != nil else {
+            guard path != nil else {
                 return result
             }
-            let kept = Self.matches(of: result, inFile: file)
+            let kept = Self.matches(of: result, inFile: path)
             return QueryASTResult(
                 matches: Array(kept.prefix(most)), filesScanned: result.filesScanned,
                 truncated: result.truncated || kept.count > most)

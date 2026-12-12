@@ -110,6 +110,7 @@ extension CodeContextGraphResolver {
     func searchCode(
         context _: CodeContextGraphContext, arguments: CodeContextGraphSearchCodeArguments
     ) async throws -> Page<CodeContextGraphCodeMatch> {
+        try CodeContextGraphPaging.requireCount(arguments.topK)
         let result = try await operating.searchCode(
             query: arguments.query, topK: arguments.rankedCount, weights: CodeContextDefaults.searchWeights)
         return try CodeContextGraphPaging.uncountedPage(
@@ -153,6 +154,7 @@ extension CodeContextGraphResolver {
     func findDuplicates(
         context _: CodeContextGraphContext, arguments: CodeContextGraphDuplicatesArguments
     ) async throws -> Page<CodeContextGraphDuplicate> {
+        try CodeContextGraphPaging.requireCount(arguments.maxPerChunk)
         let file = try arguments.path.map(relativePath(of:))
         let result = try await operating.findDuplicates(
             file: file, minSimilarity: arguments.similarityFloor, minChunkBytes: arguments.chunkBytesFloor,
@@ -162,22 +164,19 @@ extension CodeContextGraphResolver {
             list: arguments.list(file: file))
     }
 
-    /// Gives each pair of near copies of the groups of the engine one time.
+    /// Gives each pair of near copies of the groups of the engine one time
+    /// (`FindDuplicatesOperation.pairs(of:)`).
     ///
     /// - Parameter groups: The groups of the engine: each chunk with its
     ///   near copies.
     /// - Returns: The pairs, in the order of the engine. A pair that an
     ///   earlier group gave from its other chunk is left out.
     func duplicatePairs(of groups: [DuplicateGroup]) -> [CodeContextGraphDuplicate] {
-        let pairs = groups.flatMap { group in
-            group.duplicates.map { copy in
-                CodeContextGraphDuplicate(
-                    similarity: copy.similarity, a: CodeContextGraphCodeMatch(group.source, resolver: self),
-                    b: CodeContextGraphCodeMatch(copy.chunk, resolver: self))
-            }
+        FindDuplicatesOperation.pairs(of: groups).map { pair in
+            CodeContextGraphDuplicate(
+                similarity: pair.copy.similarity, a: CodeContextGraphCodeMatch(pair.source, resolver: self),
+                b: CodeContextGraphCodeMatch(pair.copy.chunk, resolver: self))
         }
-        var seen: Set<Set<String>> = []
-        return pairs.filter { pair in seen.insert([pair.a.pageID, pair.b.pageID]).inserted }
     }
 
     /// Gives the graph symbol of each place of the index that starts a

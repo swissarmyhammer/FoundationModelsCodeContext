@@ -20,14 +20,15 @@ internal struct ListSymbolOperation {
 }
 
 extension ListSymbolOperation {
-    /// Calls `listSymbols(file:)`.
+    /// Calls `listSymbols(file:)`, with the file read as the endpoint reads
+    /// its `path` (`CodeContextToolContext.sessionPath(of:)`).
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<ListSymbolsResult> {
         try await ToolSupport.outcome {
-            try await context.operating.listSymbols(file: file)
+            try await context.operating.listSymbols(file: try context.sessionPath(of: file))
         }
     }
 }

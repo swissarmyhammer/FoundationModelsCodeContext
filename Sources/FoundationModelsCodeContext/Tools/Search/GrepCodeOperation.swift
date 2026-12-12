@@ -46,14 +46,16 @@ internal struct GrepCodeOperation {
 }
 
 extension GrepCodeOperation {
-    /// Calls `grepCode(pattern:languages:filePattern:maxResults:)`.
+    /// Calls `grepCode(pattern:languages:filePattern:maxResults:)`. A
+    /// `maxResults` below 1 gives `INVALID_PAGE_SIZE` before the engine call.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<GrepCodeResult> {
         try await ToolSupport.outcome {
-            try await context.operating.grepCode(
+            try CodeContextGraphPaging.requireCount(maxResults)
+            return try await context.operating.grepCode(
                 pattern: pattern,
                 languages: languages ?? CodeContextDefaults.grepLanguages,
                 filePattern: filePattern,

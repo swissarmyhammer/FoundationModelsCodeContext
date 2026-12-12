@@ -27,14 +27,16 @@ internal struct GetSymbolOperation {
 }
 
 extension GetSymbolOperation {
-    /// Calls `getSymbol(query:maxResults:)`.
+    /// Calls `getSymbol(query:maxResults:)`. A `maxResults` below 1 gives
+    /// `INVALID_PAGE_SIZE` before the engine call.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<GetSymbolResult> {
         try await ToolSupport.outcome {
-            try await context.operating.getSymbol(
+            try CodeContextGraphPaging.requireCount(maxResults)
+            return try await context.operating.getSymbol(
                 query: query,
                 maxResults: maxResults ?? CodeContextDefaults.maxQueryResults
             )

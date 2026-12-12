@@ -55,7 +55,8 @@ extension GetDiagnosticsOperation {
     ///
     /// The operation parses `scope` and `severity`. A name that no table holds,
     /// and a scope with no `file` or no `sha`, give a corrective message, and
-    /// the engine call does not run.
+    /// the engine call does not run. A file that is not in the session folder
+    /// gives `INVALID_PATH`.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
@@ -68,7 +69,7 @@ extension GetDiagnosticsOperation {
             let parse = ToolSupport.parseOptionalChoice(severity, choices: Self.severityChoices, parameter: "severity")
             return try await ToolSupport.outcome(after: parse) { lowestSeverity in
                 try await context.operating.diagnostics(
-                    scope: reportScope,
+                    scope: try Self.confined(reportScope, in: context),
                     severity: lowestSeverity ?? CodeContextDefaults.diagnosticsSeverity,
                     includeDependents: CodeContextDefaults.diagnosticsIncludeDependents,
                     settleWindow: CodeContextDefaults.diagnosticsSettleWindow,
@@ -77,6 +78,25 @@ extension GetDiagnosticsOperation {
                 )
             }
         }
+    }
+
+    /// Reads the file of a scope `file` as the endpoint reads the path of a
+    /// file (`CodeContextToolContext.sessionPath(of:)`); another scope has no
+    /// path.
+    ///
+    /// - Parameters:
+    ///   - scope: The scope of the call.
+    ///   - context: The tool context.
+    /// - Returns: `scope`, with a file path relative to the session folder.
+    /// - Throws: `CodeContextGraphError.invalidPath` for a file that is not in
+    ///   the session folder.
+    private static func confined(
+        _ scope: DiagnosticsScope, in context: CodeContextToolContext
+    ) throws(CodeContextGraphError) -> DiagnosticsScope {
+        guard case .file(let path) = scope else {
+            return scope
+        }
+        return .file(try context.sessionPath(of: path))
     }
 
     /// Parses `scope` and makes the scope of the engine call.

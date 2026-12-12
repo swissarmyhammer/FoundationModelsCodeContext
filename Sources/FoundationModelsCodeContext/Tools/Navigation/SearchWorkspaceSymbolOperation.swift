@@ -27,18 +27,30 @@ internal struct SearchWorkspaceSymbolOperation {
 }
 
 extension SearchWorkspaceSymbolOperation {
+    /// Keeps the first symbols of an engine result.
+    ///
+    /// - Parameters:
+    ///   - result: The engine result.
+    ///   - count: The most symbols to keep, from 1, or `nil` for each symbol.
+    /// - Returns: The result with the first `count` symbols, in their order.
+    static func capped(_ result: WorkspaceSymbolsResult, to count: Int?) -> WorkspaceSymbolsResult {
+        WorkspaceSymbolsResult(
+            symbols: Array(result.symbols.prefix(count ?? CodeContextGraphResolver.allMatches)),
+            notSupportedReason: result.notSupportedReason)
+    }
+
     /// Calls `workspaceSymbols(query:)` and keeps the first `maxResults`
-    /// symbols.
+    /// symbols. A `maxResults` below 1 gives `INVALID_PAGE_SIZE` before the
+    /// engine call, as the page size of the endpoint does.
     ///
     /// - Parameter context: The tool context.
-    /// - Returns: The engine result, or a corrective message.
+    /// - Returns: The engine result, or the shared code of a count that the
+    ///   call cannot keep.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<WorkspaceSymbolsResult> {
         try await ToolSupport.outcome {
-            let result = try await context.operating.workspaceSymbols(query: query)
-            return WorkspaceSymbolsResult(
-                symbols: Array(result.symbols.prefix(maxResults ?? CodeContextGraphResolver.allMatches)),
-                notSupportedReason: result.notSupportedReason)
+            try CodeContextGraphPaging.requireCount(maxResults)
+            return Self.capped(try await context.operating.workspaceSymbols(query: query), to: maxResults)
         }
     }
 }
