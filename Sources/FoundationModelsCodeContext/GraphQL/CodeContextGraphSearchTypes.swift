@@ -4,7 +4,7 @@ import Graphiti
 
 // The object types and the arguments of the search and analysis queries of
 // the `codeContext` endpoint: `searchSymbols`, `searchCode`,
-// `workspaceSymbols`, `grep`, `duplicates`, `queryAst` and `blastRadius`.
+// `workspaceSymbols`, `grep`, `findDuplicates`, `queryAst` and `blastRadius`.
 
 // MARK: - The edges of a place in the code
 
@@ -262,15 +262,75 @@ struct CodeContextGraphSearchSymbolsArguments: Codable, Sendable {
     /// `kind:function`, or `nil` for none.
     let filter: String?
 
+    /// The one kind of symbol to keep, or `nil` for each kind. The same as
+    /// the term `kind:<kind>` of the filter, and the `kind` of the tool
+    /// operation `search symbols`.
+    let kind: CodeContextGraphSymbolKind?
+
+    /// The most matches of the whole list, over all the pages, or `nil` for
+    /// no cap. The `maxResults` of the tool operation `search symbols`.
+    let maxResults: Int?
+
     /// The most items of the page, or `nil` for the default size.
     let first: Int?
 
     /// The cursor of the page before, or `nil` for the first page.
     let after: String?
+
+    /// The filter text that keeps only the symbols of ``kind``, in the one
+    /// filter syntax: the filter, and the term of the kind.
+    ///
+    /// - Returns: The text to parse, or `nil` for no filter and no kind.
+    var filterWithKind: String? {
+        let terms = [
+            CodeContextGraphResolver.filterText(filter),
+            kind.map { kind in "\(CodeContextGraphCatalogSymbol.kindKey):\(kind.rawValue.lowercased())" },
+        ].compactMap { term in term }
+        return terms.isEmpty ? nil : terms.joined(separator: " ")
+    }
+
+    /// The identity of the capped list, for its cursors: the field, the
+    /// query, the filter and the cap, each value that changes the set of the
+    /// matches.
+    ///
+    /// - Parameter cap: The most matches of the list.
+    /// - Returns: The identity of the list.
+    func list(cappedAt cap: Int) -> PageList {
+        PageList(
+            Self.fieldName,
+            parts: ["query=\(query)", "filter=\(filterWithKind ?? "")", "maxResults=\(cap)"])
+    }
 }
 
-/// The arguments of `Query.searchCode` and of `Query.workspaceSymbols`: a
-/// query and a page.
+/// The arguments of `Query.searchCode`: a query, the number of hits to rank,
+/// and a page.
+struct CodeContextGraphSearchCodeArguments: Codable, Sendable {
+    /// The text to search for.
+    let query: String
+
+    /// The number of hits to rank, over all the pages, or `nil` for the
+    /// default. The `topK` of the tool operation `search code`.
+    let topK: Int?
+
+    /// The most items of the page, or `nil` for the default size.
+    let first: Int?
+
+    /// The cursor of the page before, or `nil` for the first page.
+    let after: String?
+
+    /// The number of hits to rank: the argument, or the default.
+    var rankedCount: Int {
+        topK ?? CodeContextDefaults.searchTopK
+    }
+
+    /// The identity of the list, for its cursors: the field, the query and
+    /// the number of hits, each value that changes the set of the hits.
+    var list: PageList {
+        PageList(CodeContextGraphResolver.searchCodeField, parts: ["query=\(query)", "topK=\(rankedCount)"])
+    }
+}
+
+/// The arguments of `Query.workspaceSymbols`: a query and a page.
 struct CodeContextGraphQueryArguments: Codable, Sendable {
     /// The text to search for.
     let query: String
@@ -325,16 +385,24 @@ struct CodeContextGraphGrepArguments: Codable, Sendable {
     }
 }
 
-/// The arguments of `Query.duplicates`.
+/// The arguments of `Query.findDuplicates`.
 struct CodeContextGraphDuplicatesArguments: Codable, Sendable {
     /// The name of the field, and of its list in the identity of each cursor.
-    static let fieldName = "duplicates"
+    static let fieldName = "findDuplicates"
 
     /// The file whose chunks the search compares, or `nil` for each file.
     let path: String?
 
     /// The lowest similarity of a pair, or `nil` for the default.
     let minSimilarity: Double?
+
+    /// The smallest size, in bytes, of a chunk to compare, or `nil` for the
+    /// default.
+    let minChunkBytes: Int?
+
+    /// The most copies that the search keeps for one chunk, or `nil` for the
+    /// default.
+    let maxPerChunk: Int?
 
     /// The most items of the page, or `nil` for the default size.
     let first: Int?
@@ -347,14 +415,30 @@ struct CodeContextGraphDuplicatesArguments: Codable, Sendable {
         minSimilarity ?? CodeContextDefaults.duplicateMinSimilarity
     }
 
-    /// The identity of the list, for its cursors: the field, the file and
-    /// the lowest similarity, each value that changes the set of the pairs.
+    /// The smallest size of a chunk: the argument, or the default.
+    var chunkBytesFloor: Int {
+        minChunkBytes ?? CodeContextDefaults.duplicateMinChunkBytes
+    }
+
+    /// The most copies for one chunk: the argument, or the default.
+    var copiesPerChunk: Int {
+        maxPerChunk ?? CodeContextDefaults.duplicateMaxPerChunk
+    }
+
+    /// The identity of the list, for its cursors: the field, the file, the
+    /// lowest similarity, the smallest chunk and the copies for one chunk,
+    /// each value that changes the set of the pairs.
     ///
     /// - Parameter file: The relative path of the file, or `nil` for each
     ///   file.
     /// - Returns: The identity of the list.
     func list(file: String?) -> PageList {
-        PageList(Self.fieldName, parts: ["path=\(file ?? "")", "minSimilarity=\(similarityFloor)"])
+        PageList(
+            Self.fieldName,
+            parts: [
+                "path=\(file ?? "")", "minSimilarity=\(similarityFloor)", "minChunkBytes=\(chunkBytesFloor)",
+                "maxPerChunk=\(copiesPerChunk)",
+            ])
     }
 }
 

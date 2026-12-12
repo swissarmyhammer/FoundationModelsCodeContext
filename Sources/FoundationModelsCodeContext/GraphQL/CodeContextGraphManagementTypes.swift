@@ -3,8 +3,8 @@ import Graphiti
 
 // The object types, the enums and the input of the management part of the
 // `codeContext` endpoint: the queries `projects`, `status` and
-// `languageServers`, and the mutations `startLanguageServers`,
-// `stopLanguageServers` and `rebuildIndex`.
+// `lspStatus`, and the mutations `startLsp`,
+// `stopLsp` and `rebuildIndex`.
 
 // MARK: - Projects
 
@@ -315,4 +315,14 @@ struct CodeContextGraphRebuildIndexInput: Codable, Sendable {
 struct CodeContextGraphRebuildIndexArguments: Codable, Sendable {
     /// The input of the mutation.
     let input: CodeContextGraphRebuildIndexInput
+}
+
+/// The arguments of a field that gives one page and takes nothing else, for
+/// example `Query.projects`.
+struct CodeContextGraphPageArguments: Codable, Sendable {
+    /// The most items of the page, or `nil` for the default size.
+    let first: Int?
+
+    /// The cursor of the page before, or `nil` for the first page.
+    let after: String?
 }

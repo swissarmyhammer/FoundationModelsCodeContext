@@ -33,22 +33,31 @@ internal struct FindDuplicatesOperation {
     @Guide(description: "The maximum number of duplicates to give for one chunk.")
     @OperationParam(aliases: ["perChunk"])
     var maxPerChunk: Int?
+
+    /// The maximum number of groups, or `nil` for the default.
+    @Guide(description: "The maximum number of groups of duplicates to give: one group for each source chunk.")
+    @OperationParam(aliases: ["limit", "max", "first"])
+    var maxResults: Int?
 }
 
 extension FindDuplicatesOperation {
-    /// Calls `findDuplicates(file:minSimilarity:minChunkBytes:maxPerChunk:)`.
+    /// Calls `findDuplicates(file:minSimilarity:minChunkBytes:maxPerChunk:)`
+    /// and keeps the first `maxResults` groups.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<FindDuplicatesResult> {
         try await ToolSupport.outcome {
-            try await context.operating.findDuplicates(
+            let result = try await context.operating.findDuplicates(
                 file: file,
                 minSimilarity: minSimilarity ?? CodeContextDefaults.duplicateMinSimilarity,
                 minChunkBytes: minChunkBytes ?? CodeContextDefaults.duplicateMinChunkBytes,
                 maxPerChunk: maxPerChunk ?? CodeContextDefaults.duplicateMaxPerChunk
             )
+            return FindDuplicatesResult(
+                scope: result.scope, groups: Array(result.groups.prefix(maxResults ?? CodeContextGraphResolver.allMatches)),
+                sourceChunks: result.sourceChunks, comparedChunks: result.comparedChunks)
         }
     }
 }

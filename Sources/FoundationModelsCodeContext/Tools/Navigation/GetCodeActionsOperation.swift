@@ -25,7 +25,7 @@ internal struct GetCodeActionsOperation {
 
     /// The line where the range starts.
     @Guide(description: "The line where the range starts in the file. The first line is line 1.")
-    @OperationParam(aliases: ["fromLine", "startRow"])
+    @OperationParam(aliases: ["line", "fromLine", "startRow"])
     var startLine: Int
 
     /// The column where the range starts in its line.
@@ -33,7 +33,7 @@ internal struct GetCodeActionsOperation {
         description:
             "The column where the range starts in its line, in UTF-16 units. The first column is column 1; 0 also means the start of the line."
     )
-    @OperationParam(aliases: ["startColumn", "fromColumn"])
+    @OperationParam(aliases: ["column", "startColumn", "fromColumn"])
     var startCharacter: Int
 
     /// The line where the range ends.

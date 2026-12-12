@@ -457,21 +457,6 @@ struct NavigationOperationsTests {
     }
 
     @Test
-    func theDiagnosticsAndTheBlastRadiusGiveOneMessageForTheScopeFileWithNoFile() async throws {
-        try await Self.withIndexedTool { tool, context in
-            let search = try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context))
-            let diagnostics = try await tool.perform(
-                GeneratedContent(properties: ["op": "get diagnostics", "scope": "file"])
-            )
-            let blastRadius = try await search.perform(
-                GeneratedContent(properties: ["op": "get blastradius", "scope": "file"])
-            )
-
-            #expect(try ToolTest.decodedString(diagnostics) == (try ToolTest.decodedString(blastRadius)))
-        }
-    }
-
-    @Test
     func aGitFailureGivesTheCorrectiveOutput() async throws {
         try await Self.withIndexedTool { tool, _ in
             let workingTree = try await tool.perform(

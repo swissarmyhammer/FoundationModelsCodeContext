@@ -22,7 +22,7 @@ Use the `code` tool and the walks of the code graph in the `graphql` tool. The `
 ### 1. Get the status of the index
 
 ```graphql
-{ code { status { filesWalked filesParsed filesEmbedded filesLspIndexed isDrained } languageServers { command state } } }
+{ code { status { filesWalked filesParsed filesEmbedded filesLspIndexed isDrained } lspStatus { command state } } }
 ```
 
 Do not wait for the index. Use the results that the index has now. In the summary, say which layers were not complete.

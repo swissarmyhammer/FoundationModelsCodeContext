@@ -15,6 +15,42 @@ enum CodeContextGraphBlastRadiusTarget: Equatable, Sendable {
 
     /// The changes of the working tree, or of a commit.
     case scope(DiagnosticsScope)
+
+    /// Reads the files that change from the paths, the symbol and the scope,
+    /// which the field `blastRadius` and the tool operation `get blastradius`
+    /// both take.
+    ///
+    /// - Parameters:
+    ///   - paths: The paths that change, already checked, or none.
+    ///   - symbol: The symbol that changes in the one path, or `nil`.
+    ///   - scope: `working`, or a commit or a `<from>..<to>` range, or `nil`.
+    /// - Returns: One path that is not a glob, with the symbol; several
+    ///   paths or a glob; or the scope `working` or a commit.
+    /// - Throws: `CodeContextGraphError.invalidTarget` for no path and no
+    ///   scope, for paths and a scope, and for a symbol with no single path.
+    static func resolve(
+        paths: [String], symbol: String?, scope: String?
+    ) throws(CodeContextGraphError) -> CodeContextGraphBlastRadiusTarget {
+        switch (paths.first, scope) {
+        case (nil, nil):
+            throw .invalidTarget(.noTarget)
+        case (.some, .some):
+            throw .invalidTarget(.pathsAndScope)
+        case (nil, .some(let scope)):
+            guard symbol == nil else {
+                throw .invalidTarget(.symbolNeedsOnePath)
+            }
+            return .scope(scope == CodeContextGraphBlastRadiusArguments.workingScope ? .workingTree : .sha(scope))
+        case (.some(let path), nil):
+            if paths.count == 1, !GlobExpansion.isGlob(path) {
+                return .file(path, symbol: symbol)
+            }
+            guard symbol == nil else {
+                throw .invalidTarget(.symbolNeedsOnePath)
+            }
+            return .paths(paths)
+        }
+    }
 }
 
 /// Where the text of one chunk of `grep` is: in the text of its file, or in
@@ -81,7 +117,7 @@ extension CodeContextGraphResolver {
         } catch CodeContextError.query(let reason) {
             throw CodeContextGraphError.invalidASTQuery(reason)
         }
-        let kept = result.matches.filter { match in file.map { path in path == match.file } ?? true }
+        let kept = QueryAstOperation.matches(of: result, inFile: file)
         let texts = fileTexts(of: Set(kept.map(\.file)))
         return try CodeContextGraphPaging.page(
             of: kept.compactMap { match in texts[match.file].flatMap { text in astMatch(match, in: text) } },
@@ -100,16 +136,9 @@ extension CodeContextGraphResolver {
     func blastRadius(
         context _: CodeContextGraphContext, arguments: CodeContextGraphBlastRadiusArguments
     ) async throws -> CodeContextGraphBlastRadius {
-        let hops = arguments.maxHops ?? CodeContextDefaults.blastRadiusMaxHops
-        let radius: BlastRadius
-        switch try blastRadiusTarget(of: arguments) {
-        case .file(let path, let symbol):
-            radius = try await operating.blastRadius(file: path, symbol: symbol, maxHops: hops)
-        case .paths(let paths):
-            radius = try await operating.blastRadius(paths: paths, maxHops: hops)
-        case .scope(let scope):
-            radius = try await operating.blastRadius(scope: scope, maxHops: hops)
-        }
+        let radius = try await GetBlastradiusOperation.run(
+            target: blastRadiusTarget(of: arguments),
+            maxHops: arguments.maxHops ?? CodeContextDefaults.blastRadiusMaxHops, on: operating)
         return try await graphBlastRadius(of: radius)
     }
 
@@ -122,26 +151,8 @@ extension CodeContextGraphResolver {
     ///   scope, for paths and a scope, and for a symbol with no single path;
     ///   `CodeContextGraphError.invalidPath` for a path that is not valid.
     func blastRadiusTarget(of arguments: CodeContextGraphBlastRadiusArguments) throws -> CodeContextGraphBlastRadiusTarget {
-        let paths = try (arguments.paths ?? []).map(relativePath(of:))
-        switch (paths.first, arguments.scope) {
-        case (nil, nil):
-            throw CodeContextGraphError.invalidTarget(.noTarget)
-        case (.some, .some):
-            throw CodeContextGraphError.invalidTarget(.pathsAndScope)
-        case (nil, .some(let scope)):
-            guard arguments.symbol == nil else {
-                throw CodeContextGraphError.invalidTarget(.symbolNeedsOnePath)
-            }
-            return .scope(scope == CodeContextGraphBlastRadiusArguments.workingScope ? .workingTree : .sha(scope))
-        case (.some(let path), nil):
-            if paths.count == 1, !GlobExpansion.isGlob(path) {
-                return .file(path, symbol: arguments.symbol)
-            }
-            guard arguments.symbol == nil else {
-                throw CodeContextGraphError.invalidTarget(.symbolNeedsOnePath)
-            }
-            return .paths(paths)
-        }
+        try CodeContextGraphBlastRadiusTarget.resolve(
+            paths: try (arguments.paths ?? []).map(relativePath(of:)), symbol: arguments.symbol, scope: arguments.scope)
     }
 
     /// Gives the files and the symbols of a blast radius of the engine.

@@ -1,9 +1,9 @@
 /// The kind of scope that the `scope` parameter of a tool operation selects.
 ///
-/// The `get diagnostics` operation and the `get blastradius` operation use
-/// the same scope names.
-/// Thus this one type holds the names, the choice table, the corrective
-/// messages and the scope of each kind that the two operations share.
+/// The `get diagnostics` operation uses these scope names. This one type
+/// holds the names, the choice table, the corrective messages and the scope
+/// of each kind. The `get blastradius` operation reads its `scope` as the
+/// `blastRadius` query of the endpoint does, with no kind.
 internal enum ToolScopeKind: String, CaseIterable {
     /// Each file that the working tree changes.
     case working

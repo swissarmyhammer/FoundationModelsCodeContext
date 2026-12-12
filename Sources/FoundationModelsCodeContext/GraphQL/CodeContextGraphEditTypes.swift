@@ -18,6 +18,16 @@ enum CodeContextGraphDiagnosticSeverity: String, Codable, CaseIterable, Sendable
     /// A hint.
     case hint = "HINT"
 
+    /// The severity of the engine.
+    var engineSeverity: DiagnosticSeverity {
+        switch self {
+        case .error: .error
+        case .warning: .warning
+        case .information: .information
+        case .hint: .hint
+        }
+    }
+
     /// Gives the GraphQL name of the severity of a diagnostic of the engine.
     ///
     /// - Parameter severity: The severity of the engine.
@@ -207,6 +217,13 @@ struct CodeContextGraphCodeAction: Sendable {
 
 // MARK: - Arguments
 
+/// The arguments of `CodeFile.diagnostics`.
+struct CodeContextGraphDiagnosticsArguments: Codable, Sendable {
+    /// The lowest severity to report, or `nil` for the lowest severity that
+    /// the tool operation `get diagnostics` reports by default.
+    let severity: CodeContextGraphDiagnosticSeverity?
+}
+
 /// The arguments of `Position.codeActions`.
 struct CodeContextGraphCodeActionsArguments: Codable, Sendable {
     /// The 1-based line of the end of the range, or `nil` for the line of the
@@ -216,6 +233,10 @@ struct CodeContextGraphCodeActionsArguments: Codable, Sendable {
     /// The 1-based UTF-16 column of the end of the range, or `nil` for the
     /// column of the position.
     let endColumn: Int?
+
+    /// The kinds of code action to keep, for example `quickfix` or
+    /// `refactor`, or `nil` for each kind.
+    let only: [String]?
 }
 
 /// The arguments of `Position.renameEdits`.

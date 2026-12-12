@@ -10,20 +10,20 @@ extension CodeContextGraphResolver {
     /// of its own file.
     static let fileDiagnosticsIncludeDependents = false
 
-    /// Gives the diagnostics of a file, from the lowest severity that the
-    /// tool operation `get diagnostics` reports by default.
+    /// Gives the diagnostics of a file, from a lowest severity.
     ///
     /// The wait for the reports to settle, and the most diagnostics of one
     /// report, are the defaults of the operation (`CodeContextDefaults`).
     ///
-    /// - Parameter path: The path of the file, relative to the session
-    ///   folder.
+    /// - Parameters:
+    ///   - path: The path of the file, relative to the session folder.
+    ///   - severity: The lowest severity to report.
     /// - Returns: Each diagnostic of the file, in the order of the report.
     /// - Throws: The error of the operation.
-    func diagnostics(ofFile path: String) async throws -> [CodeContextGraphDiagnostic] {
+    func diagnostics(ofFile path: String, severity: DiagnosticSeverity) async throws -> [CodeContextGraphDiagnostic] {
         let report = try await operating.diagnostics(
             scope: .file(path),
-            severity: CodeContextDefaults.diagnosticsSeverity,
+            severity: severity,
             includeDependents: Self.fileDiagnosticsIncludeDependents,
             settleWindow: CodeContextDefaults.diagnosticsSettleWindow,
             hardTimeout: CodeContextDefaults.diagnosticsHardTimeout,
@@ -51,7 +51,7 @@ extension CodeContextGraphResolver {
         let result = try await operating.codeActions(
             filePath: position.path, startLine: position.position.line, startCharacter: position.position.character,
             endLine: ToolCoordinates.zeroBased(line: endLine), endCharacter: ToolCoordinates.zeroBased(column: endColumn),
-            diagnostics: [], only: nil)
+            diagnostics: [], only: arguments.only)
         return result.actions.map { action in
             CodeContextGraphCodeAction(
                 title: action.title, kind: action.kind, isPreferred: action.isPreferred ?? false,

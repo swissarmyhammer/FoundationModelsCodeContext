@@ -6,7 +6,7 @@ import Graphiti
 /// endpoint: the `CodeMatch`, `GrepMatch`, `Duplicate`, `AstMatch`,
 /// `BlastRadius` and `BlastRadiusFile` types and their pages, and the root
 /// fields `searchSymbols`, `searchCode`, `workspaceSymbols`, `grep`,
-/// `duplicates`, `queryAst` and `blastRadius`.
+/// `findDuplicates`, `queryAst` and `blastRadius`.
 enum CodeContextGraphSearchSchema {
     /// A field of the `Query` type of the endpoint.
     typealias QueryField = FieldComponent<CodeContextGraphResolver, CodeContextGraphContext>
@@ -114,6 +114,12 @@ enum CodeContextGraphSearchSchema {
                 .description(
                     "A filter in the one filter syntax, for example kind:function. The keys are name, "
                         + "qualifiedName, kind (function, method, type or other) and path.")
+            Argument("kind", at: \.kind)
+                .description("The one kind of symbol to keep. The same as the term kind:<kind> of the filter.")
+            Argument("maxResults", at: \.maxResults)
+                .description(
+                    "The most matches of the whole list, over all the pages. Leave it out for each match. total "
+                        + "counts the matches of the list.")
             CodeContextGraphPaging.firstArgument(\CodeContextGraphSearchSymbolsArguments.first)
             CodeContextGraphPaging.afterArgument(\CodeContextGraphSearchSymbolsArguments.after)
         }
@@ -124,12 +130,15 @@ enum CodeContextGraphSearchSchema {
                 + "INVALID_QUERY, INVALID_PAGE_SIZE or INVALID_CURSOR.")
         Field(CodeContextGraphResolver.searchCodeField, at: CodeContextGraphResolver.searchCode) {
             Argument("query", at: \.query).description(codeQueryDescription)
-            CodeContextGraphPaging.firstArgument(\CodeContextGraphQueryArguments.first)
-            CodeContextGraphPaging.afterArgument(\CodeContextGraphQueryArguments.after)
+            Argument("topK", at: \.topK).defaultValue(CodeContextDefaults.searchTopK)
+                .description("The number of chunks to rank, over all the pages.")
+            CodeContextGraphPaging.firstArgument(\CodeContextGraphSearchCodeArguments.first)
+            CodeContextGraphPaging.afterArgument(\CodeContextGraphSearchCodeArguments.after)
         }
         .description(
-            "The chunks of code that are near the query, the best match first: the top \(CodeContextDefaults.searchTopK) "
-                + "of one search, so total is null. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.")
+            "The chunks of code that are near the query, the best match first, from the ranking of the top topK "
+                + "chunks of one search (\(CodeContextDefaults.searchTopK) by default), so total is null. Gives "
+                + "INVALID_PAGE_SIZE or INVALID_CURSOR.")
         Field(CodeContextGraphResolver.workspaceSymbolsField, at: CodeContextGraphResolver.workspaceSymbols) {
             Argument("query", at: \.query).description(symbolQueryDescription)
             CodeContextGraphPaging.firstArgument(\CodeContextGraphQueryArguments.first)
@@ -161,16 +170,20 @@ enum CodeContextGraphSearchSchema {
                 + "INVALID_PAGE_SIZE or INVALID_CURSOR.")
     }
 
-    /// The root field `duplicates`.
+    /// The root field `findDuplicates`.
     ///
     /// - Returns: The field.
     private static func duplicatesField() -> QueryField {
-        Field(CodeContextGraphDuplicatesArguments.fieldName, at: CodeContextGraphResolver.duplicates) {
+        Field(CodeContextGraphDuplicatesArguments.fieldName, at: CodeContextGraphResolver.findDuplicates) {
             Argument("path", at: \.path)
                 .description("\(pathArgumentDescription) Only the chunks of this file are compared from.")
             Argument("minSimilarity", at: \.minSimilarity)
                 .defaultValue(CodeContextDefaults.duplicateMinSimilarity)
                 .description("The lowest cosine similarity of a pair, from 0 to 1.")
+            Argument("minChunkBytes", at: \.minChunkBytes).defaultValue(CodeContextDefaults.duplicateMinChunkBytes)
+                .description("The smallest size, in bytes, of a chunk to compare.")
+            Argument("maxPerChunk", at: \.maxPerChunk).defaultValue(CodeContextDefaults.duplicateMaxPerChunk)
+                .description("The most near copies that the search keeps for one chunk.")
             CodeContextGraphPaging.firstArgument(\CodeContextGraphDuplicatesArguments.first)
             CodeContextGraphPaging.afterArgument(\CodeContextGraphDuplicatesArguments.after)
         }

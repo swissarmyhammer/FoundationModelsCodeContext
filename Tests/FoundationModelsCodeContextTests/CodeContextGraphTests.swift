@@ -68,6 +68,11 @@ struct CodeContextGraphTests {
         ("symbols", "file", "path"),
         ("hover", "character", "column"),
         ("definition", "character", "column"),
+        ("position", "file", "path"),
+        ("position", "character", "column"),
+        ("file", "file", "path"),
+        ("findDuplicates", "file", "path"),
+        ("blastRadius", "file", "paths"),
     ]
 
     /// The noun of the standard search of the group `code`: the symbols that

@@ -15,7 +15,7 @@ import Operations
 internal struct GetLspStatusOperation {}
 
 extension GetLspStatusOperation {
-    /// The engine call of the operation. The `languageServers` query of the
+    /// The engine call of the operation. The `lspStatus` query of the
     /// `codeContext` endpoint makes the same call, thus the field and the
     /// operation are one action.
     ///

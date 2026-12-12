@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModelsExtras
+import FoundationModelsMetadataRegistry
 import Operations
 
 /// The outcome of one tool operation: a success value, or a corrective
@@ -114,12 +115,31 @@ internal enum ParameterGuide {
     /// The description of `maxResults`.
     static let maxResults = "The maximum number of results to give."
 
+    /// The description of `filter` in `search symbols`: the one filter syntax
+    /// of the `searchSymbols` query of the `codeContext` endpoint.
+    static let symbolFilter =
+        "A filter in the one filter syntax, for example `kind:function` or `path:Sources`. The keys are name, qualifiedName, kind (function, method, type or other) and path."
+
     /// The description of `includeSource` in the operations that give
     /// locations.
     static let includeSource = "Whether each location also gives its source text."
 
     /// The description of `sha`, the commit of the scope `sha`.
     static let sha = "The commit of the scope sha: a commit name, or a `<from>..<to>` range."
+
+    /// The description of `file` in `get blastradius`: the `paths` of the
+    /// `blastRadius` query of the `codeContext` endpoint.
+    static let blastRadiusFile =
+        "The file that changes, relative to the workspace root, or a glob of the files that change. Give `file` or `scope`."
+
+    /// The description of `file` in `query ast`: the `path` of the `queryAst`
+    /// query of the `codeContext` endpoint.
+    static let queryAstFile = "Only this file is queried: a path relative to the workspace root."
+
+    /// The description of `scope` in `get blastradius`: the changes of the
+    /// working tree, or of a commit.
+    static let blastRadiusScope =
+        "The changes to walk from: working (each file that the working tree changes), or a commit name, or a `<from>..<to>` range. Give `file` or `scope`."
 
     /// The description of `symbol` in `get callgraph` and `get blastradius`.
     static let graphSymbol =
@@ -332,8 +352,9 @@ internal enum ToolSupport {
     ///
     /// A recoverable `CodeContextError` becomes `.corrective(_:)` with the
     /// message of `correctiveMessage(for:)`. A `PageError` of a page that the
-    /// call cuts becomes `.coded(_:)`, with its shared code. Each other error
-    /// is thrown again.
+    /// call cuts, and a `SearchQueryError` of a filter that does not parse,
+    /// become `.coded(_:)`, with their shared code. Each other error is
+    /// thrown again.
     ///
     /// - Parameter call: The `CodeContext` call.
     /// - Returns: `.success(_:)` with the result of `call`, or
@@ -346,6 +367,8 @@ internal enum ToolSupport {
         do {
             return .success(try await call())
         } catch let error as PageError {
+            return .coded(error)
+        } catch let error as SearchQueryError {
             return .coded(error)
         } catch let error as CodeContextError {
             guard let message = correctiveMessage(for: error) else {

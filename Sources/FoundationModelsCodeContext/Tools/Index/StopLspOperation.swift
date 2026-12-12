@@ -16,7 +16,7 @@ import Operations
 internal struct StopLspOperation {}
 
 extension StopLspOperation {
-    /// The engine call of the operation. The `stopLanguageServers` mutation
+    /// The engine call of the operation. The `stopLsp` mutation
     /// of the `codeContext` endpoint makes the same call, thus the field and
     /// the operation are one action.
     ///

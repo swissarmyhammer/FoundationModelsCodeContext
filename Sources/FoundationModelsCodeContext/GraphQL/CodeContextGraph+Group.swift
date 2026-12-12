@@ -23,7 +23,7 @@ extension CodeContextGraph {
     /// the same name in the group.
     static let extraQueryFields = [
         "hover", "definition", "symbols", "file", "symbol", "position", "searchCode", "workspaceSymbols", "grep",
-        "duplicates", "queryAst", "blastRadius", "projects", "status", "languageServers",
+        "findDuplicates", "queryAst", "blastRadius", "projects", "status", "lspStatus",
     ]
 
     /// Who can run a mutation field of the group: the two words that the
@@ -64,9 +64,9 @@ extension CodeContextGraph {
     /// agent can do each thing that the user can do).
     static let mutationCallers = [
         // As before 2026-12-09: a model and a child run could run it; D100 (a).
-        "startLanguageServers": MutationCallers(personOnly: false, parentOnly: false),
+        "startLsp": MutationCallers(personOnly: false, parentOnly: false),
         // As before 2026-12-09: a model and a child run could run it; D100 (a).
-        "stopLanguageServers": MutationCallers(personOnly: false, parentOnly: false),
+        "stopLsp": MutationCallers(personOnly: false, parentOnly: false),
         // As before 2026-12-09: a model and a child run could run it; D100 (a).
         "rebuildIndex": MutationCallers(personOnly: false, parentOnly: false),
     ]
@@ -112,14 +112,14 @@ extension CodeContextGraph {
         "searchCode": [SearchCodeOperation.opString],
         "workspaceSymbols": [SearchWorkspaceSymbolOperation.opString],
         "grep": [GrepCodeOperation.opString],
-        "duplicates": [FindDuplicatesOperation.opString],
+        "findDuplicates": [FindDuplicatesOperation.opString],
         "queryAst": [QueryAstOperation.opString],
         "blastRadius": [GetBlastradiusOperation.opString],
         "projects": [DetectProjectsOperation.opString],
         "status": [GetStatusOperation.opString],
-        "languageServers": [GetLspStatusOperation.opString],
-        "startLanguageServers": [StartLspOperation.opString],
-        "stopLanguageServers": [StopLspOperation.opString],
+        "lspStatus": [GetLspStatusOperation.opString],
+        "startLsp": [StartLspOperation.opString],
+        "stopLsp": [StopLspOperation.opString],
         "rebuildIndex": [RebuildIndexOperation.opString, GetStatusOperation.opString],
     ]
 

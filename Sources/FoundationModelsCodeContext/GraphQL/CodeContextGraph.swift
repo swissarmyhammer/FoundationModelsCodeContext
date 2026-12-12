@@ -39,35 +39,40 @@ import Graphiti
 ///   and shallowest hop, as a `CallEdge` with its `symbol`, `depth`,
 ///   `location` and `file`. The root `hover` and `definition` share the code
 ///   of these edges.
-/// - A live language server answers `CodeFile.diagnostics` (the tool
-///   operation `get diagnostics`), `Position.codeActions(endLine:endColumn:)`
-///   (`get code_actions`) and `Position.renameEdits(newName:)`
-///   (`get rename_edits`). Each one only reads: `renameEdits` gives the edits
+/// - A live language server answers `CodeFile.diagnostics(severity:)` (the
+///   tool operation `get diagnostics`),
+///   `Position.codeActions(endLine:endColumn:only:)` (`get code_actions`)
+///   and `Position.renameEdits(newName:)` (`get rename_edits`). Each one only
+///   reads: `renameEdits` gives the edits
 ///   and writes no file. A `CodeDiagnostic` and a `FileEdit` have their
 ///   `file` and their `symbol`, and a `CodeAction` has its `edits`. The
 ///   endpoint has no root `diagnostics`.
-/// - `Query.searchSymbols(query:filter:first:after:)` is the standard search
-///   of the `code` group: the hits of the one search of
+/// - `Query.searchSymbols(query:filter:kind:maxResults:first:after:)` is the
+///   standard search of the `code` group: the hits of the one search of
 ///   FoundationModelsMetadataRegistry (`searchPage`) over the symbols of the
 ///   index, in its order, that pass the filter, in the one query syntax
 ///   (`kind:function`), with `unknownKeys` and the count of the matches.
-/// - `Query.searchCode(query:)` gives the ranked chunks of a code search,
-///   with no score. `Query.workspaceSymbols(query:)` gives the symbols that
-///   the language servers find. `Query.grep(pattern:languages:glob:)` gives
-///   the line and the column of each regular expression match.
-///   `Query.duplicates(path:minSimilarity:)` gives each pair of near copies.
+///   `kind` is the term `kind:<kind>` of the filter, and `maxResults` keeps
+///   the best matches of the whole list.
+/// - `Query.searchCode(query:topK:)` gives the ranked chunks of a code
+///   search, with no score. `Query.workspaceSymbols(query:)` gives the
+///   symbols that the language servers find.
+///   `Query.grep(pattern:languages:glob:)` gives the line and the column of
+///   each regular expression match.
+///   `Query.findDuplicates(path:minSimilarity:minChunkBytes:maxPerChunk:)`
+///   gives each pair of near copies.
 ///   `Query.queryAst(language:query:path:)` gives the matches of a
 ///   tree-sitter query. `Query.blastRadius(paths:symbol:scope:maxHops:)`
 ///   gives the files and the symbols that a change can affect.
 /// - A `CodeMatch`, a `GrepMatch`, an `AstMatch` and a `BlastRadiusFile` have
 ///   their `file` and their `symbol`.
-/// - `Query.projects` gives each detected project (the tool operation
-///   `detect projects`), `Query.status` the progress of the index
-///   (`get status`), and `Query.languageServers` each managed language
+/// - `Query.projects(first:after:)` gives one page of the detected projects
+///   (the tool operation `detect projects`), `Query.status` the progress of the index
+///   (`get status`), and `Query.lspStatus` each managed language
 ///   server (`get lsp_status`). A `Project` has its `languageServer`, and a
 ///   `LanguageServer` has its `projects`.
-/// - `Mutation.startLanguageServers` (`start lsp`) and
-///   `Mutation.stopLanguageServers` (`stop lsp`) take no argument and give
+/// - `Mutation.startLsp` (`start lsp`) and
+///   `Mutation.stopLsp` (`stop lsp`) take no argument and give
 ///   each server after the call. `Mutation.rebuildIndex(input:)`
 ///   (`rebuild index`) takes a `RebuildLayer`, `ALL` by default, and gives
 ///   the `IndexStatus` after the index pass. Each field makes the engine
@@ -75,7 +80,7 @@ import Graphiti
 /// - Each list in pages has the one page shape of `CodeContextGraphPaging`:
 ///   `{ items nextCursor total }`, with `first` (the default is 10) and
 ///   `after`. `total` is null for the ranked top-K lists of `searchCode` and
-///   `duplicates`. The page of `searchSymbols` also has `unknownKeys`.
+///   `findDuplicates`. The page of `searchSymbols` also has `unknownKeys`.
 /// - `Query.cursor` and `Subscription.changes(after:)` give the changes of the
 ///   index (rule 9). Each id is the path of a file, relative to the folder.
 ///   An index pass or an LSP batch gives the files that it indexed in
@@ -103,6 +108,11 @@ public struct CodeContextGraph: GraphQLEndpoint {
         "Query.symbols.file": "path",
         "Query.hover.character": "column",
         "Query.definition.character": "column",
+        "Query.position.file": "path",
+        "Query.position.character": "column",
+        "Query.file.file": "path",
+        "Query.findDuplicates.file": "path",
+        "Query.blastRadius.file": "paths",
     ]
 
     /// The name hints of the endpoint (``nameHints``, the static list), as
@@ -426,10 +436,14 @@ struct CodeContextGraphAPI: API {
                         .description("The language of the file, for example swift, or null for an extension that no language reads.")
                     Field("symbols", at: CodeContextGraphFile.symbols)
                         .description("The outline of the file: each symbol, in source order.")
-                    Field("diagnostics", at: CodeContextGraphFile.diagnostics)
-                        .description(
-                            "Each error and warning that a live language server reports on the file, empty when no "
-                                + "server reports on it.")
+                    Field("diagnostics", at: CodeContextGraphFile.diagnostics) {
+                        Argument("severity", at: \.severity)
+                            .description(
+                                "The lowest severity to report. The default is \(CodeContextGraphDiagnosticSeverity(CodeContextDefaults.diagnosticsSeverity).rawValue).")
+                    }
+                    .description(
+                        "Each error and warning that a live language server reports on the file, empty when no "
+                            + "server reports on it.")
                 }
                 .description("One file of the session folder.")
                 CodeContextGraphPaging.filteredPageType(of: CodeContextGraphSymbol.self, named: "Symbol")
@@ -472,6 +486,10 @@ struct CodeContextGraphAPI: API {
                             .description(
                                 "The UTF-16 column of the end of the range. The first column is 1. Omit it for the "
                                     + "column of the position.")
+                        Argument("only", at: \.only)
+                            .description(
+                                "The kinds of code action to keep, for example quickfix or refactor. Omit it for "
+                                    + "each kind.")
                     }
                     .description(
                         "The code actions of the range from the position to the end, for example a quick fix or a "

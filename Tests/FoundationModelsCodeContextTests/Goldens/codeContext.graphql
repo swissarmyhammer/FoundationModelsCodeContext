@@ -157,7 +157,10 @@ type CodeFile {
   """
   Each error and warning that a live language server reports on the file, empty when no server reports on it.
   """
-  diagnostics: [CodeDiagnostic!]!
+  diagnostics(
+    """The lowest severity to report. The default is WARNING."""
+    severity: CodeDiagnosticSeverity
+  ): [CodeDiagnostic!]!
 }
 
 """One page of a list of Symbol items."""
@@ -271,6 +274,11 @@ type Position {
     The UTF-16 column of the end of the range. The first column is 1. Omit it for the column of the position.
     """
     endColumn: Int
+
+    """
+    The kinds of code action to keep, for example quickfix or refactor. Omit it for each kind.
+    """
+    only: [String!]
   ): [CodeAction!]!
 
   """
@@ -688,6 +696,22 @@ type Project {
   languageServer: LanguageServer
 }
 
+"""One page of a list of Project items."""
+type ProjectPage {
+  """The items of the page, in the order of the list."""
+  items: [Project!]!
+
+  """
+  The cursor of the next page, for the argument after. Null on the last page.
+  """
+  nextCursor: String
+
+  """
+  The count of the items of the whole list, when the list can count them with no extra read. Null when it cannot, as for a ranked top-K list.
+  """
+  total: Int
+}
+
 """The progress of the index of the session folder."""
 type IndexStatus {
   """The number of files that the walk of the folder found."""
@@ -839,6 +863,16 @@ type Query {
     """
     filter: String
 
+    """
+    The one kind of symbol to keep. The same as the term kind:<kind> of the filter.
+    """
+    kind: SymbolKind
+
+    """
+    The most matches of the whole list, over all the pages. Leave it out for each match. total counts the matches of the list.
+    """
+    maxResults: Int
+
     """The most items of the page. The default is 10."""
     first: Int = 10
 
@@ -847,11 +881,14 @@ type Query {
   ): SymbolPage!
 
   """
-  The chunks of code that are near the query, the best match first: the top 20 of one search, so total is null. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
+  The chunks of code that are near the query, the best match first, from the ranking of the top topK chunks of one search (20 by default), so total is null. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
   """
   searchCode(
     """The text to search for: words or a free-text description."""
     query: String!
+
+    """The number of chunks to rank, over all the pages."""
+    topK: Int = 20
 
     """The most items of the page. The default is 10."""
     first: Int = 10
@@ -899,7 +936,7 @@ type Query {
   """
   Each pair of chunks of code that are near copies, one time. The search keeps the best copies of each chunk, so total is null. Gives INVALID_PATH, INVALID_PAGE_SIZE or INVALID_CURSOR.
   """
-  duplicates(
+  findDuplicates(
     """
     The path of a file, relative to the session folder, or absolute in the session folder. Only the chunks of this file are compared from.
     """
@@ -907,6 +944,12 @@ type Query {
 
     """The lowest cosine similarity of a pair, from 0 to 1."""
     minSimilarity: Float = 0.85
+
+    """The smallest size, in bytes, of a chunk to compare."""
+    minChunkBytes: Int = 100
+
+    """The most near copies that the search keeps for one chunk."""
+    maxPerChunk: Int = 5
 
     """The most items of the page. The default is 10."""
     first: Int = 10
@@ -963,9 +1006,15 @@ type Query {
   ): BlastRadius!
 
   """
-  Each project of the session folder: each folder with the marker file of a language, for example Package.swift.
+  Each project of the session folder, in pages: each folder with the marker file of a language, for example Package.swift. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
   """
-  projects: [Project!]!
+  projects(
+    """The most items of the page. The default is 10."""
+    first: Int = 10
+
+    """The nextCursor of the page before. Leave it out for the first page."""
+    after: String
+  ): ProjectPage!
 
   """
   The progress of the index: the files that the walk found, and the files of each layer.
@@ -973,19 +1022,19 @@ type Query {
   status: IndexStatus!
 
   """Each language server that the workspace manages, as its state is now."""
-  languageServers: [LanguageServer!]!
+  lspStatus: [LanguageServer!]!
 }
 
 type Mutation {
   """
-  Starts the language servers again after stopLanguageServers. The workspace detects its projects again. Gives each server after the start.
+  Starts the language servers again after stopLsp. The workspace detects its projects again. Gives each server after the start.
   """
-  startLanguageServers: [LanguageServer!]!
+  startLsp: [LanguageServer!]!
 
   """
   Stops each language server, so that it releases its file locks. The index continues to answer. Gives each server after the stop.
   """
-  stopLanguageServers: [LanguageServer!]!
+  stopLsp: [LanguageServer!]!
 
   """
   Marks the files of a layer dirty and waits for the index pass that indexes them again. Gives the progress of the index after the pass.

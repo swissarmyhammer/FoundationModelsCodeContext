@@ -44,6 +44,22 @@ extension DetectProjectsOperation {
         try await operating.detectProjects()
     }
 
+    /// Cuts one page from the projects, in the order of the detection. The
+    /// `projects` query of the `codeContext` endpoint cuts its page here
+    /// too, thus a cursor of the operation opens the field and the other way
+    /// round.
+    ///
+    /// - Parameters:
+    ///   - projects: Each project that the detection finds.
+    ///   - first: The size of the page, or `nil` for the default size.
+    ///   - after: The cursor of the page before, or `nil` for the first page.
+    /// - Returns: The page, with the count of the projects.
+    /// - Throws: `PageError` for a size below 1 or a text that is not a
+    ///   cursor of the list.
+    static func page(of projects: [DetectedProject], first: Int?, after: String?) throws(PageError) -> Page<DetectedProject> {
+        try CodeContextGraphPaging.page(of: projects, id: pageID(of:), first: first, after: after, list: pageList)
+    }
+
     /// Calls `run(on:)`: `detectProjects()`, and gives one page of the
     /// projects, in the order of the detection, with their count.
     ///
@@ -53,9 +69,7 @@ extension DetectProjectsOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<Page<DetectedProject>> {
         try await ToolSupport.outcome {
-            try CodeContextGraphPaging.page(
-                of: try await Self.run(on: context.operating), id: Self.pageID(of:), first: limit, after: cursor,
-                list: Self.pageList)
+            try Self.page(of: try await Self.run(on: context.operating), first: limit, after: cursor)
         }
     }
 

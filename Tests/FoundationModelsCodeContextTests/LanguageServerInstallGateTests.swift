@@ -32,7 +32,7 @@ struct LanguageServerInstallGateTests {
     private static let fixtureSource = "fn greet() -> i32 {\n    1\n}\n"
 
     /// The mutation that starts the language servers.
-    private static let startDocument = "mutation { startLanguageServers { command state } }"
+    private static let startDocument = "mutation { startLsp { command state } }"
 
     /// How long a test that proves no install waits for an install that must not come. Not a
     /// time limit: a slow scheduler only gives a defective start less time to be caught.

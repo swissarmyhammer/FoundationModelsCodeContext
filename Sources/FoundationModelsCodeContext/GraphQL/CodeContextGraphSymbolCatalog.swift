@@ -36,6 +36,20 @@ struct CodeContextGraphCatalogSymbol: SearchableMetadata {
         id = CodeContextGraphSymbol.stableID(of: symbol).text
     }
 
+    /// Makes the item of one match of the fuzzy search of the tool operation
+    /// `search symbols`, so that the filter of the operation tests the same
+    /// keys as the filter of `searchSymbols`.
+    ///
+    /// - Parameter match: The match. The item has no column and no end, which
+    ///   a filter does not test.
+    init(_ match: SearchSymbolMatch) {
+        self.init(
+            SymbolLocation(
+                name: match.name, qualifiedPath: match.qualifiedPath, kind: match.kind, filePath: match.filePath,
+                startLine: match.startLine, startColumn: 0, endLine: match.startLine, endColumn: 0, detail: nil,
+                source: match.source))
+    }
+
     /// The text of the item: the qualified name.
     ///
     /// - Returns: The qualified name.

@@ -16,18 +16,18 @@ struct CodeContextGraphFieldMarksTests {
 
     /// A document of each mutation of the endpoint, by its coordinate.
     private static let mutationDocuments = [
-        "Mutation.startLanguageServers": "mutation { startLanguageServers { command } }",
-        "Mutation.stopLanguageServers": "mutation { stopLanguageServers { command } }",
+        "Mutation.startLsp": "mutation { startLsp { command } }",
+        "Mutation.stopLsp": "mutation { stopLsp { command } }",
         "Mutation.rebuildIndex": "mutation { rebuildIndex(input: { layer: ALL }) { filesWalked } }",
     ]
 
     /// The mutations that change only local state: they stop local
     /// processes or change the local index, and reach no network.
-    private static let localMutations = ["Mutation.rebuildIndex", "Mutation.stopLanguageServers"]
+    private static let localMutations = ["Mutation.rebuildIndex", "Mutation.stopLsp"]
 
     /// The mutation that can reach the network: a start of the language
     /// servers can install a missing server with a package manager.
-    private static let networkMutation = "Mutation.startLanguageServers"
+    private static let networkMutation = "Mutation.startLsp"
 
     /// The facts that a local mutation never has.
     private static let localForbiddenFacts: Set<OperationFact> = [.network, .send]
@@ -39,7 +39,7 @@ struct CodeContextGraphFieldMarksTests {
         "Query.searchCode": "search code",
         "Query.grep": "grep code",
         "Query.queryAst": "query ast",
-        "Query.duplicates": "find duplicates",
+        "Query.findDuplicates": "find duplicates",
         "Symbol.source": "get symbol",
         "CodeFile.diagnostics": "get diagnostics",
         "Position.codeActions": "get code_actions",
@@ -118,8 +118,8 @@ struct CodeContextGraphFieldMarksTests {
         "LanguageServer.projects": ["\(markTool): detect projects"],
         "Location.symbol": ["\(markTool): list symbol"],
         "Mutation.rebuildIndex": ["\(markTool): rebuild index", "\(markTool): get status"],
-        "Mutation.startLanguageServers": ["\(markTool): start lsp"],
-        "Mutation.stopLanguageServers": ["\(markTool): stop lsp"],
+        "Mutation.startLsp": ["\(markTool): start lsp"],
+        "Mutation.stopLsp": ["\(markTool): stop lsp"],
         "Position.callers": ["\(markTool): get inbound_calls"],
         "Position.codeActions": ["\(markTool): get code_actions"],
         "Position.definition": ["\(markTool): get definition"],
@@ -133,11 +133,11 @@ struct CodeContextGraphFieldMarksTests {
         "Query.blastRadius": ["\(markTool): get blastradius"],
         "Query.cursor": [],
         "Query.definition": ["\(markTool): get definition"],
-        "Query.duplicates": ["\(markTool): find duplicates"],
+        "Query.findDuplicates": ["\(markTool): find duplicates"],
         "Query.file": ["\(markTool): list symbol"],
         "Query.grep": ["\(markTool): grep code"],
         "Query.hover": ["\(markTool): get hover"],
-        "Query.languageServers": ["\(markTool): get lsp_status"],
+        "Query.lspStatus": ["\(markTool): get lsp_status"],
         "Query.position": [],
         "Query.projects": ["\(markTool): detect projects"],
         "Query.queryAst": ["\(markTool): query ast"],
@@ -260,7 +260,7 @@ struct CodeContextGraphFieldMarksTests {
         }
     }
 
-    /// The mark of `startLanguageServers` has `change` and `network`, and
+    /// The mark of `startLsp` has `change` and `network`, and
     /// no `send`: the auto install of a missing server runs a package
     /// manager.
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))

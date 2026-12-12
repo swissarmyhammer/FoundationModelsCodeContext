@@ -4,14 +4,14 @@ import Graphiti
 /// The schema of the management part of the `codeContext` endpoint: the
 /// `Project`, `LanguageServer` and `IndexStatus` types, the
 /// `LanguageServerState` and `RebuildLayer` enums, the `RebuildIndexInput`
-/// input, the root queries `projects`, `status` and `languageServers`, and
-/// the mutations `startLanguageServers`, `stopLanguageServers` and
+/// input, the root queries `projects`, `status` and `lspStatus`, and
+/// the mutations `startLsp`, `stopLsp` and
 /// `rebuildIndex`.
 ///
 /// Each field makes the engine call of one tool operation: `projects` is
-/// `detect projects`, `status` is `get status`, `languageServers` is
-/// `get lsp_status`, `startLanguageServers` is `start lsp`,
-/// `stopLanguageServers` is `stop lsp`, and `rebuildIndex` is
+/// `detect projects`, `status` is `get status`, `lspStatus` is
+/// `get lsp_status`, `startLsp` is `start lsp`,
+/// `stopLsp` is `stop lsp`, and `rebuildIndex` is
 /// `rebuild index`.
 enum CodeContextGraphManagementSchema {
     /// A field of the `Query` or the `Mutation` type of the endpoint.
@@ -59,6 +59,7 @@ enum CodeContextGraphManagementSchema {
                         + "or the workspace does not manage it.")
         }
         .description("One project of the session folder: a folder with the marker file of a language.")
+        CodeContextGraphPaging.pageType(of: CodeContextGraphProject.self, named: "Project")
         Type(CodeContextGraphIndexStatus.self, as: "IndexStatus") {
             Field("filesWalked", at: \.filesWalked).description("The number of files that the walk of the folder found.")
             Field("filesParsed", at: \.filesParsed).description("The number of files that the tree-sitter layer indexed.")
@@ -93,13 +94,16 @@ enum CodeContextGraphManagementSchema {
     /// - Returns: The fields.
     @FieldComponentBuilder<CodeContextGraphResolver, CodeContextGraphContext>
     static func queryFields() -> [RootField] {
-        Field("projects", at: CodeContextGraphResolver.projects)
-            .description(
-                "Each project of the session folder: each folder with the marker file of a language, for example "
-                    + "Package.swift.")
+        Field("projects", at: CodeContextGraphResolver.projects) {
+            CodeContextGraphPaging.firstArgument(\CodeContextGraphPageArguments.first)
+            CodeContextGraphPaging.afterArgument(\CodeContextGraphPageArguments.after)
+        }
+        .description(
+            "Each project of the session folder, in pages: each folder with the marker file of a language, for "
+                + "example Package.swift. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.")
         Field("status", at: CodeContextGraphResolver.status)
             .description("The progress of the index: the files that the walk found, and the files of each layer.")
-        Field("languageServers", at: CodeContextGraphResolver.languageServers).description(serversDescription)
+        Field("lspStatus", at: CodeContextGraphResolver.lspStatus).description(serversDescription)
     }
 
     /// The mutations of the management part.
@@ -107,11 +111,11 @@ enum CodeContextGraphManagementSchema {
     /// - Returns: The fields.
     @FieldComponentBuilder<CodeContextGraphResolver, CodeContextGraphContext>
     static func mutationFields() -> [RootField] {
-        Field("startLanguageServers", at: CodeContextGraphResolver.startLanguageServers)
+        Field("startLsp", at: CodeContextGraphResolver.startLsp)
             .description(
-                "Starts the language servers again after stopLanguageServers. The workspace detects its projects "
+                "Starts the language servers again after stopLsp. The workspace detects its projects "
                     + "again. Gives each server after the start.")
-        Field("stopLanguageServers", at: CodeContextGraphResolver.stopLanguageServers)
+        Field("stopLsp", at: CodeContextGraphResolver.stopLsp)
             .description(
                 "Stops each language server, so that it releases its file locks. The index continues to answer. "
                     + "Gives each server after the stop.")

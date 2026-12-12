@@ -102,12 +102,14 @@ The fields of the group `code`:
 
 - `file(path:)`, `position(path:line:column:)` and `symbol(name:)`: a place to
   start a walk.
-- `search(query:filter:)`, `searchCode(query:)`, `workspaceSymbols(query:)`,
-  `grep(pattern:languages:glob:)`, `duplicates(path:minSimilarity:)` and
+- `search(query:filter:kind:maxResults:)`, `searchCode(query:topK:)`,
+  `workspaceSymbols(query:)`, `grep(pattern:languages:glob:)`,
+  `findDuplicates(path:minSimilarity:minChunkBytes:maxPerChunk:)` and
   `queryAst(language:query:path:)`: searches.
 - `blastRadius(paths:symbol:scope:)`: the effect of a change.
-- `projects`, `status` and `languageServers`: the state of the index and of
-  the servers. The mutation `rebuildIndex(input:)` builds a layer again.
+- `projects(first:after:)`, `status` and `lspStatus`: the state of the index
+  and of the servers. The mutations `startLsp` and `stopLsp` start and stop the
+  servers, and `rebuildIndex(input:)` builds a layer again.
 
 The edges of a walk:
 
@@ -122,7 +124,7 @@ The edges of a walk:
 A list in pages gives `{ items nextCursor total }`. A page has 10 items, the
 default of the schema, unless you give `first`. To get the next page, give the
 `nextCursor` of a page as `after`. `total` is null for a ranked list
-(`searchCode` and `duplicates`).
+(`searchCode` and `findDuplicates`).
 
 The examples below use a file `Sources/App/Greeter.swift`, where the method
 `Greeter.greet` calls the function `helper`.
@@ -211,7 +213,7 @@ A tree-sitter query:
 The chunks of code that are near copies:
 
 ```graphql
-{ code { duplicates(path: "Sources/App/Greeter.swift") { items { similarity a { path startLine endLine } b { path startLine endLine } } nextCursor } } }
+{ code { findDuplicates(path: "Sources/App/Greeter.swift") { items { similarity a { path startLine endLine } b { path startLine endLine } } nextCursor } } }
 ```
 
 ### Find the effect of a change
@@ -248,7 +250,7 @@ The endpoint writes no file. Apply the edits with the file tools:
 ### Check the index and the language servers
 
 ```graphql
-{ code { status { filesWalked filesParsed filesEmbedded filesLspIndexed filesLspUnavailable isEmbeddingEnabled isDrained } languageServers { command languages state error attempts } projects { language path languageServer { command state } } } }
+{ code { status { filesWalked filesParsed filesEmbedded filesLspIndexed filesLspUnavailable isEmbeddingEnabled isDrained } lspStatus { command languages state error attempts } projects { items { language path languageServer { command state } } } } }
 ```
 
 ## Process
@@ -301,12 +303,12 @@ minutes. `status` gives the progress. Do not wait for it:
 - An empty `callers` of a `Symbol` or an empty `blastRadius` for code that
   clearly has callers usually means that the language server layer is not
   complete yet. Use the `callers` of a `Position` at the symbol, which asks the
-  server now. Look at `languageServers` only to see whether the server runs.
+  server now. Look at `lspStatus` only to see whether the server runs.
 
 ## Language servers
 
 - **Only tree-sitter results for a language that must have a server:** read
-  `languageServers`. The host installs an absent server when it can, and that
+  `lspStatus`. The host installs an absent server when it can, and that
   takes some minutes. Do not install a server yourself. Continue with the
   tree-sitter results.
 - **A server answers only the methods that it has.** An empty edge means that

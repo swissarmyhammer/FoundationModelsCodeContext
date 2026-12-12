@@ -163,25 +163,45 @@ snippet with `tools.graphql(document)`.
 | `get callgraph` | `symbol(name:) { items { callers(depth:) } }` for inbound, `callees(depth:)` for outbound |
 | `get blastradius` | `blastRadius(paths:, symbol:, scope:, maxHops:)` |
 | `grep code` | `grep(pattern:, languages:, glob:)` |
-| `find duplicates` | `duplicates(path:, minSimilarity:)` |
+| `find duplicates` | `findDuplicates(path:, minSimilarity:, minChunkBytes:, maxPerChunk:)` |
 | `query ast` | `queryAst(language:, query:, path:)` |
 | `get definition` | `position(path:, line:, column:) { definition }`, or `definition(path:, line:, column:)` |
 | `get type_definition` | `position(path:, line:, column:) { typeDefinition }` |
 | `get hover` | `position(path:, line:, column:) { hover { text } }`, or `hover(path:, line:, column:)` |
 | `get references` | `position(path:, line:, column:) { references(includeDeclaration:) }` |
 | `get implementations` | `position(path:, line:, column:) { implementations }` |
-| `get code_actions` | `position(path:, line:, column:) { codeActions(endLine:, endColumn:) }` |
+| `get code_actions` | `position(path:, line:, column:) { codeActions(endLine:, endColumn:, only:) }` |
 | `get rename_edits` | `position(path:, line:, column:) { renameEdits(newName:) }` |
 | `get inbound_calls` | `position(path:, line:, column:) { callers }` |
 | `search workspace_symbol` | `workspaceSymbols(query:)` |
-| `get diagnostics` | `file(path:) { diagnostics }` |
+| `get diagnostics` | `file(path:) { diagnostics(severity:) }` |
 | `get status` | `status` |
-| `get lsp_status` | `languageServers` |
-| `stop lsp` | the mutation `stopLanguageServers` |
-| `start lsp` | the mutation `startLanguageServers` |
+| `get lsp_status` | `lspStatus` |
+| `stop lsp` | the mutation `stopLsp` |
+| `start lsp` | the mutation `startLsp` |
 | `rebuild index` | the mutation `rebuildIndex(input: { layer: })` |
 
+An operation and its field take the same parameters (rule 1 of the catalog
+contract). The endpoint is strict and has no alias, so each argument of a field
+is the name or an alias of a parameter of its operation:
+
+- `file` has the alias `path`, and `character` has the alias `column`, as the
+  place arguments of the endpoint are named.
+- `get blastradius` takes `file` (alias `paths`), `symbol`, `scope` and
+  `maxHops`. `scope` is `working`, or a commit or a `<from>..<to>` range (the
+  aliases `sha`, `ref`, `commit`, `revision` and `range` name the same
+  parameter). `file` and `scope` are the `paths` and the `scope` of the
+  endpoint, and one rule reads them for the two.
+- `search code` takes `topK`, `search symbols` takes `filter`, `kind` and
+  `maxResults`, and `find duplicates` takes `file` (alias `path`),
+  `minSimilarity`, `minChunkBytes` and `maxPerChunk`, as their fields do.
+- `get code_actions` takes `line` and `column` (the aliases of `startLine` and
+  `startCharacter`) and `only`, and `get diagnostics` takes `severity`.
+- A list that the endpoint gives in pages has a `limit` in its operation: `first`
+  is an alias of `limit` and of `maxResults`. The page cursor `after` is only a
+  parameter of the operations that give pages (`cursor`).
+
 The three operations of `code` are fields too: `search code` is
-`searchCode(query:)`, `search symbols` is the standard search `search(query:)`
-(the root field `searchSymbols`, with a `filter` in place of `kind`), and
-`detect projects` is `projects`.
+`searchCode(query:, topK:)`, `search symbols` is the standard search
+`search(query:, filter:, kind:, maxResults:)` (the root field `searchSymbols`),
+and `detect projects` is `projects(first:, after:)`.

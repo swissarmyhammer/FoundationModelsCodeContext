@@ -42,7 +42,7 @@ internal struct GetReferencesOperation {
 
     /// The maximum number of results, or `nil` for no limit.
     @Guide(description: ParameterGuide.maxResults)
-    @OperationParam(aliases: ["limit", "max"])
+    @OperationParam(aliases: ["limit", "max", "first"])
     var maxResults: Int?
 }
 

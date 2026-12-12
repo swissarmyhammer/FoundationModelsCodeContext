@@ -19,17 +19,26 @@ internal struct SearchWorkspaceSymbolOperation {
     @Guide(description: "The name, or a part of the name, of the symbols to find in the workspace.")
     @OperationParam(aliases: ["name", "symbol"])
     var query: String
+
+    /// The maximum number of symbols, or `nil` for each symbol.
+    @Guide(description: ParameterGuide.maxResults)
+    @OperationParam(aliases: ["limit", "max", "first"])
+    var maxResults: Int?
 }
 
 extension SearchWorkspaceSymbolOperation {
-    /// Calls `workspaceSymbols(query:)`.
+    /// Calls `workspaceSymbols(query:)` and keeps the first `maxResults`
+    /// symbols.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<WorkspaceSymbolsResult> {
         try await ToolSupport.outcome {
-            try await context.operating.workspaceSymbols(query: query)
+            let result = try await context.operating.workspaceSymbols(query: query)
+            return WorkspaceSymbolsResult(
+                symbols: Array(result.symbols.prefix(maxResults ?? CodeContextGraphResolver.allMatches)),
+                notSupportedReason: result.notSupportedReason)
         }
     }
 }

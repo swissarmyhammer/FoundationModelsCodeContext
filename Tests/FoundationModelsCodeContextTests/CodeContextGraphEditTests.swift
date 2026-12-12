@@ -104,6 +104,16 @@ struct CodeContextGraphEditTests {
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func fileDiagnosticsWithAHintSeverityAlsoGivesTheHint() async throws {
+        try await Self.withScriptedGraph { graph, _ in
+            let diagnostics = try await Self.diagnostics(
+                arguments: "(severity: HINT)", selecting: "severity", on: graph)
+
+            #expect(diagnostics as NSArray == [["severity": "ERROR"], ["severity": "HINT"]])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aDiagnosticHasItsFileAndTheSymbolThatHoldsIt() async throws {
         try await Self.withScriptedGraph { graph, _ in
             let diagnostics = try await Self.diagnostics(selecting: "file { path } symbol { name }", on: graph)
@@ -141,6 +151,25 @@ struct CodeContextGraphEditTests {
                 on: graph)
 
             #expect(await script.codeActionRanges() == [Self.literalRange])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func codeActionsSendsTheKindsThatOnlyKeeps() async throws {
+        try await Self.withScriptedGraph { graph, script in
+            _ = try await Self.positionOfTheLiteral(
+                selecting: "codeActions(only: [\"\(Self.actionKind)\"]) { title }", on: graph)
+
+            #expect(await script.codeActionKinds() == [[Self.actionKind]])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func codeActionsWithNoOnlySendsNoKinds() async throws {
+        try await Self.withScriptedGraph { graph, script in
+            _ = try await Self.positionOfTheLiteral(selecting: "codeActions { title }", on: graph)
+
+            #expect(await script.codeActionKinds() == [nil])
         }
     }
 
@@ -222,15 +251,17 @@ struct CodeContextGraphEditTests {
     /// Runs `CodeFile.diagnostics` of the fixture and reads the list.
     ///
     /// - Parameters:
+    ///   - arguments: The arguments of the field, with their parentheses, or
+    ///     none.
     ///   - selection: The selection of each `CodeDiagnostic`.
     ///   - graph: The endpoint.
     /// - Returns: The diagnostics.
     /// - Throws: A fault of the endpoint, or a failure of `#require`.
     private static func diagnostics(
-        selecting selection: String, on graph: CodeContextGraph
+        arguments: String = "", selecting selection: String, on graph: CodeContextGraph
     ) async throws -> [[String: Any]] {
         let data = try await CodeContextGraphTests.data(
-            of: "{ file(path: \"\(fixtureFile)\") { diagnostics { \(selection) } } }", on: graph)
+            of: "{ file(path: \"\(fixtureFile)\") { diagnostics\(arguments) { \(selection) } } }", on: graph)
         let file = try #require(data["file"] as? [String: Any])
         return try #require(file["diagnostics"] as? [[String: Any]])
     }
@@ -340,6 +371,17 @@ struct CodeContextGraphEditTests {
         func codeActionRanges() async -> [LSPRange] {
             await connection?.calls.compactMap { call in
                 if case .codeActions(_, let range, _, _) = call { range } else { nil }
+            } ?? []
+        }
+
+        /// Gives the kinds that each code action request of the last
+        /// connection asked for, in call order.
+        ///
+        /// - Returns: The `only` of each request, or `nil` for a request that
+        ///   asked for each kind.
+        func codeActionKinds() async -> [[String]?] {
+            await connection?.calls.compactMap { call in
+                if case .codeActions(_, _, _, let only) = call { Optional(only) } else { nil }
             } ?? []
         }
 

@@ -15,7 +15,7 @@ import Testing
 /// caller, a model run and a child run included, runs each mutation, as before
 /// 2026-12-09 (D100 (a)). A denial of the gate is final at the door: for each
 /// code, the door gives the response of the gate and passes no denied document
-/// on to the engine; each denied document selects `stopLanguageServers`. A
+/// on to the engine; each denied document selects `stopLsp`. A
 /// document in which a name selects no one definition is one of them: the
 /// engine can end the process on it (GraphQL 4.4.0 `validate` on one
 /// operation written two times).
@@ -30,7 +30,7 @@ struct CodeContextGraphGateTests {
     private static let wrongFieldName = "commnd"
 
     /// The mutation of each test.
-    private static let stopDocument = "mutation { stopLanguageServers { \(realFieldName) } }"
+    private static let stopDocument = "mutation { stopLsp { \(realFieldName) } }"
 
     /// A mutation that gives no `layer` to `rebuildIndex`, thus it relies
     /// on the default of the schema.
@@ -80,11 +80,11 @@ struct CodeContextGraphGateTests {
     /// A mutation of the endpoint, with the count of the fake that tells if
     /// it ran.
     enum Mutation: String, CaseIterable, CustomTestStringConvertible {
-        /// `startLanguageServers`.
-        case startLanguageServers
+        /// `startLsp`.
+        case startLsp
 
-        /// `stopLanguageServers`.
-        case stopLanguageServers
+        /// `stopLsp`.
+        case stopLsp
 
         /// `rebuildIndex`.
         case rebuildIndex
@@ -92,9 +92,9 @@ struct CodeContextGraphGateTests {
         /// The document of the mutation.
         var document: String {
             switch self {
-            case .startLanguageServers:
-                "mutation { startLanguageServers { \(CodeContextGraphGateTests.realFieldName) } }"
-            case .stopLanguageServers:
+            case .startLsp:
+                "mutation { startLsp { \(CodeContextGraphGateTests.realFieldName) } }"
+            case .stopLsp:
                 CodeContextGraphGateTests.stopDocument
             case .rebuildIndex:
                 "mutation { rebuildIndex(input: { layer: ALL }) { filesWalked } }"
@@ -104,9 +104,9 @@ struct CodeContextGraphGateTests {
         /// The count of the calls of the operation of the mutation.
         var calls: KeyPath<MutationSpyOperating, Counter> {
             switch self {
-            case .startLanguageServers:
+            case .startLsp:
                 \.starts
-            case .stopLanguageServers:
+            case .stopLsp:
                 \.stops
             case .rebuildIndex:
                 \.rebuilds
@@ -169,21 +169,21 @@ struct CodeContextGraphGateTests {
         var document: String {
             switch self {
             case .unparsed:
-                "mutation { stopLanguageServers { \(CodeContextGraphGateTests.realFieldName) }"
+                "mutation { stopLsp { \(CodeContextGraphGateTests.realFieldName) }"
             case .wrongFieldName:
-                "mutation { stopLanguageServers { \(CodeContextGraphGateTests.wrongFieldName) } }"
+                "mutation { stopLsp { \(CodeContextGraphGateTests.wrongFieldName) } }"
             case .unknownCaller:
                 CodeContextGraphGateTests.stopDocument
             case .repeatedOperation:
                 Self.repeated(CodeContextGraphGateTests.stopDocument)
             case .repeatedNamedOperation:
-                Self.repeated(Self.namedMutation(of: "stopLanguageServers"))
+                Self.repeated(Self.namedMutation(of: "stopLsp"))
             case .duplicateOperationName:
-                Self.namedMutation(of: "stopLanguageServers") + " "
-                    + Self.namedMutation(of: "startLanguageServers")
+                Self.namedMutation(of: "stopLsp") + " "
+                    + Self.namedMutation(of: "startLsp")
             case .duplicateFragmentName:
                 "mutation { ...\(CodeContextGraphGateTests.repeatedName) } "
-                    + Self.fragment(of: "stopLanguageServers") + " " + Self.fragment(of: "startLanguageServers")
+                    + Self.fragment(of: "stopLsp") + " " + Self.fragment(of: "startLsp")
             }
         }
 

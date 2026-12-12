@@ -5,7 +5,7 @@ import Testing
 
 /// Tests for the search and analysis queries of the code graph of the
 /// `codeContext` endpoint: `searchSymbols`, `searchCode`, `workspaceSymbols`,
-/// `grep`, `duplicates`, `queryAst` and `blastRadius`, and the `total` of a
+/// `grep`, `findDuplicates`, `queryAst` and `blastRadius`, and the `total` of a
 /// page.
 ///
 /// The fixture is the fixture of ``CodeContextGraphTests``: `Greeter.greet()`
@@ -152,6 +152,56 @@ struct CodeContextGraphSearchTests {
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func searchSymbolsWithAKindGivesOnlyTheSymbolsOfThatKind() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let page = try await Self.page(
+                "searchSymbols(query: \"\(Self.everySymbolQuery)\", kind: FUNCTION) { items { qualifiedName } }",
+                field: "searchSymbols", on: graph)
+
+            #expect(Self.items(of: page).compactMap { $0["qualifiedName"] as? String } == ["Greeter.greet", "helper"])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func searchSymbolsWithAKindAndAFilterGivesTheSymbolsThatPassBoth() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let page = try await Self.page(
+                "searchSymbols(query: \"\(Self.everySymbolQuery)\", filter: \"name:helper\", kind: TYPE) { total }",
+                field: "searchSymbols", on: graph)
+
+            #expect(page["total"] as? Int == 0)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func searchSymbolsWithMaxResultsKeepsTheBestMatchesOfTheWholeList() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let page = try await Self.page(
+                "searchSymbols(query: \"\(Self.everySymbolQuery)\", maxResults: 2) { items { name } total }",
+                field: "searchSymbols", on: graph)
+
+            #expect(Self.items(of: page).count == 2)
+            #expect(page["total"] as? Int == 2)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func theSecondPageOfACappedSearchSymbolsHoldsTheRestOfTheCap() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let selection = "searchSymbols(query: \"\(Self.everySymbolQuery)\", maxResults: 2, first: 1"
+            let first = try await Self.page(selection + ") { nextCursor }", field: "searchSymbols", on: graph)
+            let cursor = try #require(first["nextCursor"] as? String)
+
+            let second = try await Self.page(
+                selection + ", after: \"\(cursor)\") { items { name } nextCursor }", field: "searchSymbols",
+                on: graph)
+
+            #expect(Self.items(of: second).count == 1)
+            #expect(second["nextCursor"] == nil || second["nextCursor"] is NSNull)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func searchSymbolsGivesTheCountOfTheFilteredList() async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let page = try await Self.page(
@@ -251,6 +301,30 @@ struct CodeContextGraphSearchTests {
                 Self.items(of: page).first { ($0["text"] as? String)?.hasPrefix("func helper") == true })
             let lines = "\(helper["path"] ?? "") \(helper["startLine"] ?? "")-\(helper["endLine"] ?? "")"
             #expect(lines == "\(CodeContextGraphTests.fixtureFile) 7-9")
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func searchCodeWithATopKOfOneRanksOneChunk() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let page = try await Self.page(
+                "searchCode(query: \"helper\", topK: 1) { items { path } }", field: "searchCode", on: graph)
+
+            #expect(Self.items(of: page).count == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func aCursorOfASearchCodeGivesInvalidCursorForAnotherTopK() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let page = try await Self.page(
+                "searchCode(query: \"helper\", first: 1) { nextCursor }", field: "searchCode", on: graph)
+            let cursor = try #require(page["nextCursor"] as? String)
+
+            let response = try await CodeContextGraphTests.run(
+                "{ searchCode(query: \"helper\", topK: 2, after: \"\(cursor)\") { total } }", on: graph)
+
+            #expect(try CodeContextGraphTests.codes(of: response) == ["INVALID_CURSOR"])
         }
     }
 
@@ -360,13 +434,27 @@ struct CodeContextGraphSearchTests {
         }
     }
 
-    // MARK: - duplicates
+    // MARK: - findDuplicates
+
+    /// A smallest chunk that is larger than ``copiedFunction``.
+    private static let chunkLargerThanTheCopies = 10_000
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func duplicatesGivesEachPairOfCopiesOneTime() async throws {
+    func findDuplicatesComparesOnlyTheChunksFromTheMinChunkBytes() async throws {
         try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, _, _ in
             let page = try await Self.page(
-                "duplicates { items { a { path } b { path } } }", field: "duplicates", on: graph)
+                "findDuplicates(minChunkBytes: \(Self.chunkLargerThanTheCopies)) { items { a { path } } }",
+                field: "findDuplicates", on: graph)
+
+            #expect(Self.items(of: page).isEmpty)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
+    func findDuplicatesGivesEachPairOfCopiesOneTime() async throws {
+        try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, _, _ in
+            let page = try await Self.page(
+                "findDuplicates { items { a { path } b { path } } }", field: "findDuplicates", on: graph)
 
             let pairs = Self.items(of: page).map { pair in
                 [pair["a"], pair["b"]].compactMap { ($0 as? [String: Any])?["path"] as? String }.sorted()
@@ -379,7 +467,7 @@ struct CodeContextGraphSearchTests {
     func aDuplicateHasTheFileAndTheSymbolOfEachCopy() async throws {
         try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, _, _ in
             let page = try await Self.page(
-                "duplicates { items { a { file { path } symbol { qualifiedName } } } }", field: "duplicates", on: graph)
+                "findDuplicates { items { a { file { path } symbol { qualifiedName } } } }", field: "findDuplicates", on: graph)
 
             let copy = try #require(Self.items(of: page).first?["a"] as? [String: Any])
             #expect(Self.edges(of: copy).hasSuffix(" shared"))
@@ -387,9 +475,9 @@ struct CodeContextGraphSearchTests {
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func duplicatesGivesNoTotal() async throws {
+    func findDuplicatesGivesNoTotal() async throws {
         try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, _, _ in
-            let page = try await Self.page("duplicates { total }", field: "duplicates", on: graph)
+            let page = try await Self.page("findDuplicates { total }", field: "findDuplicates", on: graph)
 
             #expect(page["total"] is NSNull)
         }

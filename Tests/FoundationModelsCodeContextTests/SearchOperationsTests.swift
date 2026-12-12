@@ -286,7 +286,7 @@ struct SearchOperationsTests {
             try await ToolTest.expectEachCall(
                 [
                     (GeneratedContent(properties: ["op": "get blastradius", "scope": "working"]), try TestJSON.encodedText(radius)),
-                    (GeneratedContent(properties: ["op": "get blastradius", "mode": "WORKING"]), try TestJSON.encodedText(radius)),
+                    (GeneratedContent(properties: ["op": "get blastradius", "mode": "working"]), try TestJSON.encodedText(radius)),
                 ],
                 on: tool
             )
@@ -294,7 +294,7 @@ struct SearchOperationsTests {
     }
 
     @Test
-    func theScopeShaGivesTheBlastRadiusOfTheLastCommit() async throws {
+    func aCommitAsTheScopeGivesTheBlastRadiusOfTheLastCommit() async throws {
         try await Self.withChangedScopeFixture(commitsTheChange: true) { tool, context in
             let radius = try await context.blastRadius(scope: .sha(Self.lastCommitSha))
             Self.expectTheCallerIsTheOneAffectedSymbol(of: radius)
@@ -302,11 +302,15 @@ struct SearchOperationsTests {
             try await ToolTest.expectEachCall(
                 [
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "scope": "sha", "sha": Self.lastCommitSha]),
+                        GeneratedContent(properties: ["op": "get blastradius", "scope": Self.lastCommitSha]),
                         try TestJSON.encodedText(radius)
                     ),
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "scope": "sha", "commit": Self.lastCommitSha]),
+                        GeneratedContent(properties: ["op": "get blastradius", "sha": Self.lastCommitSha]),
+                        try TestJSON.encodedText(radius)
+                    ),
+                    (
+                        GeneratedContent(properties: ["op": "get blastradius", "commit": Self.lastCommitSha]),
                         try TestJSON.encodedText(radius)
                     ),
                 ],
@@ -318,17 +322,17 @@ struct SearchOperationsTests {
     @Test
     func aGlobFileGivesTheBlastRadiusOfEachMatchingFile() async throws {
         try await Self.withIndexedTool { tool, context in
-            let radius = try await context.blastRadius(scope: .file(Self.fixtureGlob))
+            let radius = try await context.blastRadius(paths: [Self.fixtureGlob], maxHops: CodeContextDefaults.blastRadiusMaxHops)
             #expect(!radius.roots.isEmpty, "the glob matches the fixture file")
 
             try await ToolTest.expectEachCall(
                 [
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "scope": "file", "file": Self.fixtureGlob]),
+                        GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureGlob]),
                         try TestJSON.encodedText(radius)
                     ),
                     (
-                        GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureGlob]),
+                        GeneratedContent(properties: ["op": "get blastradius", "paths": Self.fixtureGlob]),
                         try TestJSON.encodedText(radius)
                     ),
                 ],
@@ -338,7 +342,7 @@ struct SearchOperationsTests {
     }
 
     @Test
-    func theScopeFileWithAPathGivesTheBlastRadiusOfTheFile() async throws {
+    func aPathGivesTheBlastRadiusOfTheFile() async throws {
         try await Self.withIndexedTool { tool, context in
             let radius = try await context.blastRadius(file: Self.fixtureFile, symbol: "helper")
 
@@ -346,7 +350,7 @@ struct SearchOperationsTests {
                 [
                     (
                         GeneratedContent(properties: [
-                            "op": "get blastradius", "scope": "file", "file": Self.fixtureFile, "symbol": "helper",
+                            "op": "get blastradius", "paths": Self.fixtureFile, "symbol": "helper",
                         ]),
                         try TestJSON.encodedText(radius)
                     )
@@ -377,6 +381,84 @@ struct SearchOperationsTests {
             )
             try await ToolTest.expectEachPage(
                 [(GeneratedContent(properties: ["op": "search symbol", "query": "greet"]), matches)],
+                on: tool
+            )
+        }
+    }
+
+    // MARK: - The parameters of the endpoint
+
+    @Test
+    func aFilterKeepsTheMatchesThatPassItLikeTheKind() async throws {
+        try await Self.withIndexedTool { tool, context in
+            let methods = try TestJSON.toolArray(try await context.searchSymbol(query: "greet", kind: .method))
+
+            try await ToolTest.expectEachPage(
+                [
+                    (GeneratedContent(properties: ["op": "search symbols", "query": "greet", "filter": "kind:method"]), methods),
+                    (GeneratedContent(properties: ["op": "search symbols", "query": "greet", "kind": "method"]), methods),
+                ],
+                on: tool
+            )
+        }
+    }
+
+    @Test
+    func aFilterThatDoesNotParseGivesInvalidQuery() async throws {
+        try await Self.withIndexedTool { tool, _ in
+            let output = try await tool.perform(
+                GeneratedContent(properties: ["op": "search symbols", "query": "greet", "filter": "kind:method )"])
+            )
+
+            let answer = try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any]
+            #expect(answer?["code"] as? String == "INVALID_QUERY")
+        }
+    }
+
+    @Test
+    func aFileKeepsOnlyTheAstMatchesOfThatFile() async throws {
+        try await Self.withIndexedTool { tool, context in
+            let ast = try await context.queryAST(language: Self.fixtureLanguage, query: Self.astQuery)
+            let other = QueryASTResult(matches: [], filesScanned: ast.filesScanned, truncated: false)
+
+            try await ToolTest.expectEachCall(
+                [
+                    (
+                        GeneratedContent(properties: [
+                            "op": "query ast", "language": Self.fixtureLanguage, "astQuery": Self.astQuery,
+                            "path": Self.fixtureFile,
+                        ]),
+                        try TestJSON.encodedText(ast)
+                    ),
+                    (
+                        GeneratedContent(properties: [
+                            "op": "query ast", "language": Self.fixtureLanguage, "astQuery": Self.astQuery,
+                            "file": "Other.swift",
+                        ]),
+                        try TestJSON.encodedText(other)
+                    ),
+                ],
+                on: tool
+            )
+        }
+    }
+
+    @Test
+    func firstIsTheMaximumNumberOfAstMatches() async throws {
+        try await Self.withIndexedTool { tool, context in
+            let one = try await context.queryAST(
+                language: Self.fixtureLanguage, query: Self.astQuery, options: QueryASTOptions(maxResults: 1))
+
+            try await ToolTest.expectEachCall(
+                [
+                    (
+                        GeneratedContent(properties: [
+                            "op": "query ast", "language": Self.fixtureLanguage, "astQuery": Self.astQuery,
+                            "first": 1,
+                        ]),
+                        try TestJSON.encodedText(one)
+                    )
+                ],
                 on: tool
             )
         }
@@ -415,25 +497,22 @@ struct SearchOperationsTests {
     }
 
     @Test
-    func getBlastradiusWithAMissingParameterGivesACorrectiveString() async throws {
+    func getBlastradiusWithNoTargetGivesTheMessageOfTheEndpoint() async throws {
         try await Self.withIndexedTool { tool, _ in
-            try await ToolTest.expectEachCorrectiveMessage(
-                [
-                    (
-                        GeneratedContent(properties: ["op": "get blastradius", "scope": "sha"]),
-                        ["parameter `sha`", "scope `sha`"]
-                    ),
-                    (
-                        GeneratedContent(properties: ["op": "get blastradius"]),
-                        ["parameter `file`", "scope `file`"]
-                    ),
-                    (
-                        GeneratedContent(properties: ["op": "get blastradius", "scope": "file"]),
-                        ["parameter `file`", "scope `file`"]
-                    ),
-                ],
-                on: tool
+            let output = try await tool.perform(GeneratedContent(properties: ["op": "get blastradius"]))
+
+            #expect(try ToolTest.decodedString(output) == CodeContextGraphError.invalidTarget(.noTarget).message)
+        }
+    }
+
+    @Test
+    func getBlastradiusWithAFileAndAScopeGivesTheMessageOfTheEndpoint() async throws {
+        try await Self.withIndexedTool { tool, _ in
+            let output = try await tool.perform(
+                GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureFile, "scope": "working"])
             )
+
+            #expect(try ToolTest.decodedString(output) == CodeContextGraphError.invalidTarget(.pathsAndScope).message)
         }
     }
 
@@ -444,36 +523,20 @@ struct SearchOperationsTests {
                 [
                     (
                         GeneratedContent(properties: ["op": "get blastradius", "scope": "working", "symbol": "helper"]),
-                        ["parameter `symbol`", "scope `working`"]
+                        ["Give symbol only with exactly one path"]
                     ),
                     (
                         GeneratedContent(properties: [
-                            "op": "get blastradius", "scope": "sha", "sha": Self.lastCommitSha, "symbol": "helper",
+                            "op": "get blastradius", "scope": Self.lastCommitSha, "symbol": "helper",
                         ]),
-                        ["parameter `symbol`", "scope `sha`"]
+                        ["Give symbol only with exactly one path"]
                     ),
                     (
-                        GeneratedContent(properties: [
-                            "op": "get blastradius", "scope": "file", "file": Self.fixtureGlob, "symbol": "helper",
-                        ]),
-                        ["parameter `symbol`", "a glob"]
+                        GeneratedContent(properties: ["op": "get blastradius", "file": Self.fixtureGlob, "symbol": "helper"]),
+                        ["Give symbol only with exactly one path"]
                     ),
                 ],
                 on: tool
-            )
-        }
-    }
-
-    @Test
-    func getBlastradiusWithAnInvalidScopeGivesACorrectiveString() async throws {
-        try await Self.withIndexedTool { tool, _ in
-            let output = try await tool.perform(
-                GeneratedContent(properties: ["op": "get blastradius", "scope": "everything"])
-            )
-
-            #expect(
-                try ToolTest.decodedString(output)
-                    == "`everything` is not a valid value for `scope`. Use one of: working, file, sha."
             )
         }
     }
@@ -490,11 +553,15 @@ struct SearchOperationsTests {
                 (name: "symbol", expected: Self.symbolDescription),
                 (name: "file", expected: Self.fileDescription),
             ]
+            // `get blastradius` and `query ast` give `file` their own text, as `query ast` does for `astQuery`.
+            let ownTexts: [String: Set<String>] = [
+                "file": [ParameterGuide.blastRadiusFile, ParameterGuide.queryAstFile]
+            ]
 
             for parameter in descriptions {
                 let texts = Set(
                     tool.operationDescriptors.flatMap(\.parameters).filter { $0.name == parameter.name }.map(\.description))
-                #expect(texts == [parameter.expected], "parameter: \(parameter.name)")
+                #expect(texts == Set([parameter.expected]).union(ownTexts[parameter.name] ?? []), "parameter: \(parameter.name)")
             }
         }
     }

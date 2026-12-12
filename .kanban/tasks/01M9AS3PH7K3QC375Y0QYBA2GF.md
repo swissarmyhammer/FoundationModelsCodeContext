@@ -1,6 +1,52 @@
 ---
 assignees:
 - claude-code
+comments:
+- actor: claude-code
+  id: 01m9n23qr9721vs9h5gfga4bx7
+  text: |-
+    ### finish — stuck
+    - evidence: description says "HOLD: do not start until the coordinator releases the move... Change no surface code and record no schema goldens before that." No release is recorded on the card (no comments).
+    - next: a human or the coordinator records the release on this card, then re-run /finish qyba2gf.
+  timestamp: 2026-12-12T12:02:14.409846+00:00
+- actor: claude-code
+  id: 01m9n258fcq1sgypmyd7ajnz9h
+  text: |-
+    ### release — from the coordinator
+    - evidence: cross-session message from the coordinator (swissarmyhammer-4e), 2026-12-12: "Finish it on main"; user rule: work on main, no compatibility work, a broken build is accepted, fix forward. Extras exposure (`exposure:`) is built per docs/SHARED-SURFACES.md.
+    - next: /implement on main; schema goldens recorded as part of this release.
+  timestamp: 2026-12-12T12:03:04.300632+00:00
+- actor: claude-code
+  id: 01m9n268z89x5ckm32j6yz0jnf
+  text: |-
+    ### finish — already implemented on main
+    - evidence: step 5 merged as 42e62730 (then bb69ecc, 639b7b3 on Extras c2d9f075). Checked on main 845c76f: 25 operations each declare `exposure:` (3 .both: search code, search symbols, detect projects; 22 .graphQL); `code_search`/`code_navigation`/`code_index` appear nowhere in Sources or Tests; `CodeContextTools.make(context:graph:)` gives one `code` tool (CodeTool) and `search symbol` resolves (CodeContextToolsTests); the codeContext graph and golden SDL (Tests/.../Goldens/codeContext.graphql) exist. Handoff note written to /tmp/sah-shared/codecontext-tool-surface.md. No code written this session.
+    - next: review closes the card.
+  timestamp: 2026-12-12T12:03:37.576141+00:00
+- actor: claude-code
+  id: 01m9n2r05j56kxs868mxwfka4t
+  text: |-
+    ## Review Findings (2026-12-12, reading review; mcp__sah__review not used per coordinator note 95)
+
+    Items 1-3 hold (25 exposures; one `code` tool; graph + golden). Item 4 (rule 1: same parameter names and aliases on tool op and endpoint):
+
+    - [x] DetectProjectsOperation.swift (limit/cursor, paged) vs `projects` field: `projects(first:after:)` gives a `ProjectPage`; both cut the page with `DetectProjectsOperation.page(of:first:after:)`.
+    - [x] SearchCodeOperation.swift `topK` vs `searchCode` field: `searchCode(query:topK:first:after:)`.
+    - [x] SearchSymbolsOperation.swift `kind`/`maxResults` vs `searchSymbols`: the field takes `kind` and `maxResults`; the tool takes `filter`.
+    - [x] GetBlastradiusOperation.swift: `paths` alias on `file`; `sha` is an alias of `scope` (working, or a commit/range); one rule (`CodeContextGraphBlastRadiusTarget.resolve`) and one call (`GetBlastradiusOperation.run`) for both.
+    - [x] GetCodeActionsOperation.swift: aliases `line`/`column`; the field also takes `only`.
+    - [x] maxResults gets the `first` alias in GetSymbol, GrepCode, QueryAst, GetReferences, GetImplementations (also FindDuplicates and SearchWorkspaceSymbol got `maxResults`); QueryAst has `file` (alias path).
+    - [x] Field names renamed to the card's: startLsp, stopLsp, lspStatus, findDuplicates (rebuildIndex unchanged); golden SDL re-recorded.
+    - [x] Fresh `swift test`: 1458 tests in 128 suites passed; only the allowed mlx-swift_Cmlx warning. Includes the new ToolEndpointParameterParityTests.
+  timestamp: 2026-12-12T12:13:18.386527+00:00
+- actor: claude-code
+  id: 01m9n4nenqsr7k5aamv9fkhq0t
+  text: |-
+    ### implement — changed
+    - evidence: swift test: 1458 tests, 128 suites, 0 failures; only the allowed Cmlx warning. New ToolEndpointParameterParityTests holds tool params and endpoint args together (the endpoint has no alias, so each endpoint argument is a tool name or alias; each tool parameter is an endpoint argument except named exceptions: place `symbol`, `includeSource`, callgraph `direction`, diagnostics `scope`/`sha`). The page cursor `after` is exempt for tool ops with no cursor.
+    - gaps to note: no behaviour tests for the new `maxResults` caps of `find duplicates` and `search workspace_symbol`. Docs (docs/tools.md, ARCHITECTURE.md, skills) updated.
+    - next: /review
+  timestamp: 2026-12-12T12:46:52.087611+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -12,7 +58,7 @@ depends_on:
 - 01M9ASBRWPB0NNE5HZRYYE7MRT
 - 01M9ASBVNXHZ2ADE5Q39YPD2YH
 - 01M9ASBZDE9Q1D2B1ZZJJ4QJDH
-position_column: todo
+position_column: doing
 position_ordinal: '80'
 title: The tool surface of 2026-12-08
 ---

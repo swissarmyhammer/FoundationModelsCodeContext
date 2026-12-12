@@ -27,25 +27,58 @@ internal struct QueryAstOperation {
     @OperationParam(aliases: ["query", "sexp", "pattern"])
     var astQuery: String
 
+    /// The one file to query, or `nil` for each file of the language.
+    @Guide(description: ParameterGuide.queryAstFile)
+    @OperationParam(aliases: ["path", "filePath", "filename"])
+    var file: String?
+
     /// The maximum number of matches, or `nil` for the default.
     @Guide(description: ParameterGuide.maxResults)
-    @OperationParam(aliases: ["limit", "max"])
+    @OperationParam(aliases: ["limit", "max", "first"])
     var maxResults: Int?
 }
 
 extension QueryAstOperation {
+    /// Keeps the matches of one file.
+    ///
+    /// The `queryAst` query of the `codeContext` endpoint keeps the matches
+    /// of its `path` here too, thus the argument and the parameter are one
+    /// action.
+    ///
+    /// - Parameters:
+    ///   - result: The result of the engine for each file of the language.
+    ///   - file: The path of the file, relative to the session folder, or
+    ///     `nil` for each file.
+    /// - Returns: The matches of `file`, or each match for no file, in the
+    ///   order of the engine.
+    static func matches(of result: QueryASTResult, inFile file: String?) -> [ASTMatch] {
+        result.matches.filter { match in file.map { path in path == match.file } ?? true }
+    }
+
     /// Calls `queryAST(language:query:options:)`.
+    ///
+    /// With a `file`, the engine call reads each match of the language, and
+    /// the operation keeps the first `maxResults` matches of the file, so
+    /// that the cap counts the matches of the file only.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<QueryASTResult> {
         try await ToolSupport.outcome {
-            try await context.operating.queryAST(
+            let most = maxResults ?? CodeContextDefaults.queryASTMaxResults
+            let result = try await context.operating.queryAST(
                 language: language,
                 query: astQuery,
-                options: QueryASTOptions(maxResults: maxResults ?? CodeContextDefaults.queryASTMaxResults)
+                options: QueryASTOptions(maxResults: file == nil ? most : CodeContextGraphResolver.allMatches)
             )
+            guard file != nil else {
+                return result
+            }
+            let kept = Self.matches(of: result, inFile: file)
+            return QueryASTResult(
+                matches: Array(kept.prefix(most)), filesScanned: result.filesScanned,
+                truncated: result.truncated || kept.count > most)
         }
     }
 }

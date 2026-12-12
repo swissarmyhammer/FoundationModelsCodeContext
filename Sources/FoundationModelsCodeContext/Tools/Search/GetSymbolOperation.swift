@@ -22,7 +22,7 @@ internal struct GetSymbolOperation {
 
     /// The maximum number of results, or `nil` for the default.
     @Guide(description: ParameterGuide.maxResults)
-    @OperationParam(aliases: ["limit", "max"])
+    @OperationParam(aliases: ["limit", "max", "first"])
     var maxResults: Int?
 }
 

@@ -312,13 +312,15 @@ struct CodeContextGraphFile: Sendable {
 
     /// Resolves `CodeFile.diagnostics`.
     ///
+    /// - Parameter arguments: The lowest severity to report.
     /// - Returns: Each diagnostic of the file, empty when no live language
     ///   server reports on it.
     /// - Throws: The error of the operation.
     func diagnostics(
-        context _: CodeContextGraphContext, arguments _: NoArguments
+        context _: CodeContextGraphContext, arguments: CodeContextGraphDiagnosticsArguments
     ) async throws -> [CodeContextGraphDiagnostic] {
-        try await resolver.diagnostics(ofFile: path)
+        try await resolver.diagnostics(
+            ofFile: path, severity: arguments.severity?.engineSeverity ?? CodeContextDefaults.diagnosticsSeverity)
     }
 }
 

@@ -2,18 +2,25 @@ import FoundationModelsExtras
 import Graphiti
 
 // The resolvers of the management part of the `codeContext` endpoint: the
-// queries `projects`, `status` and `languageServers`, and the mutations
-// `startLanguageServers`, `stopLanguageServers` and `rebuildIndex`. Each one
+// queries `projects`, `status` and `lspStatus`, and the mutations
+// `startLsp`, `stopLsp` and `rebuildIndex`. Each one
 // makes the engine call of its tool operation, through the `run` of that
 // operation, so that a field and its operation are one action.
 
 extension CodeContextGraphResolver {
     /// Resolves `Query.projects`: the tool operation `detect projects`.
     ///
-    /// - Returns: Each project that the detection finds.
-    /// - Throws: The error of the walk of the file tree.
-    func projects(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> [CodeContextGraphProject] {
-        try await detectedProjects()
+    /// - Parameter arguments: The page.
+    /// - Returns: One page of the projects that the detection finds, in the
+    ///   order of the detection, with their count.
+    /// - Throws: The error of the walk of the file tree, and `PageError` for
+    ///   a size below 1 or a text that is not a cursor of the list.
+    func projects(
+        context _: CodeContextGraphContext, arguments: CodeContextGraphPageArguments
+    ) async throws -> Page<CodeContextGraphProject> {
+        try DetectProjectsOperation.page(
+            of: try await DetectProjectsOperation.run(on: operating), first: arguments.first, after: arguments.after
+        ).map { project in CodeContextGraphProject(project, resolver: self) }
     }
 
     /// Resolves `Query.status`: the tool operation `get status`.
@@ -23,31 +30,31 @@ extension CodeContextGraphResolver {
         CodeContextGraphIndexStatus(await GetStatusOperation.run(on: operating))
     }
 
-    /// Resolves `Query.languageServers`: the tool operation `get lsp_status`.
+    /// Resolves `Query.lspStatus`: the tool operation `get lsp_status`.
     ///
     /// - Returns: Each managed language server.
-    func languageServers(
+    func lspStatus(
         context _: CodeContextGraphContext, arguments _: NoArguments
     ) async -> [CodeContextGraphLanguageServer] {
         languageServers(of: await GetLspStatusOperation.run(on: operating))
     }
 
-    /// Resolves `Mutation.startLanguageServers`: the tool operation
+    /// Resolves `Mutation.startLsp`: the tool operation
     /// `start lsp`.
     ///
     /// - Returns: Each managed language server after the start.
     /// - Throws: The project detection error of the start.
-    func startLanguageServers(
+    func startLsp(
         context _: CodeContextGraphContext, arguments _: NoArguments
     ) async throws -> [CodeContextGraphLanguageServer] {
         languageServers(of: try await StartLspOperation.run(on: operating))
     }
 
-    /// Resolves `Mutation.stopLanguageServers`: the tool operation
+    /// Resolves `Mutation.stopLsp`: the tool operation
     /// `stop lsp`.
     ///
     /// - Returns: Each managed language server after the stop.
-    func stopLanguageServers(
+    func stopLsp(
         context _: CodeContextGraphContext, arguments _: NoArguments
     ) async -> [CodeContextGraphLanguageServer] {
         languageServers(of: await StopLspOperation.run(on: operating))

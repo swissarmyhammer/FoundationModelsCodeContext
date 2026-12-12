@@ -5,8 +5,8 @@ import Testing
 @testable import FoundationModelsCodeContext
 
 /// Tests for the management part of the `codeContext` endpoint: the queries
-/// `projects`, `status` and `languageServers`, and the mutations
-/// `startLanguageServers`, `stopLanguageServers` and `rebuildIndex`.
+/// `projects`, `status` and `lspStatus`, and the mutations
+/// `startLsp`, `stopLsp` and `rebuildIndex`.
 ///
 /// A test of the index uses the fixture of ``CodeContextGraphTests``, which
 /// has no project marker, thus no language server starts. A test of a server
@@ -54,7 +54,7 @@ struct CodeContextGraphManagementTests {
             let mutation = try #require(schema.mutationType)
             let fields = try mutation.fields().keys.sorted()
 
-            #expect(fields == ["rebuildIndex", "startLanguageServers", "stopLanguageServers"])
+            #expect(fields == ["rebuildIndex", "startLsp", "stopLsp"])
         }
     }
 
@@ -95,9 +95,9 @@ struct CodeContextGraphManagementTests {
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func projectsIsEmptyForAFolderWithNoMarker() async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
-            let data = try await CodeContextGraphTests.data(of: "{ projects { language path } }", on: graph)
+            let data = try await CodeContextGraphTests.data(of: "{ projects { items { language path } } }", on: graph)
 
-            #expect((data["projects"] as? [Any])?.isEmpty == true)
+            #expect(Self.projectItems(of: data).isEmpty)
         }
     }
 
@@ -106,9 +106,9 @@ struct CodeContextGraphManagementTests {
         try await CodeContextGraphTests.withGraph { graph, context in
             try write(Self.swiftProjectMarkerSource, to: Self.swiftProjectMarker, in: context.rootDirectory)
 
-            let data = try await CodeContextGraphTests.data(of: "{ projects { language path } }", on: graph)
+            let data = try await CodeContextGraphTests.data(of: "{ projects { items { language path } } }", on: graph)
 
-            let projects = try #require(data["projects"] as? [[String: Any]])
+            let projects = Self.projectItems(of: data)
             #expect(projects.count == 1)
             #expect(projects.first?["language"] as? String == Self.swiftLanguage)
             #expect(projects.first?["path"] as? String == Self.rootProjectPath)
@@ -122,9 +122,9 @@ struct CodeContextGraphManagementTests {
                 Self.swiftProjectMarkerSource, to: "\(Self.nestedProjectFolder)/\(Self.swiftProjectMarker)",
                 in: context.rootDirectory)
 
-            let data = try await CodeContextGraphTests.data(of: "{ projects { path } }", on: graph)
+            let data = try await CodeContextGraphTests.data(of: "{ projects { items { path } } }", on: graph)
 
-            let projects = try #require(data["projects"] as? [[String: Any]])
+            let projects = Self.projectItems(of: data)
             #expect(projects.map { $0["path"] as? String } == [Self.nestedProjectFolder])
         }
     }
@@ -135,9 +135,9 @@ struct CodeContextGraphManagementTests {
             try write(Self.swiftProjectMarkerSource, to: Self.swiftProjectMarker, in: context.rootDirectory)
 
             let data = try await CodeContextGraphTests.data(
-                of: "{ projects { languageServer { command } } }", on: graph)
+                of: "{ projects { items { languageServer { command } } } }", on: graph)
 
-            let projects = try #require(data["projects"] as? [[String: Any]])
+            let projects = Self.projectItems(of: data)
             #expect(projects.first?["languageServer"] is NSNull)
         }
     }
@@ -146,33 +146,33 @@ struct CodeContextGraphManagementTests {
     func aProjectGivesTheServerOfItsLanguage() async throws {
         try await Self.withRustGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "{ projects { language languageServer { command state } } }", on: graph)
+                of: "{ projects { items { language languageServer { command state } } } }", on: graph)
 
-            let projects = try #require(data["projects"] as? [[String: Any]])
+            let projects = Self.projectItems(of: data)
             let server = try #require(projects.first?["languageServer"] as? [String: Any])
             #expect(server["command"] as? String == FakeRustServer.command)
             #expect(server["state"] as? String == "RUNNING")
         }
     }
 
-    // MARK: - languageServers
+    // MARK: - lspStatus
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func languageServersIsEmptyForAFolderWithNoMarker() async throws {
+    func lspStatusIsEmptyForAFolderWithNoMarker() async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
-            let data = try await CodeContextGraphTests.data(of: "{ languageServers { command } }", on: graph)
+            let data = try await CodeContextGraphTests.data(of: "{ lspStatus { command } }", on: graph)
 
-            #expect((data["languageServers"] as? [Any])?.isEmpty == true)
+            #expect((data["lspStatus"] as? [Any])?.isEmpty == true)
         }
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func languageServersGivesTheCommandTheLanguagesAndThePidOfARunningServer() async throws {
+    func lspStatusGivesTheCommandTheLanguagesAndThePidOfARunningServer() async throws {
         try await Self.withRustGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "{ languageServers { command languages state pid error attempts } }", on: graph)
+                of: "{ lspStatus { command languages state pid error attempts } }", on: graph)
 
-            let servers = try #require(data["languageServers"] as? [[String: Any]])
+            let servers = try #require(data["lspStatus"] as? [[String: Any]])
             let server = try #require(servers.first)
             #expect(servers.count == 1)
             #expect(server["command"] as? String == FakeRustServer.command)
@@ -188,9 +188,9 @@ struct CodeContextGraphManagementTests {
     func aLanguageServerGivesTheProjectsOfItsLanguages() async throws {
         try await Self.withRustGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "{ languageServers { projects { language path } } }", on: graph)
+                of: "{ lspStatus { projects { language path } } }", on: graph)
 
-            let servers = try #require(data["languageServers"] as? [[String: Any]])
+            let servers = try #require(data["lspStatus"] as? [[String: Any]])
             let projects = try #require(servers.first?["projects"] as? [[String: Any]])
             #expect(projects.map { $0["language"] as? String } == [Self.rustLanguage])
             #expect(projects.map { $0["path"] as? String } == [Self.rootProjectPath])
@@ -235,13 +235,13 @@ struct CodeContextGraphManagementTests {
     // MARK: - The mutations
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func stopLanguageServersStopsEachServer() async throws {
+    func stopLspStopsEachServer() async throws {
         try await Self.withRustGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { stopLanguageServers { command state pid } }", on: graph,
+                of: "mutation { stopLsp { command state pid } }", on: graph,
                 as: CodeContextGraphTests.person)
 
-            let servers = try #require(data["stopLanguageServers"] as? [[String: Any]])
+            let servers = try #require(data["stopLsp"] as? [[String: Any]])
             #expect(servers.map { $0["command"] as? String } == [FakeRustServer.command])
             #expect(servers.map { $0["state"] as? String } == ["NOT_STARTED"])
             #expect(servers.first?["pid"] is NSNull)
@@ -249,17 +249,17 @@ struct CodeContextGraphManagementTests {
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func startLanguageServersStartsEachServerAgainAfterAStop() async throws {
+    func startLspStartsEachServerAgainAfterAStop() async throws {
         try await Self.withRustGraph { graph, processState in
             _ = try await CodeContextGraphTests.data(
-                of: "mutation { stopLanguageServers { command } }", on: graph, as: CodeContextGraphTests.person)
+                of: "mutation { stopLsp { command } }", on: graph, as: CodeContextGraphTests.person)
             // A graceful stop makes the fake process exit. The new start gets a new process.
             await processState.setAlive(true)
 
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { startLanguageServers { command state } }", on: graph, as: CodeContextGraphTests.person)
+                of: "mutation { startLsp { command state } }", on: graph, as: CodeContextGraphTests.person)
 
-            let servers = try #require(data["startLanguageServers"] as? [[String: Any]])
+            let servers = try #require(data["startLsp"] as? [[String: Any]])
             #expect(servers.map { $0["state"] as? String } == ["RUNNING"])
         }
     }
@@ -268,11 +268,11 @@ struct CodeContextGraphManagementTests {
     func theServerMutationsGiveAnEmptyListForAFolderWithNoMarker() async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { stopLanguageServers { command } startLanguageServers { command } }", on: graph,
+                of: "mutation { stopLsp { command } startLsp { command } }", on: graph,
                 as: CodeContextGraphTests.person)
 
-            #expect((data["stopLanguageServers"] as? [Any])?.isEmpty == true)
-            #expect((data["startLanguageServers"] as? [Any])?.isEmpty == true)
+            #expect((data["stopLsp"] as? [Any])?.isEmpty == true)
+            #expect((data["startLsp"] as? [Any])?.isEmpty == true)
         }
     }
 
@@ -315,6 +315,15 @@ struct CodeContextGraphManagementTests {
     }
 
     // MARK: - Setup
+
+    /// Gives the items of the page that the field `projects` answered.
+    ///
+    /// - Parameter data: The `data` of the response.
+    /// - Returns: The projects of the page, or none when the page is not
+    ///   there.
+    private static func projectItems(of data: [String: Any]) -> [[String: Any]] {
+        (data["projects"] as? [String: Any])?["items"] as? [[String: Any]] ?? []
+    }
 
     /// Gives the endpoint over ``rustFixtureFile``, with a Rust server on the
     /// fake connection, and the liveness of the fake server process to
