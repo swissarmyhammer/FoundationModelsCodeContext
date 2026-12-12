@@ -10,7 +10,6 @@ import Operations
     verb: "rebuild",
     noun: "index",
     description: "Mark the files of one index layer dirty, so that the workspace indexes them again.",
-    facts: [.change, .delete],
     exposure: .graphQL
 )
 internal struct RebuildIndexOperation {

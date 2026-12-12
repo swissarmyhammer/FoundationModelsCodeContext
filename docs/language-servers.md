@@ -97,14 +97,13 @@ A failed installation (a nonzero exit, a timeout, or an installer that
 does not start) is written to a record of the user, not of the workspace:
 `~/Library/Caches/FoundationModelsCodeContext/install-failures.json`. The
 record holds one entry for each installer command (the server command,
-the installer tool and its arguments) with the failure time, the exit
-code and the error code of the output (for example the `npm` code
-`UNABLE_TO_GET_ISSUER_CERT_LOCALLY`). Each session of each workspace on
+the installer tool and its arguments) with the failure time and the exit
+code. Each session of each workspace on
 the machine reads it. While an entry is younger than `failureBackoff`
 (default 24 hours), no session runs that installer command again: the
 server stays `.notFound`, and the `lsp` logger writes at info "the
 installer of the language server failed before; it is not tried again
-until the retry time", with the reason and the retry time
+until the retry time", with the exit code and the retry time
 (`lsp.install.retry_time`). Thus an installer that fails because of the
 machine (a certificate, a proxy, a missing toolchain) runs one time a day,
 not one time for each new clone.
@@ -153,8 +152,8 @@ reference too), so these callers are a close approximation.
 
 When a request fails, the log shows the server, the request, the error case
 (`error.case`, for example `serverError`) and the JSON-RPC code of the server
-error (`lsp.error_code`, for example `-32603`). It never shows the message of
-the server, because a message can hold content. The log has one line for each
+error (`lsp.error_code`, for example `-32603`). It does not show the message of
+the server. The log has one line for each
 (server, request) pair, not one line for each symbol. When the handshake
 fails, the record "the language server daemon failed" shows the same error
 case and code, with `lsp.request` = `initialize`.

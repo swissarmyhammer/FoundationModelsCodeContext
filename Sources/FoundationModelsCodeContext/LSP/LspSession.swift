@@ -719,8 +719,7 @@ actor LspSession<Connection: LanguageServerConnection> {
     /// message. Its metadata holds the name of the server, the request, the
     /// file path, and the names and codes of `Log.errorDetail(of:)` for
     /// `error`: its type name, its case name and, for a server error, the
-    /// JSON-RPC error code. It never holds the error message of the server or
-    /// the description of `error`, because they can hold content.
+    /// JSON-RPC error code.
     /// - Parameters:
     ///   - request: The request that failed.
     ///   - filePath: The path, relative to the root directory, of the file

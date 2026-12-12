@@ -37,8 +37,7 @@ public enum CodeContextTools {
     /// (`GraphQLCatalogGroupProviding`): the group of `graph`, the endpoint
     /// that the host holds for the session. The tool makes no endpoint of its
     /// own, so the host's tunnel, its own group and the group of the tool are
-    /// one endpoint, with one schema, one gate schema, one set of marks and
-    /// one symbol catalog. Each other operation of the package is a field of
+    /// one endpoint, with one schema and one symbol catalog. Each other operation of the package is a field of
     /// that group.
     ///
     /// - Parameters:

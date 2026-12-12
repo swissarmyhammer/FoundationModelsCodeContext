@@ -660,16 +660,6 @@ struct CodeContextGraphSearchTests {
         }
     }
 
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func blastRadiusGivesInvalidPathForAPathOutsideTheFolder() async throws {
-        try await CodeContextGraphTests.withGraph { graph, _ in
-            let response = try await CodeContextGraphTests.run(
-                "{ blastRadius(paths: [\"../Greeter.swift\"]) { files { path } } }", on: graph)
-
-            #expect(try CodeContextGraphTests.codes(of: response) == ["INVALID_PATH"])
-        }
-    }
-
     // MARK: - Helpers
 
     /// Runs one root field and reads its object.

@@ -100,16 +100,6 @@ struct LanguageServerDocumentTests {
     }
 
     @Test
-    func readTextRejectsAPathThatIsNotSafe() async throws {
-        try await withTemporaryWorkspace { root in
-            try write(Self.swiftSource, to: Self.keptPath, in: root)
-            let unsafePath = "../" + root.lastPathComponent + "/" + Self.keptPath
-
-            #expect(LanguageServerDocument.readText(relativePath: unsafePath, rootDirectory: root) == nil)
-        }
-    }
-
-    @Test
     func theSharedFilterGivesTheSameDocumentAsThePathFilter() async throws {
         try await withTemporaryWorkspace { root in
             try write(Self.swiftSource, to: Self.keptPath, in: root)

@@ -49,7 +49,7 @@ extension CodeContextGraphResolver {
         let query = try SearchQuery(parsing: arguments.query, timeZone: .current)
         let filter = try arguments.filterWithKind.map { text in try SearchQuery(parsing: text, timeZone: .current) }
         let operating = operating
-        let searcher = try await symbolCatalog.searcher(at: try await changeLog.cursor(for: .trusted)) {
+        let searcher = try await symbolCatalog.searcher(at: await changeLog.cursor) {
             try await operating.allSymbols()
         }
         guard let cap = arguments.maxResults else {
@@ -149,14 +149,13 @@ extension CodeContextGraphResolver {
     /// - Parameter arguments: The file, the lowest similarity, the smallest
     ///   chunk, the most copies for one chunk and the page.
     /// - Returns: One page of the pairs, with a null `total`.
-    /// - Throws: `CodeContextGraphError.invalidPath` for a path that is not
-    ///   valid, `PageError` for a size below 1 or a text that is not a cursor
+    /// - Throws: `PageError` for a size below 1 or a text that is not a cursor
     ///   of the list, and the error of the operation.
     func findDuplicates(
         context _: CodeContextGraphContext, arguments: CodeContextGraphDuplicatesArguments
     ) async throws -> Page<CodeContextGraphDuplicate> {
         try CodeContextGraphPaging.requireCount(arguments.maxPerChunk)
-        let file = try arguments.path.map(relativePath(of:))
+        let file = arguments.path.map(relativePath(of:))
         let result = try await operating.findDuplicates(
             file: file, minSimilarity: arguments.similarityFloor, minChunkBytes: arguments.chunkBytesFloor,
             maxPerChunk: arguments.copiesPerChunk)

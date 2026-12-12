@@ -189,7 +189,7 @@ enum CodeContextGraphSearchSchema {
         }
         .description(
             "Each pair of chunks of code that are near copies, one time. The search keeps the best copies of each "
-                + "chunk, so total is null. Gives INVALID_PATH, INVALID_PAGE_SIZE or INVALID_CURSOR.")
+                + "chunk, so total is null. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.")
     }
 
     /// The root field `queryAst`.
@@ -206,7 +206,7 @@ enum CodeContextGraphSearchSchema {
         }
         .description(
             "Each match of a tree-sitter query in the files of a language, with its captures. Gives "
-                + "INVALID_AST_QUERY, INVALID_PATH, INVALID_PAGE_SIZE or INVALID_CURSOR.")
+                + "INVALID_AST_QUERY, INVALID_PAGE_SIZE or INVALID_CURSOR.")
     }
 
     /// The root field `blastRadius`.
@@ -228,6 +228,6 @@ enum CodeContextGraphSearchSchema {
         }
         .description(
             "The files and the symbols that a change can affect: the callers of the changed symbols, hop by hop. "
-                + "Gives INVALID_TARGET or INVALID_PATH.")
+                + "Gives INVALID_TARGET.")
     }
 }

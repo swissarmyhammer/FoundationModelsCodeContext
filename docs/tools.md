@@ -32,8 +32,7 @@ a host. A host finds it with `tool as? any GraphQLCatalogGroupProviding`
 (FoundationModelsExtras), and it is `CodeContextGraph.catalogGroup` of the
 `graph` that the host gave. `make` makes no endpoint of its own and has no
 default for `graph`: the host's tunnel, its own group and the group of the tool
-are one endpoint, with one schema, one gate schema, one set of marks and one
-symbol catalog.
+are one endpoint, with one schema and one symbol catalog.
 
 A host that mounts the tool under its noun with Multitool can make the same
 tool with `CodeTool.make(context:)`, as an `OperationDescribing`. That tool
@@ -53,10 +52,6 @@ and each one is a field of the group `code` too. Each other operation of the
 package has the exposure `.graphQL`: it is only a field of the group `code`,
 as the section [The fields of the group `code`](#the-fields-of-the-group-code)
 tells.
-
-The field marks of the endpoint `codeContext` come from the field view of the
-operations, the operations with the exposure `.graphQL` or `.both`, so the
-rule gate reads the op string and the facts of each field.
 
 ## How to call an operation
 
@@ -195,14 +190,14 @@ is the name or an alias of a parameter of its operation:
   them for the two.
 - A path is read in one way on the two surfaces
   (`WorkspaceRoot.sessionPath(of:)`): relative to the session folder, or
-  absolute in it. An empty path, an absolute path outside the folder and a
-  relative path with `..` give `INVALID_PATH`. This holds for each operation
-  that takes a file: the position operations, `list symbol`, `get code_actions`,
+  absolute in it. This holds for each operation that takes a file: the position operations, `list symbol`, `get code_actions`,
   `get diagnostics` with the scope `file`, `query ast`, `find duplicates` and
   `get blastradius`. The same holds for a path inside another parameter: the
   file of a `get callgraph` locator (`<file>:<line>:<column>`) and the glob of
   `grep code` (`glob` of the field `grep`), also each glob of `paths` and of
-  the scope `file`.
+  the scope `file`. An absolute path in the folder becomes the path relative to
+  it; each other path is used as sent, and a file that the index does not hold
+  gives an empty answer.
 - A bare text for a list parameter is a list of one, as a GraphQL list argument
   takes one value: `paths` of `get blastradius`, `languages` of `grep code` and
   `only` of `get code_actions`. The operation decodes it

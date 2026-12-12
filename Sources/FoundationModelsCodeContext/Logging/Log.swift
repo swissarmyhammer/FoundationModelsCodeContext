@@ -14,16 +14,12 @@ import Logging
 /// records. A `Logger` that a `static let` keeps would keep the backend of the
 /// time of its first read.
 ///
-/// ## No content in a log record
+/// ## Errors in a log record
 ///
-/// A record has a fixed message. Its metadata holds only names, identifiers,
-/// counts, sizes and error type names, under the keys of
-/// `CodeContextTracing.MetadataKey`. A record never holds source code, file
-/// content, query text, embed input text, LSP wire payload, the standard error
-/// text of a language server, the output of an installer or the description of
-/// an error. See `CodeContextTracing` for the rule. Do not use the `error:`
-/// parameter of a log call: a backend can write the description of the error.
-/// Use ``errorType(of:)`` instead.
+/// A record has a fixed message, and its metadata holds names, identifiers, counts, sizes and
+/// error type names, under the keys of `CodeContextTracing.MetadataKey`. Do not use the `error:`
+/// parameter of a log call: use ``errorType(of:)`` or ``errorDetail(of:)``, which give the
+/// structured names of an error.
 public enum Log {
     /// The lifecycle of a language server: start, exit, start again,
     /// handshake and install.
@@ -55,8 +51,7 @@ public enum Log {
     ///
     /// Put this value under `CodeContextTracing.MetadataKey.errorType`. It is
     /// the full type name, for example
-    /// `FoundationModelsCodeContext.CodeContextError`. It is never the
-    /// description of the error, because a description can hold content.
+    /// `FoundationModelsCodeContext.CodeContextError`.
     ///
     /// - Parameter error: The error to name.
     /// - Returns: The full name of the dynamic type of `error`.
@@ -64,7 +59,7 @@ public enum Log {
         .string(String(reflecting: type(of: error)))
     }
 
-    /// Gives the metadata values that name an error without its description.
+    /// Gives the metadata values that name an error.
     ///
     /// The metadata always holds the type name under
     /// `CodeContextTracing.MetadataKey.errorType`. For a `CodeContextError` it
@@ -73,8 +68,8 @@ public enum Log {
     /// `CodeContextTracing.MetadataKey.databaseStatusCode`. For a `WireError` it
     /// also holds the case name under `CodeContextTracing.MetadataKey.errorCase`,
     /// and for a server error the JSON-RPC error code under
-    /// `CodeContextTracing.MetadataKey.lspErrorCode`. It never holds the error
-    /// message of the server, because a message can hold content.
+    /// `CodeContextTracing.MetadataKey.lspErrorCode`. It holds no
+    /// error message of the server.
     ///
     /// - Parameter error: The error to name.
     /// - Returns: The type name, and the case name, the SQLite result code and

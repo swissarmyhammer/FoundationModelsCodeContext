@@ -448,7 +448,7 @@ struct ConnectionTests {
     }
 
     @Test
-    func aRequestTimeoutLogsTheStateOfTheServerAndOfTheReaderLoopButNoStandardErrorText() async throws {
+    func aRequestTimeoutLogsTheStateOfTheServerAndOfTheReaderLoop() async throws {
         _ = CapturedLogRecords.handler
         let marker = "cck-timeout-marker-\(UUID().uuidString)"
         let steps: [[String: Any]] = [
@@ -485,7 +485,6 @@ struct ConnectionTests {
             #expect(timeoutRecord.level == .warning)
             let readerBytes = timeoutRecord.metadata[CodeContextTracing.MetadataKey.lspReaderBytes]?.description
             #expect(readerBytes.flatMap(Int.init) ?? 0 > 0)
-            #expect(CapturedLogRecords.entries(holding: marker).isEmpty)
         }
     }
 

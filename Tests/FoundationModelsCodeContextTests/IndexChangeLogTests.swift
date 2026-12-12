@@ -41,7 +41,7 @@ struct IndexChangeLogTests {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             await store.recordIndexedFiles([Self.fixtureFile])
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             await store.recordIndexedFiles([Self.secondFixtureFile])
 
@@ -54,7 +54,7 @@ struct IndexChangeLogTests {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             await store.recordIndexedFiles([Self.fixtureFile])
-            let foreign = try await IndexChangeLog().cursor(for: .trusted)
+            let foreign = await IndexChangeLog().cursor
 
             let error = await #expect(throws: GraphQLToolkitError.self) {
                 try await Self.changes(after: foreign, in: store)
@@ -68,7 +68,7 @@ struct IndexChangeLogTests {
     func aFileChangedManyTimesIsOneEntry() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             for _ in 0..<Self.repeatedChangeCount {
                 await store.recordIndexedFiles([Self.fixtureFile])
@@ -82,7 +82,7 @@ struct IndexChangeLogTests {
     func aReaderFarBehindGetsTheNewestChangeOfEachPath() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             for index in 0..<Self.farBehindChangeCount {
                 let path = index.isMultiple(of: 2) ? Self.fixtureFile : Self.secondFixtureFile
@@ -100,7 +100,7 @@ struct IndexChangeLogTests {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             try await Self.markDirty(Self.fixtureFile, in: store)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             for _ in 0..<Self.farBehindChangeCount {
                 await store.recordIndexedFiles([Self.fixtureFile])
@@ -118,7 +118,7 @@ struct IndexChangeLogTests {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             try await Self.markDirty(Self.fixtureFile, in: store)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             try await store.deleteFile(filePath: Self.fixtureFile)
 
@@ -130,11 +130,11 @@ struct IndexChangeLogTests {
     func aDeleteOfAPathThatTheIndexDoesNotHoldRecordsNoChange() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             try await store.deleteFile(filePath: Self.fixtureFile)
 
-            #expect(try await store.indexChanges.cursor(for: .trusted) == start)
+            #expect(await store.indexChanges.cursor == start)
         }
     }
 
@@ -145,7 +145,7 @@ struct IndexChangeLogTests {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
             try await Self.markDirty(Self.fixtureFile, in: store)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             _ = try await Reconciler.reconcile(store: store, rootDirectory: root)
 
@@ -159,7 +159,7 @@ struct IndexChangeLogTests {
             let store = try Store(rootDirectory: root)
             try await Self.markDirty(Self.fixtureFile, in: store)
             try await Self.markDirty(Self.secondFixtureFile, in: store)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             _ = try await Reconciler.reconcile(store: store, rootDirectory: root)
 
@@ -176,7 +176,7 @@ struct IndexChangeLogTests {
             let removedFile = Self.fixtureFolder + "/" + Self.fixtureFile
             try write(Self.fixtureSource, to: Self.fixtureFolder + "/" + Self.secondFixtureFile, in: root)
             try await Self.markDirty(removedFile, in: store)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             _ = try await Reconciler.reconcile(
                 store: store,
@@ -198,7 +198,7 @@ struct IndexChangeLogTests {
             try write(Self.fixtureSource, to: Self.fixtureFile, in: root)
             try write(Self.fixtureSource, to: Self.secondFixtureFile, in: root)
             _ = try await Reconciler.reconcile(store: store, rootDirectory: root)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             try await TreeSitterWorker.run(store: store, rootDirectory: root)
 
@@ -212,11 +212,11 @@ struct IndexChangeLogTests {
     func aTreeSitterPassWithNoDirtyFileRecordsNoChange() async throws {
         try await withTemporaryWorkspace { root in
             let store = try Store(rootDirectory: root)
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             try await TreeSitterWorker.run(store: store, rootDirectory: root)
 
-            #expect(try await store.indexChanges.cursor(for: .trusted) == start)
+            #expect(await store.indexChanges.cursor == start)
         }
     }
 
@@ -230,7 +230,7 @@ struct IndexChangeLogTests {
             try await Self.markDirty(Self.fixtureFile, in: store)
             let connection = FakeLanguageServerConnection()
             await connection.setDocumentSymbolsResult(.success([]))
-            let start = try await store.indexChanges.cursor(for: .trusted)
+            let start = await store.indexChanges.cursor
 
             try await LSPIndexWorker<FakeLanguageServerConnection>.drainBatch(
                 store: store,
@@ -269,8 +269,8 @@ struct IndexChangeLogTests {
     /// - Returns: The ids of the first change.
     /// - Throws: A failure of `#require` when no change follows `cursor`.
     private static func firstChange(after cursor: String, in store: Store) async throws -> ChangedIDs {
-        try #require(try await store.indexChanges.cursor(for: .trusted) != cursor)
-        var iterator = await store.indexChanges.changes(after: cursor, for: .trusted).makeAsyncIterator()
+        try #require(await store.indexChanges.cursor != cursor)
+        var iterator = await store.indexChanges.changes(after: cursor).makeAsyncIterator()
         return try #require(try await iterator.next()).event
     }
 
@@ -289,10 +289,10 @@ struct IndexChangeLogTests {
     /// - Throws: A failure of `#require` when no change follows `cursor`, or the error of the
     ///   stream, for example `RESYNC_REQUIRED`.
     private static func changes(after cursor: String, in store: Store) async throws -> [ChangedIDs] {
-        let newest = try await store.indexChanges.cursor(for: .trusted)
+        let newest = await store.indexChanges.cursor
         try #require(newest != cursor)
         var read: [ChangedIDs] = []
-        for try await entry in await store.indexChanges.changes(after: cursor, for: .trusted) {
+        for try await entry in await store.indexChanges.changes(after: cursor) {
             read.append(entry.event)
             if entry.cursor == newest {
                 break

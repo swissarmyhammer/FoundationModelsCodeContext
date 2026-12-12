@@ -77,7 +77,7 @@ struct CodeContextTracingTests {
         CodeContextTracing.MetadataKey.lspReaderPhase,
         CodeContextTracing.MetadataKey.lspReaderBytes,
         CodeContextTracing.MetadataKey.lspReaderFrames,
-        CodeContextTracing.MetadataKey.installFailureReason,
+        CodeContextTracing.MetadataKey.installOutput,
         CodeContextTracing.MetadataKey.installRetryTime,
         CodeContextTracing.MetadataKey.pathEntryCount,
         CodeContextTracing.MetadataKey.pathNonAbsoluteEntries,

@@ -106,7 +106,7 @@ extension FindDuplicatesOperation {
             try CodeContextGraphPaging.requireCount(maxResults)
             try CodeContextGraphPaging.requireCount(maxPerChunk)
             let result = try await context.operating.findDuplicates(
-                file: try file.map { file in try context.sessionPath(of: file) },
+                file: file.map { file in context.sessionPath(of: file) },
                 minSimilarity: minSimilarity ?? CodeContextDefaults.duplicateMinSimilarity,
                 minChunkBytes: minChunkBytes ?? CodeContextDefaults.duplicateMinChunkBytes,
                 maxPerChunk: maxPerChunk ?? CodeContextDefaults.duplicateMaxPerChunk

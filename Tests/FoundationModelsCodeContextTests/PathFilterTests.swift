@@ -164,36 +164,6 @@ struct PathFilterTests {
     }
 
     @Test
-    func aPathThatIsNotASafeRelativePathIsNotAccepted() async throws {
-        try await withTemporaryWorkspace { root in
-            try write("struct A {}\n", to: "src/a.swift", in: root)
-            let filter = PathFilter(rootDirectory: root)
-
-            for unsafePath in ["../a.swift", "src/../../a.swift", "/etc/hosts", "~/a.swift", ""] {
-                #expect(!filter.acceptsDocument(relativePath: unsafePath), "\(unsafePath)")
-            }
-        }
-    }
-
-    @Test
-    func aSymbolicLinkThatPointsOutOfTheRootIsNotAccepted() async throws {
-        try await withTemporaryWorkspace { root in
-            try await withTemporaryWorkspace { outside in
-                try writeLinkOutOfRoot("struct Secret {}\n", at: "src/Secret.swift", in: root, outside: outside)
-                try FileManager.default.createSymbolicLink(
-                    at: root.appendingPathComponent("vendor"),
-                    withDestinationURL: outside
-                )
-                try write("struct Vendored {}\n", to: "Vendored.swift", in: outside)
-                let filter = PathFilter(rootDirectory: root)
-
-                #expect(!filter.acceptsDocument(relativePath: "src/Secret.swift"))
-                #expect(!filter.acceptsDocument(relativePath: "vendor/Vendored.swift"))
-            }
-        }
-    }
-
-    @Test
     func aSymbolicLinkThatPointsInTheRootIsAccepted() async throws {
         try await withTemporaryWorkspace { root in
             try write("struct A {}\n", to: "src/a.swift", in: root)
@@ -204,15 +174,6 @@ struct PathFilterTests {
             let filter = PathFilter(rootDirectory: root)
 
             #expect(filter.acceptsDocument(relativePath: "Alias.swift"))
-        }
-    }
-
-    @Test
-    func aDocumentThatDoesNotExistIsNotAccepted() async throws {
-        try await withTemporaryWorkspace { root in
-            let filter = PathFilter(rootDirectory: root)
-
-            #expect(!filter.acceptsDocument(relativePath: "src/Missing.swift"))
         }
     }
 

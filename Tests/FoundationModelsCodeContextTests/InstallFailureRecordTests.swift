@@ -38,14 +38,11 @@ struct InstallFailureRecordTests {
     /// One second after `endOfTheShortWindow`.
     private static let afterTheShortWindow = endOfTheShortWindow.addingTimeInterval(1)
 
-    /// The output of a failed `npm install`, with its error code line.
+    /// The output of a failed `npm install`.
     private static let npmCertificateFailureOutput = """
         npm error code UNABLE_TO_GET_ISSUER_CERT_LOCALLY
         npm error request to https://registry.npmjs.org/ failed, reason: unable to get local issuer certificate
         """
-
-    /// The npm error code of `npmCertificateFailureOutput`.
-    private static let npmCertificateFailureCode = "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"
 
     /// The text of a record file that is not JSON.
     private static let corruptRecordText = "{ not json"
@@ -174,7 +171,7 @@ struct InstallFailureRecordTests {
     // MARK: - The record file
 
     @Test
-    func theRecordHoldsTheFailureTimeTheExitCodeAndTheNpmErrorCode() async throws {
+    func theRecordHoldsTheFailureTimeAndTheExitCode() async throws {
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner(output: Self.npmCertificateFailureOutput)
             let policy = LspAutoInstall(isEnabled: true, failureRecordDirectory: directory)
@@ -185,7 +182,6 @@ struct InstallFailureRecordTests {
             let entry = try #require(InstallFailureRecord(directory: directory).entry(for: try Self.recordKey(of: spec)))
             #expect(entry.failedAt == Self.firstInstallTime)
             #expect(entry.exitCode == Self.failedExitCode)
-            #expect(entry.reason == Self.npmCertificateFailureCode)
         }
     }
 
@@ -203,7 +199,6 @@ struct InstallFailureRecordTests {
 
             let entry = try #require(InstallFailureRecord(directory: directory).entry(for: try Self.recordKey(of: spec)))
             #expect(entry.exitCode == nil)
-            #expect(entry.reason == nil)
             #expect(await runner.invocations.count == 1)
         }
     }
@@ -273,7 +268,7 @@ struct InstallFailureRecordTests {
     // MARK: - The log
 
     @Test
-    func aSkippedInstallLogsTheReasonAndTheRetryTimeAtInfo() async throws {
+    func aSkippedInstallLogsTheExitCodeAndTheRetryTimeAtInfo() async throws {
         _ = CapturedLogRecords.handler
         try await withTemporaryWorkspace { directory in
             let runner = await Self.failingRunner(output: Self.npmCertificateFailureOutput)
@@ -288,7 +283,6 @@ struct InstallFailureRecordTests {
                 CodeContextTracing.MetadataKey.lspServer: command,
                 CodeContextTracing.MetadataKey.lspInstaller: "true",
                 CodeContextTracing.MetadataKey.exitCode: String(Self.failedExitCode),
-                CodeContextTracing.MetadataKey.installFailureReason: Self.npmCertificateFailureCode,
                 CodeContextTracing.MetadataKey.installRetryTime: Self.endOfTheShortWindow.ISO8601Format(),
             ])
             #expect(skipRecords.count == 1)

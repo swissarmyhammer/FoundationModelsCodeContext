@@ -184,16 +184,6 @@ struct CodeContextGraphNavigationTests {
     }
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func aPositionPathOutsideTheFolderGivesInvalidPath() async throws {
-        try await Self.withGraph { graph in
-            let response = try await CodeContextGraphTests.run(
-                "{ position(path: \"../\(Self.fixtureFile)\", line: 1) { line } }", on: graph)
-
-            #expect(try CodeContextGraphTests.codes(of: response) == ["INVALID_PATH"])
-        }
-    }
-
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
     func aReferencesPageSizeOfZeroGivesInvalidPageSize() async throws {
         try await Self.withGraph { graph in
             let response = try await CodeContextGraphTests.run(

@@ -45,8 +45,7 @@ struct LanguageServerDocument: Sendable {
     }
 
     /// Reads the disk text of the document now, and tells why the read gives
-    /// no text. The path filter accepted the path of the document, thus the
-    /// path is safe (see `PathFilter.acceptsDocument(relativePath:)`).
+    /// no text.
     /// - Returns: The text of the document.
     /// - Throws: `SourceText.ReadFailure` when the read gives no text.
     func read() throws(SourceText.ReadFailure) -> String {
@@ -65,18 +64,12 @@ struct LanguageServerDocument: Sendable {
 
     /// Reads the disk text of `relativePath` as UTF-8.
     ///
-    /// The read rejects a path that `RelativePath.isSafeRelativePath(_:)` does
-    /// not accept before it touches the disk, thus a `..` component or an
-    /// absolute path never reads a file out of the root.
     /// - Parameters:
     ///   - relativePath: The path of the file relative to `rootDirectory`.
     ///   - rootDirectory: The workspace root.
-    /// - Returns: The text, or `nil` when the path is not safe, or the file
-    ///   cannot be read or is not UTF-8 text.
+    /// - Returns: The text, or `nil` when the file cannot be read or is not
+    ///   UTF-8 text.
     static func readText(relativePath: String, rootDirectory: URL) -> String? {
-        guard RelativePath.isSafeRelativePath(relativePath) else {
-            return nil
-        }
         return try? SourceText.read(at: rootDirectory.appendingPathComponent(relativePath))
     }
 }
@@ -86,8 +79,7 @@ extension SharedPathFilter {
     /// filter accepts it. See
     /// `LanguageServerDocument.init(relativePath:rootDirectory:pathFilter:)`.
     ///
-    /// The check reads `realpath(3)`, thus it runs off this actor. The
-    /// document does not read the file; the caller calls `readText()`.
+    /// The document does not read the file; the caller calls `readText()`.
     /// - Parameters:
     ///   - relativePath: The path of the document relative to `rootDirectory`.
     ///   - rootDirectory: The workspace root.

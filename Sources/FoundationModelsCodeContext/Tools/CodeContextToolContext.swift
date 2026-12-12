@@ -29,9 +29,7 @@ internal struct CodeContextToolContext: Sendable {
     /// - Parameter path: The path that the call sent: relative to the session
     ///   folder, or absolute in it.
     /// - Returns: The path relative to the session folder.
-    /// - Throws: `CodeContextGraphError.invalidPath`; `ToolSupport.outcome(of:)`
-    ///   gives it as a coded answer.
-    func sessionPath(of path: String) throws(CodeContextGraphError) -> String {
-        try root.sessionPath(of: path)
+    func sessionPath(of path: String) -> String {
+        root.sessionPath(of: path)
     }
 }

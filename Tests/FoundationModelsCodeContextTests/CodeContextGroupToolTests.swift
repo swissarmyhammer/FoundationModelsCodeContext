@@ -116,7 +116,7 @@ struct CodeContextGroupToolTests {
             _ = try await group.endpoint(nil).execute(
                 query: Self.searchSymbolsDocument, variables: [:], operationName: nil, viewer: nil)
             let resolver = hostGraph.api.resolver
-            let cursor = try await resolver.changeLog.cursor(for: .trusted)
+            let cursor = await resolver.changeLog.cursor
 
             await #expect(throws: Never.self) {
                 _ = try await resolver.symbolCatalog.searcher(at: cursor) { throw SymbolsReadAgain() }

@@ -199,9 +199,8 @@ extension LSPIndexWorker {
     /// disk text, asks for its document symbols, then closes it.
     ///
     /// A path that the path filter does not accept (see
-    /// `PathFilter.acceptsDocument(relativePath:)`: a path that is not a safe
-    /// relative path, that the ignore rules ignore, or whose real path is not
-    /// in the root) or a file that cannot be read gives no symbols and no
+    /// `PathFilter.acceptsDocument(relativePath:)`: a path that the ignore
+    /// rules ignore) or a file that cannot be read gives no symbols and no
     /// `didOpen`, the same rule `processFile` uses.
     /// - Parameters:
     ///   - relativePath: The file to read.

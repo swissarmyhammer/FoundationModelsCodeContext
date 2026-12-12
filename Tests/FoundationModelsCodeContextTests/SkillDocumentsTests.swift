@@ -116,7 +116,7 @@ struct SkillDocumentsTests {
     func eachDocumentRunsWithTheShapeOfItsSelection(document: SkillDocument) async throws {
         try await Self.withFixture { graph, _ in
             let delegate = try GroupDocument(text: document.text, group: graph.catalogGroup)
-            let text = try await CodeContextGraphTests.runAsModelRun(delegate.endpointText, on: graph)
+            let text = try await CodeContextGraphTests.run(delegate.endpointText, on: graph)
             let response = try CodeContextGraphTests.object(text)
 
             #expect(ResponseShape.problems(of: response, selecting: delegate.selectionSet) == [])

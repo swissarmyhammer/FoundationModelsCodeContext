@@ -81,14 +81,6 @@ struct CodeContextGraphGroupTests {
         }
     }
 
-    /// The group has the marks of the endpoint.
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func theGroupHasTheMarksOfTheEndpoint() async throws {
-        try await Self.withGroup { group, graph in
-            #expect(group.fieldMarks == graph.fieldMarks)
-        }
-    }
-
     /// The group has the name hints of the endpoint on its own query type, so
     /// the correction of a wrong argument of a composed document names the
     /// real argument.

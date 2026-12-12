@@ -198,51 +198,8 @@ struct InstallRunResult: Sendable, Equatable {
     let exitCode: Int32
 
     /// A bounded tail of the installer's combined stdout+stderr output, for error reporting when
-    /// `exitCode != 0`. A log record never holds it; `InstallFailureReason.code(in:)` takes the
-    /// only part a log record may hold.
+    /// `exitCode != 0`. The log record of a failed install holds it.
     let output: String
-}
-
-/// Takes the error code that a failed installer printed out of the output of the installer.
-///
-/// `npm` prints its error code on a line of its own: `npm error code <code>` (npm 10 and later)
-/// or `npm ERR! code <code>` (npm 9 and earlier), for example
-/// `npm error code UNABLE_TO_GET_ISSUER_CERT_LOCALLY`. The other installers (`brew`, `go`,
-/// `pipx`, `cargo`, ...) print no such code, thus their output gives no code.
-///
-/// A log record holds the code, so the code must not hold content. The extractor gives a code
-/// only when the code is all of the text after the prefix, and is one to `maximumCodeLength`
-/// characters of `codeCharacters`. Free text (a path, a URL, a package name) gives no code.
-enum InstallFailureReason {
-    /// The start of the line that holds the code, in each output form of `npm`.
-    private static let codeLinePrefixes = ["npm error code ", "npm ERR! code "]
-
-    /// The longest code that the extractor gives.
-    private static let maximumCodeLength = 64
-
-    /// The characters of a code: capital letters, digits and the underscore.
-    private static let codeCharacters = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
-
-    /// Gives the error code that `npm` printed in `output`.
-    /// - Parameter output: The output of the installer.
-    /// - Returns: The code of the first line that holds a safe code, or `nil` when no line does.
-    static func code(in output: String) -> String? {
-        output.split(whereSeparator: \.isNewline).lazy.compactMap(code(inLine:)).first
-    }
-
-    /// Gives the error code of one line of installer output.
-    /// - Parameter line: One line of the output, with no line break.
-    /// - Returns: The text after a code line prefix when that text is a safe code, else `nil`.
-    private static func code(inLine line: Substring) -> String? {
-        guard let prefix = codeLinePrefixes.first(where: { line.hasPrefix($0) }) else {
-            return nil
-        }
-        let code = line.dropFirst(prefix.count)
-        guard (1...maximumCodeLength).contains(code.count), code.allSatisfy(codeCharacters.contains) else {
-            return nil
-        }
-        return String(code)
-    }
 }
 
 /// The process-running seam `ServerInstaller` drives, mirroring how `ConnectionFactory` decouples
@@ -528,9 +485,7 @@ actor ServerInstaller {
 
         /// The installer exited nonzero, or the run did not complete.
         /// - exitCode: The exit code, or `nil` when the run threw (a timeout or a failed spawn).
-        /// - reason: The error code that `InstallFailureReason.code(in:)` took out of the
-        ///   output, or `nil`.
-        case failed(exitCode: Int32?, reason: String?)
+        case failed(exitCode: Int32?)
     }
 
     /// Runs one install attempt: skips the installer when `failureBackoff` holds a recent
@@ -564,22 +519,22 @@ actor ServerInstaller {
         case .succeeded:
             failureBackoff?.noteSuccess(of: key)
             return true
-        case .failed(let exitCode, let reason):
-            failureBackoff?.noteFailure(of: key, exitCode: exitCode, reason: reason)
+        case .failed(let exitCode):
+            failureBackoff?.noteFailure(of: key, exitCode: exitCode)
             return false
         }
     }
 
     /// Logs at info that an installer command is not run, because it failed before.
     ///
-    /// The record holds the exit code and the error code of the earlier failure when it has
-    /// them, and the retry time in ISO 8601.
+    /// The record holds the exit code of the earlier failure when it has one, and the retry time
+    /// in ISO 8601.
     /// - Parameters:
     ///   - failure: The recorded failure.
     ///   - retryTime: The time from which the installer command may run again.
     ///   - metadata: The server and installer metadata of the attempt.
     private static func logSkippedRun(after failure: InstallFailureRecord.Entry, retryTime: Date, metadata: Logger.Metadata) {
-        var skipMetadata = metadata.merging(failureMetadata(exitCode: failure.exitCode, reason: failure.reason)) { _, recorded in recorded }
+        var skipMetadata = metadata.merging(failureMetadata(exitCode: failure.exitCode, output: nil)) { _, recorded in recorded }
         skipMetadata[CodeContextTracing.MetadataKey.installRetryTime] = .string(retryTime.ISO8601Format())
         Log.lsp.info(
             "the installer of the language server failed before; it is not tried again until the retry time",
@@ -589,10 +544,8 @@ actor ServerInstaller {
 
     /// Runs one installer command to completion, logging start/success/failure via `Log.lsp`.
     ///
-    /// A log record holds the server command, the installer tool name, the exit code, the error
-    /// code that `InstallFailureReason.code(in:)` takes out of the installer output, and the
-    /// type name of an error. It never holds the installer arguments, any other text of the
-    /// installer output or the description of an error, because each of them can hold content.
+    /// A log record holds the server command, the installer tool name, the exit code, the tail
+    /// of the installer output, and the type name of an error.
     /// - Parameters:
     ///   - runner: The process-running seam to invoke.
     ///   - installer: The installer to run.
@@ -609,12 +562,11 @@ actor ServerInstaller {
         do {
             let result = try await runner.run(tool: installer.tool, arguments: installer.arguments, timeout: timeout)
             guard result.exitCode == 0 else {
-                let reason = InstallFailureReason.code(in: result.output)
                 Log.lsp.error(
                     "the installer of the language server failed",
-                    metadata: metadata.merging(failureMetadata(exitCode: result.exitCode, reason: reason)) { _, failure in failure }
+                    metadata: metadata.merging(failureMetadata(exitCode: result.exitCode, output: result.output)) { _, failure in failure }
                 )
-                return .failed(exitCode: result.exitCode, reason: reason)
+                return .failed(exitCode: result.exitCode)
             }
             Log.lsp.info("the installer of the language server succeeded", metadata: metadata)
             return .succeeded
@@ -623,23 +575,23 @@ actor ServerInstaller {
                 "the installer of the language server did not complete",
                 metadata: metadata.merging([CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error)]) { _, failure in failure }
             )
-            return .failed(exitCode: nil, reason: nil)
+            return .failed(exitCode: nil)
         }
     }
 
-    /// Gives the metadata of a failed install: the exit code when there is one, and the error
-    /// code of the output when `InstallFailureReason.code(in:)` found one.
+    /// Gives the metadata of a failed install: the exit code when there is one, and the tail of
+    /// the output when there is one.
     /// - Parameters:
     ///   - exitCode: The exit code of the installer, or `nil` when the run did not complete.
-    ///   - reason: The error code of the output, or `nil`.
-    /// - Returns: The exit code and the error code metadata. It holds no other output text.
-    private static func failureMetadata(exitCode: Int32?, reason: String?) -> Logger.Metadata {
+    ///   - output: The tail of the installer output, or `nil`.
+    /// - Returns: The exit code and the output metadata.
+    private static func failureMetadata(exitCode: Int32?, output: String?) -> Logger.Metadata {
         var metadata: Logger.Metadata = [:]
         if let exitCode {
             metadata[CodeContextTracing.MetadataKey.exitCode] = .stringConvertible(exitCode)
         }
-        if let reason {
-            metadata[CodeContextTracing.MetadataKey.installFailureReason] = .string(reason)
+        if let output {
+            metadata[CodeContextTracing.MetadataKey.installOutput] = .string(output)
         }
         return metadata
     }

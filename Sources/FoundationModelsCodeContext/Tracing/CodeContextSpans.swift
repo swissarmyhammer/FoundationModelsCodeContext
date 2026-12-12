@@ -23,13 +23,10 @@ import Tracing
 ///   it sets the limit and the result count of the search. A search can embed its query, and that
 ///   embed call writes its own "enter" record.
 ///
-/// ## No content in a span
+/// ## Errors in a span
 ///
-/// A span of the package holds ids, names, counts and sizes only (rule 4). When the body throws,
-/// the helper records only the type name of the error on the span, and sets the status of the span
-/// to error. It never records the error itself, because the description of an error can hold
-/// content: a `WireError.serverError` holds the message of the language server. The caller gets
-/// the original error.
+/// When the body throws, the helper records the error on the span, and sets the status of the span
+/// to error. The caller gets the original error.
 internal enum CodeContextSpans {
     /// Runs `body` in one span, and writes one "enter" log record before `body` starts.
     ///
@@ -223,7 +220,7 @@ internal enum CodeContextSpans {
     }
 
     /// Runs `body`, and gives its value or its error as a result. When `body` throws, the span
-    /// records only the type name of the error, and the status of the span is error.
+    /// records the error, and the status of the span is error.
     ///
     /// The helper gives the error as a value and does not throw it, thus the `withSpan` of the
     /// tracer does not record the error itself.
@@ -239,25 +236,9 @@ internal enum CodeContextSpans {
         do {
             return .success(try await body(span))
         } catch {
-            span.recordError(SpanErrorType(of: error))
+            span.recordError(error)
             span.setStatus(SpanStatus(code: .error))
             return .failure(error)
         }
-    }
-}
-
-/// The error that a span records in place of the error of a call: only the type name of that
-/// error.
-///
-/// Its description is the type name, for example `FoundationModelsCodeContext.WireError`. It never
-/// holds the description of the original error, because that description can hold content.
-internal struct SpanErrorType: Error, CustomStringConvertible {
-    /// The type name of the original error.
-    internal let description: String
-
-    /// Makes the error that a span records for `error`.
-    /// - Parameter error: The error of the call.
-    internal init(of error: any Error) {
-        description = String(reflecting: type(of: error))
     }
 }

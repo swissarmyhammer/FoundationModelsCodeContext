@@ -41,8 +41,7 @@ extension GetCallgraphOperation {
     ///
     /// The model gives a locator from 1; `ToolCoordinates` converts it to the
     /// 0-based locator of the engine, and reads its file as the endpoint reads
-    /// each path: a file that is not in the session folder gives
-    /// `INVALID_PATH`.
+    /// each path.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.

@@ -351,7 +351,7 @@ internal enum ToolSupport {
         of call: (String, ResolvedPosition) async throws -> Success
     ) async throws -> ToolOutcome<PositionedResult<Success>> {
         try await outcome {
-            let path = try context.sessionPath(of: file)
+            let path = context.sessionPath(of: file)
             var position = await context.operating.resolvePosition(
                 filePath: path,
                 line: ToolCoordinates.zeroBased(line: line),

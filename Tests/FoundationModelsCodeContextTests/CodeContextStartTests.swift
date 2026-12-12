@@ -733,7 +733,7 @@ struct CodeContextStartTests {
         try await withTemporaryWorkspace { root in
             let context = try await Self.makeCodeContext(rootDirectory: root, embedder: nil)
             try await context.start()
-            let changes = await context.indexChanges.changes(after: nil, for: .trusted)
+            let changes = await context.indexChanges.changes(after: nil)
             let endFlag = TaskEndFlag()
             let reader = Task {
                 defer { endFlag.markEnded() }

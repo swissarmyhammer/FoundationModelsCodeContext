@@ -40,7 +40,7 @@ struct ToolsDocumentationTests {
 
     /// `docs/tools.md` names each operation of the package, so each operation
     /// that is only a field of the group `code` has its field there.
-    @Test(arguments: CodeContextGraph.markOperationSets.flatMap(\.operations).map(\.opString))
+    @Test(arguments: ToolTest.allOperations.map(\.opString))
     func theToolsDocumentNamesTheOperationOfEachField(opString: String) throws {
         let text = try Self.document(at: "docs/tools.md")
 

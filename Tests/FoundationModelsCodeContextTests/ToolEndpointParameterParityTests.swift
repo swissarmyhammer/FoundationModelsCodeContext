@@ -95,7 +95,7 @@ struct ToolEndpointParameterParityTests {
 
     /// The descriptor of each operation of the package, by its op string.
     private static func descriptors() -> [String: OperationDescriptor] {
-        let all = CodeContextGraph.markOperationSets.flatMap { set in
+        let all = ToolTest.operationSets.flatMap { set in
             OperationDescriptor.descriptors(of: set.operations)
         }
         return Dictionary(all.map { descriptor in (descriptor.opString, descriptor) }) { first, _ in first }
@@ -174,7 +174,7 @@ struct ToolEndpointParameterParityTests {
     /// cursor does not read: the operation gives its first `first` items.
     @Test
     func everyEndpointArgumentIsAToolSpelling() throws {
-        let schema = try CodeContextGraph.schemaParts().executableSchema
+        let schema = try CodeContextGraphAPI.makeSchema().schema
         let descriptors = Self.descriptors()
         let missing = try Self.endpointHomes.keys.sorted().flatMap { opString -> [String] in
             let parameters = try #require(descriptors[opString]).parameters
@@ -195,7 +195,7 @@ struct ToolEndpointParameterParityTests {
     /// reaches it in another way.
     @Test
     func everyToolParameterIsAnEndpointArgument() throws {
-        let schema = try CodeContextGraph.schemaParts().executableSchema
+        let schema = try CodeContextGraphAPI.makeSchema().schema
         let descriptors = Self.descriptors()
         let missing = try Self.endpointHomes.keys.sorted().flatMap { opString -> [String] in
             let arguments = Set(try Self.endpointArguments(of: opString, in: schema).map(Self.normalized))
@@ -213,7 +213,7 @@ struct ToolEndpointParameterParityTests {
     /// `paths` of `blastRadius` as a list, so the tool takes it as a list.
     @Test
     func everyToolParameterHasTheShapeOfItsEndpointArgument() throws {
-        let schema = try CodeContextGraph.schemaParts().executableSchema
+        let schema = try CodeContextGraphAPI.makeSchema().schema
         let descriptors = Self.descriptors()
         let differing = try Self.endpointHomes.keys.sorted().flatMap { opString -> [String] in
             let shapes = try Self.endpointHomes[opString, default: []].map { home in try Self.shapes(at: home, in: schema) }

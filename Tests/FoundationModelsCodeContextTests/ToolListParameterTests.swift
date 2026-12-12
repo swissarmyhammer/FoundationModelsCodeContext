@@ -99,10 +99,10 @@ struct ToolListParameterTests {
         }
 
         /// The op string of the mark set that has the operation.
-        var markSet: String {
+        var operationSet: String {
             switch self {
-            case .blastRadius, .grepCode: ToolTest.searchMarkSet
-            case .codeActions: ToolTest.navigationMarkSet
+            case .blastRadius, .grepCode: ToolTest.searchOperationSet
+            case .codeActions: ToolTest.navigationOperationSet
             }
         }
 
@@ -138,7 +138,7 @@ struct ToolListParameterTests {
     ) async throws {
         try await ToolTest.withIndexedTool(
             source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension,
-            make: ToolTest.fusing(markSet: operation.markSet)
+            make: ToolTest.fusing(operationSet: operation.operationSet)
         ) { tool, _ in try await body(tool) }
     }
 

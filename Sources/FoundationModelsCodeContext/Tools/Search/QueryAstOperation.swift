@@ -71,7 +71,7 @@ extension QueryAstOperation {
         try await ToolSupport.outcome {
             try CodeContextGraphPaging.requireCount(maxResults)
             let most = maxResults ?? CodeContextDefaults.queryASTMaxResults
-            let path = try file.map { file in try context.sessionPath(of: file) }
+            let path = file.map { file in context.sessionPath(of: file) }
             let result = try await context.operating.queryAST(
                 language: language,
                 query: astQuery,

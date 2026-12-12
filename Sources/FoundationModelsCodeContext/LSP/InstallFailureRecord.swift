@@ -41,10 +41,6 @@ struct InstallFailureRecord: Sendable {
         /// The exit code of the installer, or `nil` when the run did not complete (a timeout or
         /// a failed spawn).
         let exitCode: Int32?
-
-        /// The error code that `InstallFailureReason.code(in:)` took out of the installer
-        /// output, or `nil` when the output held none.
-        let reason: String?
     }
 
     /// The name of the record file in its directory.
@@ -175,9 +171,8 @@ struct InstallFailureBackoff: Sendable {
     /// - Parameters:
     ///   - key: The installer command.
     ///   - exitCode: The exit code, or `nil` when the run did not complete.
-    ///   - reason: The error code of the installer output, or `nil`.
-    func noteFailure(of key: InstallFailureRecord.Key, exitCode: Int32?, reason: String?) {
-        record.store(InstallFailureRecord.Entry(key: key, failedAt: now(), exitCode: exitCode, reason: reason))
+    func noteFailure(of key: InstallFailureRecord.Key, exitCode: Int32?) {
+        record.store(InstallFailureRecord.Entry(key: key, failedAt: now(), exitCode: exitCode))
     }
 
     /// Clears the recorded failure of the installer command `key`, which succeeded.

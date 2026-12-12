@@ -817,8 +817,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
     /// A request can wait for a long time, thus it also writes one "enter" log record before it
     /// is sent. The span and the record hold the server name, the method name and the request
     /// id. The span also holds the request and response sizes and the outcome. They never hold
-    /// the payload. A failed request records only the type name of its error on the span, never
-    /// the error message of the server. The trace context does not go into the wire message.
+    /// the payload. A failed request records its error on the span. The trace context does not go into the wire message.
     /// - Parameters:
     ///   - method: The JSON-RPC method name.
     ///   - params: The request's parameters.
@@ -1397,8 +1396,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
 
     /// Drains the child process's stderr until EOF, and keeps every chunk in `tailBuffer`.
     ///
-    /// The stderr text of a language server can hold source code or file content, so the text
-    /// stays only in the in-memory `tailBuffer`. Each chunk writes one `.debug` record to
+    /// The stderr text of a language server stays in the in-memory `tailBuffer`. Each chunk writes one `.debug` record to
     /// `Log.lsp` that holds only the server name and the byte count of the chunk.
     ///
     /// Delegates the read-decode-append loop itself to the shared

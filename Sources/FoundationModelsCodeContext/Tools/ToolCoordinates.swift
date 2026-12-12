@@ -88,15 +88,11 @@ internal enum ToolCoordinates {
     ///   - root: The session folder, which reads the path of the locator.
     /// - Returns: The locator with 0-based numbers and a relative file, or
     ///   `locator` unchanged when it is a symbol name.
-    /// - Throws: `CodeContextGraphError.invalidPath` when the file of the
-    ///   locator is not a path in the session folder.
-    static func zeroBased(
-        locator: String, in root: WorkspaceRoot
-    ) throws(CodeContextGraphError) -> String {
+    static func zeroBased(locator: String, in root: WorkspaceRoot) -> String {
         guard let parsed = SymbolLocator.parse(identifier: locator) else {
             return locator
         }
-        let path = try root.sessionPath(of: parsed.filePath)
+        let path = root.sessionPath(of: parsed.filePath)
         return "\(path):\(zeroBased(line: parsed.line)):\(zeroBased(character: parsed.column) ?? 0)"
     }
 

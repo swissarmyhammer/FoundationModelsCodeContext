@@ -66,7 +66,7 @@ enum DiagnosticsScopeResolver {
         var seen = Set<String>()
         var resolved: [String] = []
         for raw in rawPaths {
-            guard let relative = confinedRelativePath(raw, root: root) else { continue }
+            guard let relative = rowKey(of: raw, root: root) else { continue }
             guard hasExtension(relative, in: keptExtensions) else { continue }
             guard seen.insert(relative).inserted else { continue }
             resolved.append(relative)
@@ -75,16 +75,16 @@ enum DiagnosticsScopeResolver {
     }
 
     /// Resolves `raw` (an absolute or root-relative path string) against the
-    /// root, returning its workspace-relative form only if it stays confined
-    /// under the root or the canonical root.
+    /// root, returning its workspace-relative form: the row key of the index,
+    /// which a path outside the root and the canonical root has none of.
     ///
     /// The key comes from `WorkspaceRoot.relativePath(of:)`, the same function
     /// that makes the row keys of the walk and the watcher.
     /// - Parameters:
     ///   - raw: The candidate path, as read by `GitStatus` or expanded from a glob.
-    ///   - root: The workspace root to confine and relativize against.
-    /// - Returns: The workspace-relative path, or `nil` if `raw` escapes the root.
-    private static func confinedRelativePath(_ raw: String, root: WorkspaceRoot) -> String? {
+    ///   - root: The workspace root to relativize against.
+    /// - Returns: The workspace-relative path, or `nil` if `raw` is not below the root.
+    private static func rowKey(of raw: String, root: WorkspaceRoot) -> String? {
         let candidateURL = raw.hasPrefix("/") ? URL(fileURLWithPath: raw) : root.url.appendingPathComponent(raw)
         return root.relativePath(of: candidateURL)
     }

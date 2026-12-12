@@ -766,7 +766,7 @@ type Query {
   cursor: String!
 
   """
-  The hover text at a position, or null when no layer has data. Gives INVALID_PATH or INVALID_POSITION.
+  The hover text at a position, or null when no layer has data. Gives INVALID_POSITION.
   """
   hover(
     """
@@ -782,7 +782,7 @@ type Query {
   ): Hover
 
   """
-  The location of each definition of the symbol at a position, empty when no layer has data. Gives INVALID_PATH or INVALID_POSITION.
+  The location of each definition of the symbol at a position, empty when no layer has data. Gives INVALID_POSITION.
   """
   definition(
     """
@@ -797,7 +797,7 @@ type Query {
     column: Int!
   ): [Location!]!
 
-  """Each symbol of a file, in source order. Gives INVALID_PATH."""
+  """Each symbol of a file, in source order."""
   symbols(
     """
     The path of the file, relative to the session folder, or absolute in the session folder.
@@ -805,9 +805,7 @@ type Query {
     path: String!
   ): [Symbol!]!
 
-  """
-  A file of the index, or null when the index does not know the path. Gives INVALID_PATH.
-  """
+  """A file of the index, or null when the index does not know the path."""
   file(
     """
     The path of the file, relative to the session folder, or absolute in the session folder.
@@ -832,7 +830,7 @@ type Query {
   ): SymbolPage!
 
   """
-  A position of a file of the index, or null when the index does not know the path. Gives INVALID_PATH or INVALID_POSITION.
+  A position of a file of the index, or null when the index does not know the path. Gives INVALID_POSITION.
   """
   position(
     """
@@ -934,7 +932,7 @@ type Query {
   ): GrepMatchPage!
 
   """
-  Each pair of chunks of code that are near copies, one time. The search keeps the best copies of each chunk, so total is null. Gives INVALID_PATH, INVALID_PAGE_SIZE or INVALID_CURSOR.
+  Each pair of chunks of code that are near copies, one time. The search keeps the best copies of each chunk, so total is null. Gives INVALID_PAGE_SIZE or INVALID_CURSOR.
   """
   findDuplicates(
     """
@@ -959,7 +957,7 @@ type Query {
   ): DuplicatePage!
 
   """
-  Each match of a tree-sitter query in the files of a language, with its captures. Gives INVALID_AST_QUERY, INVALID_PATH, INVALID_PAGE_SIZE or INVALID_CURSOR.
+  Each match of a tree-sitter query in the files of a language, with its captures. Gives INVALID_AST_QUERY, INVALID_PAGE_SIZE or INVALID_CURSOR.
   """
   queryAst(
     """The name of the language, for example swift."""
@@ -983,7 +981,7 @@ type Query {
   ): AstMatchPage!
 
   """
-  The files and the symbols that a change can affect: the callers of the changed symbols, hop by hop. Gives INVALID_TARGET or INVALID_PATH.
+  The files and the symbols that a change can affect: the callers of the changed symbols, hop by hop. Gives INVALID_TARGET.
   """
   blastRadius(
     """

@@ -8,10 +8,6 @@ import FoundationModelsMetadataRegistry
 /// call. A position where no layer has data is not an error: `hover` then
 /// gives `null`, and `definition` gives an empty list.
 public enum CodeContextGraphError: CodedError, Equatable {
-    /// `INVALID_PATH`: the path is empty, is not in the session folder, or
-    /// has a `..` component. The payload is the path that the call sent.
-    case invalidPath(String)
-
     /// `INVALID_POSITION`: the line or the column is less than 1. The
     /// payloads are the line and the column that the call sent, with no
     /// column when the call left the column out.
@@ -51,12 +47,9 @@ public enum CodeContextGraphError: CodedError, Equatable {
     /// no warning code. This is the one list of the codes of the endpoint, for
     /// the code check of the conventions (EXTRAS-9 rule 8).
     public static let codes = [
-        invalidPathCode, invalidPositionCode, invalidPatternCode, invalidASTQueryCode, invalidTargetCode,
+        invalidPositionCode, invalidPatternCode, invalidASTQueryCode, invalidTargetCode,
         PageError.invalidCursor.code, PageError.pageSizeBelowOne.code, SearchQueryError.code,
     ]
-
-    /// The code of ``invalidPath(_:)``.
-    private static let invalidPathCode = "INVALID_PATH"
 
     /// The code of ``invalidPosition(line:column:)``.
     private static let invalidPositionCode = "INVALID_POSITION"
@@ -70,10 +63,9 @@ public enum CodeContextGraphError: CodedError, Equatable {
     /// The code of ``invalidTarget(_:)``.
     private static let invalidTargetCode = "INVALID_TARGET"
 
-    /// The code of the error, for example `INVALID_PATH`.
+    /// The code of the error, for example `INVALID_POSITION`.
     public var code: String {
         switch self {
-        case .invalidPath: Self.invalidPathCode
         case .invalidPosition: Self.invalidPositionCode
         case .invalidPattern: Self.invalidPatternCode
         case .invalidASTQuery: Self.invalidASTQueryCode
@@ -84,9 +76,6 @@ public enum CodeContextGraphError: CodedError, Equatable {
     /// The message of the error: what is wrong, and how to correct the call.
     public var message: String {
         switch self {
-        case .invalidPath(let path):
-            "The path \"\(path)\" is not a file in the session folder. Send a path relative to the session folder, "
-                + "or an absolute path in it, with no \"..\" component."
         case .invalidPosition(let line, let column):
             "The position line \(line)\(column.map { column in ", column \(column)" } ?? "") is not valid. "
                 + "The first line and the first column are 1."

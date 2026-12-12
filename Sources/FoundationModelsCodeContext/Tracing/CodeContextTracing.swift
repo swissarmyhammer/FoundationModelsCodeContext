@@ -20,40 +20,6 @@ import Tracing
 /// bootstraps no backend. Until a host executable bootstraps a backend, each
 /// span, each logger and each metric of the package does nothing, so an
 /// application that does not collect telemetry pays nothing.
-///
-/// ## No content in telemetry
-///
-/// Do not put content in a span attribute, a log message, a log metadata value
-/// or a metric dimension. Content is source code, file content, query text,
-/// embed input text and LSP wire payload (a JSON-RPC request or response body,
-/// or the standard error text of a language server). Telemetry leaves the
-/// process through the backend that the host application bootstraps. The
-/// package cannot know where that backend sends the data, so the data must not
-/// hold the content of the user.
-///
-/// These values are safe: identifiers, names, counts and sizes. A file path
-/// that is relative to the root directory is a name, so it is safe. A server
-/// command name, a JSON-RPC method name, a request id, a byte count and an
-/// error type name are safe.
-///
-/// Before you add a key or a name here, make sure that the value it carries is
-/// an identifier, a name, a count or a size.
-///
-/// Two tests prove this rule. Each test puts a marker text in the content,
-/// runs the telemetry paths, and fails on each span name and attribute, log
-/// message and metadata value, and metric name and dimension that holds the
-/// marker:
-///
-/// - `TelemetryContentSafetyTests` in the unit test target uses fakes. It runs
-///   an index pass with embed calls, a watcher batch, a search with its
-///   selection step (for a context and for a manager), a symbol search
-///   and a grep, a forced restart of a language server, and requests through an
-///   LSP session.
-/// - `TelemetryContentSafetyTests` in the `IntegrationTests` package starts a
-///   real scripted language server. It sends requests through
-///   `ProcessLanguageServerConnection`, and it checks the `lspRequest` spans,
-///   the `lsp-wire` records, the standard error records and the
-///   `lsp.request.duration` timers.
 public enum CodeContextTracing {
     /// The text that each span name, each metric name and each logger label
     /// starts with.
@@ -202,20 +168,17 @@ public enum CodeContextTracing {
         /// The number of the attempt to start a language server.
         public static let lspAttempt = "lsp.attempt"
 
-        /// A size, in bytes. It is never the bytes themselves.
+        /// A size, in bytes.
         public static let bytes = "bytes"
 
         /// A file path relative to the root directory.
         public static let filePath = "file.path"
 
         /// The type name of an error, for example
-        /// `FoundationModelsCodeContext.CodeContextError`. It is never the
-        /// description of the error, because a description can hold content.
+        /// `FoundationModelsCodeContext.CodeContextError`.
         public static let errorType = "error.type"
 
-        /// The case name of a `CodeContextError`, for example `storage`. It is
-        /// never the associated text of the case, because that text can hold
-        /// content.
+        /// The case name of a `CodeContextError`, for example `storage`.
         public static let errorCase = "error.case"
 
         /// The SQLite extended result code of a failed database operation, for
@@ -233,8 +196,7 @@ public enum CodeContextTracing {
         public static let lspRequest = "lsp.request"
 
         /// The JSON-RPC error code in the error response of a language
-        /// server, for example `-32601`. It is never the error message of the
-        /// server, because a message can hold content.
+        /// server, for example `-32601`.
         public static let lspErrorCode = "lsp.error_code"
 
         /// The name of the tool that installs a language server, for example
@@ -256,18 +218,14 @@ public enum CodeContextTracing {
         public static let lspReaderPhase = "lsp.reader.phase"
 
         /// The count of bytes that the loop read from the standard output of a language server.
-        /// It is never the bytes themselves.
         public static let lspReaderBytes = "lsp.reader.bytes"
 
         /// The count of JSON-RPC frames that the loop decoded from the standard output of a
         /// language server.
         public static let lspReaderFrames = "lsp.reader.frames"
 
-        /// The error code that a failed install of a language server printed, for example
-        /// `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` or `E404` from `npm`. The value is only a code of
-        /// capital letters, digits and underscores. It is never the output of the installer,
-        /// because that output can hold content.
-        public static let installFailureReason = "lsp.install.reason"
+        /// The tail of the output of a failed install of a language server.
+        public static let installOutput = "lsp.install.output"
 
         /// The time, in ISO 8601, from which an installer command that failed before may run
         /// again, for example `2026-10-19T15:20:43Z`. It is a time, never a path of the record.
@@ -278,7 +236,7 @@ public enum CodeContextTracing {
 
         /// Each entry of the `PATH` of this process that is not an absolute path, for example
         /// `~/.local/bin`. The binary lookup does not expand `~` or `$HOME` in such an entry. The
-        /// value is a list of directory names, never the content of a file.
+        /// value is a list of directory names.
         public static let pathNonAbsoluteEntries = "process.path.non_absolute_entries"
 
         /// The length of each vector that the embedder makes. The index pass gets it from the

@@ -70,7 +70,7 @@ extension CodeContextGraphResolver {
         context _: CodeContextGraphContext, arguments: CodeContextGraphPositionNodeArguments
     ) async throws -> CodeContextGraphPositionNode? {
         try Self.checkPosition(line: arguments.line, column: arguments.column)
-        let path = try relativePath(of: arguments.path)
+        let path = relativePath(of: arguments.path)
         guard try await operating.isIndexed(file: path) else {
             return nil
         }

@@ -267,13 +267,13 @@ internal struct TracingSpanTests {
     }
 
     @Test
-    internal func aFailedSelectionRecordsOnlyTheErrorTypeOnTheSelectSpanAndNoResultCount() async throws {
+    internal func aFailedSelectionRecordsTheErrorOnTheSelectSpanAndNoResultCount() async throws {
         try await withTemporaryWorkspace { root in
             let (corpus, embedder) = try await Self.makeTwoChunkCorpus(root: root)
-            let model = FakeLanguageModel(throwing: MarkedEmbedError(marker: Self.searchQuery))
+            let model = FakeLanguageModel(throwing: EmbedFailure(marker: Self.searchQuery))
             let tracer = InMemoryTracer()
 
-            await #expect(throws: MarkedEmbedError.self) {
+            await #expect(throws: EmbedFailure.self) {
                 try await SearchCode.run(
                     corpus: corpus, embedder: embedder, selection: model.factory(), query: Self.searchQuery, tracer: tracer
                 )
@@ -281,7 +281,7 @@ internal struct TracingSpanTests {
 
             let selectSpan = try #require(SearchSpanTreeCheck.spans(named: CodeContextTracing.SpanName.select, in: tracer).first)
             let recorded = try #require(selectSpan.errors.first)
-            #expect(String(describing: recorded.error) == String(reflecting: MarkedEmbedError.self))
+            #expect(recorded.error is EmbedFailure)
             #expect(selectSpan.attributes.get(CodeContextTracing.AttributeKey.selectionResultCount) == nil)
             #expect(selectSpan.status?.code == .error)
         }
@@ -323,11 +323,11 @@ internal struct TracingSpanTests {
     }
 
     @Test
-    internal func aFailedEmbedCallRecordsOnlyTheErrorTypeOnItsSpan() async throws {
+    internal func aFailedEmbedCallRecordsTheErrorOnItsSpan() async throws {
         try await withTemporaryWorkspace { root in
             let corpus = try await Self.makeEmbeddedCorpus(root: root)
             let tracer = InMemoryTracer()
-            let failure = MarkedEmbedError(marker: Self.searchQuery)
+            let failure = EmbedFailure(marker: Self.searchQuery)
 
             _ = try await SearchCode.retrieve(
                 corpus: corpus,
@@ -339,8 +339,7 @@ internal struct TracingSpanTests {
             let embedSpan = try #require(SearchSpanTreeCheck.spans(named: CodeContextTracing.SpanName.embed, in: tracer).first)
             let recorded = try #require(embedSpan.errors.first)
             #expect(embedSpan.errors.count == 1)
-            #expect(String(describing: recorded.error) == String(reflecting: MarkedEmbedError.self))
-            #expect(!String(reflecting: recorded.error).contains(Self.searchQuery))
+            #expect(recorded.error is EmbedFailure)
             #expect(embedSpan.status?.code == .error)
             // The span gets the dimension from a returned vector. A failed call returns none.
             #expect(embedSpan.attributes.get(CodeContextTracing.AttributeKey.embeddingDimension) == nil)
@@ -423,11 +422,11 @@ internal struct TracingSpanTests {
     }
 
     @Test
-    internal func theSearchSpanHelperRecordsOnlyTheErrorTypeWhenTheBodyThrows() async throws {
+    internal func theSearchSpanHelperRecordsTheErrorWhenTheBodyThrows() async throws {
         let tracer = InMemoryTracer()
-        let failure = MarkedEmbedError(marker: Self.searchQuery)
+        let failure = EmbedFailure(marker: Self.searchQuery)
 
-        await #expect(throws: MarkedEmbedError.self) {
+        await #expect(throws: EmbedFailure.self) {
             try await CodeContextSpans.withSearchSpan(
                 CodeContextTracing.SpanName.grepCode,
                 tracer: tracer,
@@ -442,8 +441,7 @@ internal struct TracingSpanTests {
         let span = try #require(SearchSpanTreeCheck.spans(named: CodeContextTracing.SpanName.grepCode, in: tracer).first)
         let recorded = try #require(span.errors.first)
         #expect(span.errors.count == 1)
-        #expect(String(describing: recorded.error) == String(reflecting: MarkedEmbedError.self))
-        #expect(!String(reflecting: recorded.error).contains(Self.searchQuery))
+        #expect(recorded.error is EmbedFailure)
         #expect(span.attributes.get(CodeContextTracing.AttributeKey.searchResultCount) == nil)
         #expect(span.status?.code == .error)
     }
@@ -551,12 +549,8 @@ internal struct TracingSpanTests {
     }
 }
 
-/// An embed error whose description holds a marker text, to prove that a span does not record
-/// the description of an error.
-private struct MarkedEmbedError: Error, CustomStringConvertible {
-    /// The marker text.
+/// An embed error that a test throws, to prove that a span records the error of the call.
+private struct EmbedFailure: Error {
+    /// The text of the failure.
     let marker: String
-
-    /// The text that `String(describing:)` gives: the marker.
-    var description: String { marker }
 }

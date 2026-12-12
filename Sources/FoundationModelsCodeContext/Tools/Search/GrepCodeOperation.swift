@@ -45,8 +45,7 @@ extension GrepCodeOperation {
     /// Calls `grepCode(pattern:languages:filePattern:maxResults:)`. A
     /// `maxResults` below 1 gives `INVALID_PAGE_SIZE` before the engine call,
     /// and a glob is read as the endpoint reads each path
-    /// (`CodeContextToolContext.sessionPath(of:)`): a glob that is not in the
-    /// session folder gives `INVALID_PATH`.
+    /// (`CodeContextToolContext.sessionPath(of:)`).
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
@@ -57,7 +56,7 @@ extension GrepCodeOperation {
             return try await context.operating.grepCode(
                 pattern: pattern,
                 languages: languages ?? CodeContextDefaults.grepLanguages,
-                filePattern: try filePattern.map { glob in try context.sessionPath(of: glob) },
+                filePattern: filePattern.map { glob in context.sessionPath(of: glob) },
                 maxResults: maxResults ?? CodeContextDefaults.maxQueryResults
             )
         }

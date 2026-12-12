@@ -8,8 +8,7 @@ import Testing
 /// a missing language server, for each caller of a start.
 ///
 /// The host states the setting with `LspAutoInstall(isEnabled:)`; it has no default. Each caller
-/// (the host's session start, a person, a root model run, a child run) installs under the same
-/// setting: a model's start installs exactly as a person's does.
+/// (the host's session start, a call of the endpoint) installs under the same setting.
 ///
 /// Each test counts the runs of a spy install runner (``FakeInstallRunner``), so no real
 /// installer runs. The missing server is the server of each detected project, and its binary is
@@ -45,14 +44,8 @@ struct LanguageServerInstallGateTests {
         /// The host's session start, `CodeContext.start()`.
         case sessionStart
 
-        /// A person: a call of the `codeContext` endpoint with a viewer.
-        case person
-
-        /// A root model run: a call with no viewer, in a `ToolContext` with no parent session.
-        case rootModelRun
-
-        /// A child agent run: a call with no viewer, in a `ToolContext` with a parent session.
-        case childRun
+        /// A call of the `codeContext` endpoint.
+        case endpointCall
 
         /// The name of the caller in the test report.
         var testDescription: String {
@@ -69,17 +62,9 @@ struct LanguageServerInstallGateTests {
             switch self {
             case .sessionStart:
                 try await context.start()
-            case .person:
+            case .endpointCall:
                 _ = try await CodeContextGraphTests.run(
-                    startDocument, on: try await Self.graphAfterTheProjectAppears(context),
-                    as: CodeContextGraphTests.person)
-            case .rootModelRun:
-                _ = try await CodeContextGraphTests.run(
-                    startDocument, on: try await Self.graphAfterTheProjectAppears(context), in: RunContexts.modelRun())
-            case .childRun:
-                _ = try await CodeContextGraphTests.run(
-                    startDocument, on: try await Self.graphAfterTheProjectAppears(context),
-                    in: try await RunContexts.childRun())
+                    startDocument, on: try await Self.graphAfterTheProjectAppears(context))
             }
         }
 

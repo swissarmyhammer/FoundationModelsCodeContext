@@ -30,8 +30,7 @@ internal struct LSPRequestSpanTests {
     /// error of the server.
     private static let internalErrorCode = -32_603
 
-    /// The message of the scripted error response. No telemetry place may
-    /// hold it, because a server message can hold content.
+    /// The message of the scripted error response.
     private static let errorMarker = "scripted server failure marker"
 
     /// The message of the "enter" record of each request.
@@ -58,7 +57,7 @@ internal struct LSPRequestSpanTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    internal func aScriptedErrorResponseRecordsOnlyTheErrorTypeOnTheSpan() async throws {
+    internal func aScriptedErrorResponseRecordsTheErrorOnTheSpan() async throws {
         let tracer = InMemoryTracer()
 
         let hover = try? await Self.sendHover(
@@ -70,8 +69,7 @@ internal struct LSPRequestSpanTests {
         let span = try Self.onlyRequestSpan(in: tracer)
         let recorded = try #require(span.errors.first)
         #expect(span.errors.count == 1)
-        #expect(String(describing: recorded.error) == String(reflecting: WireError.self))
-        #expect(!String(reflecting: recorded.error).contains(Self.errorMarker))
+        #expect(recorded.error is WireError)
         #expect(span.status?.code == .error)
     }
 

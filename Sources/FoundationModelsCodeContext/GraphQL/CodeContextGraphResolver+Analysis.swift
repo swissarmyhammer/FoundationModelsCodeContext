@@ -30,16 +30,12 @@ enum CodeContextGraphBlastRadiusTarget: Equatable, Sendable {
     /// - Returns: One path that is not a glob, with the symbol; several
     ///   paths or a glob; or the scope `working` or a commit. Each path is
     ///   relative to the session folder.
-    /// - Throws: `CodeContextGraphError.invalidPath` for a path that is not
-    ///   valid, and `CodeContextGraphError.invalidTarget` for no path and no
+    /// - Throws: `CodeContextGraphError.invalidTarget` for no path and no
     ///   scope, for paths and a scope, and for a symbol with no single path.
     static func resolve(
         paths sent: [String], symbol: String?, scope: String?, in root: WorkspaceRoot
     ) throws(CodeContextGraphError) -> CodeContextGraphBlastRadiusTarget {
-        var paths: [String] = []
-        for path in sent {
-            paths.append(try root.sessionPath(of: path))
-        }
+        let paths = sent.map { path in root.sessionPath(of: path) }
         switch (paths.first, scope) {
         case (nil, nil):
             throw .invalidTarget(.noTarget)
@@ -85,14 +81,12 @@ extension CodeContextGraphResolver {
     /// - Parameter arguments: The pattern, the filters and the page.
     /// - Returns: One page of the matches, with the count of each match.
     /// - Throws: `CodeContextGraphError.invalidPattern` for a pattern that
-    ///   does not compile, `CodeContextGraphError.invalidPath` for a glob that
-    ///   is not a path in the session folder, `PageError` for a size below 1
-    ///   or a text that is not a cursor of the list, and the error of the
-    ///   operation.
+    ///   does not compile, `PageError` for a size below 1 or a text that is
+    ///   not a cursor of the list, and the error of the operation.
     func grep(
         context _: CodeContextGraphContext, arguments: CodeContextGraphGrepArguments
     ) async throws -> Page<CodeContextGraphGrepMatch> {
-        let glob = try arguments.glob.map { glob in try root.sessionPath(of: glob) }
+        let glob = arguments.glob.map { glob in root.sessionPath(of: glob) }
         let result: GrepCodeResult
         do {
             result = try await operating.grepCode(
@@ -114,13 +108,12 @@ extension CodeContextGraphResolver {
     ///   the count of each match.
     /// - Throws: `CodeContextGraphError.invalidASTQuery` for a language with
     ///   no grammar or a query that does not compile,
-    ///   `CodeContextGraphError.invalidPath` for a path that is not valid,
     ///   `PageError` for a size below 1 or a text that is not a cursor of the
     ///   list, and the error of the operation.
     func queryAst(
         context _: CodeContextGraphContext, arguments: CodeContextGraphQueryASTArguments
     ) async throws -> Page<CodeContextGraphASTMatch> {
-        let file = try arguments.path.map(relativePath(of:))
+        let file = arguments.path.map(relativePath(of:))
         let result: QueryASTResult
         do {
             result = try await operating.queryAST(
@@ -142,9 +135,7 @@ extension CodeContextGraphResolver {
     ///   and the most hops.
     /// - Returns: The files and the symbols that the change can affect.
     /// - Throws: `CodeContextGraphError.invalidTarget` for arguments that do
-    ///   not name one set of changed files,
-    ///   `CodeContextGraphError.invalidPath` for a path that is not valid, and
-    ///   the error of the operation.
+    ///   not name one set of changed files, and the error of the operation.
     func blastRadius(
         context _: CodeContextGraphContext, arguments: CodeContextGraphBlastRadiusArguments
     ) async throws -> CodeContextGraphBlastRadius {
@@ -160,8 +151,7 @@ extension CodeContextGraphResolver {
     /// - Returns: One path that is not a glob, with the symbol; several
     ///   paths or a glob; or the scope `working` or a commit.
     /// - Throws: `CodeContextGraphError.invalidTarget` for no path and no
-    ///   scope, for paths and a scope, and for a symbol with no single path;
-    ///   `CodeContextGraphError.invalidPath` for a path that is not valid.
+    ///   scope, for paths and a scope, and for a symbol with no single path.
     func blastRadiusTarget(of arguments: CodeContextGraphBlastRadiusArguments) throws -> CodeContextGraphBlastRadiusTarget {
         try CodeContextGraphBlastRadiusTarget.resolve(
             paths: arguments.paths ?? [], symbol: arguments.symbol, scope: arguments.scope, in: root)

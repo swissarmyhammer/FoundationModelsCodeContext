@@ -64,7 +64,7 @@ struct IndexOperationsTests {
             source: fixtureSource,
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
-            make: ToolTest.fusing(markSet: ToolTest.indexMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.indexOperationSet),
             body
         )
     }

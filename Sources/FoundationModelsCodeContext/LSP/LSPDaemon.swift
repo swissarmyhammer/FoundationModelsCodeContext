@@ -604,8 +604,7 @@ actor LSPDaemon<Connection: LanguageServerConnection> {
 
     /// Increments the consecutive-failure counter and transitions to `.failed`.
     ///
-    /// The full `reason` goes only into `.failed(reason:attempts:)`, for the caller. It can hold
-    /// the standard error tail and the error message of the server, which are content, so the log
+    /// The full `reason` goes only into `.failed(reason:attempts:)`, for the caller. The log
     /// record holds only the server name, the attempt number, the request that failed and the
     /// names and codes of `Log.errorDetail(of:)` for `error`.
     /// - Parameters:
