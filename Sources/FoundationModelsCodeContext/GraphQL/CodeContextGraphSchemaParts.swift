@@ -2,8 +2,8 @@ import FoundationModelsExtras
 import GraphQL
 
 /// The parts of the `codeContext` endpoint and of its group `code` that need
-/// no `CodeContext`: the name, the version, the scope, the schema, the marks
-/// and the name hints of the endpoint, and the group over an endpoint of the
+/// no `CodeContext`: the name, the version, the scope, the schema and
+/// the name hints of the endpoint, and the group over an endpoint of the
 /// caller (``group(endpoint:)``), with its fields and its feeds.
 ///
 /// A host composes its one schema from them before a session exists, thus
@@ -23,14 +23,6 @@ struct CodeContextGraphSchemaParts: Sendable {
     /// The schema of the endpoint in SDL.
     let schema: String
 
-    /// The schema of the endpoint as built in Swift, from which ``schema`` is
-    /// printed. The gate of a host reads it, because the SDL does not hold
-    /// each default of it.
-    let executableSchema: GraphQLSchema
-
-    /// The marks of the root fields and of the fields below them.
-    let fieldMarks: GraphQLFieldMarks
-
     /// The name hints of the endpoint and of its group.
     let nameHints: [String: String]
 
@@ -41,7 +33,7 @@ struct CodeContextGraphSchemaParts: Sendable {
     /// - Returns: The group: the same as the `catalogGroup` of a live
     ///   endpoint, but its endpoint.
     func group(endpoint: @escaping @Sendable (String?) -> any GraphQLEndpoint) -> GraphQLCatalogGroup {
-        CodeContextGraph.group(marks: fieldMarks, sdl: schema, endpoint: endpoint)
+        CodeContextGraph.group(sdl: schema, endpoint: endpoint)
     }
 }
 
@@ -55,7 +47,6 @@ extension CodeContextGraph {
         let executableSchema = try CodeContextGraphAPI.makeSchema().schema
         return CodeContextGraphSchemaParts(
             name: endpointName, version: schemaVersion, scope: endpointScope,
-            schema: printSchema(schema: executableSchema), executableSchema: executableSchema,
-            fieldMarks: derivedFieldMarks(), nameHints: nameHints)
+            schema: printSchema(schema: executableSchema), nameHints: nameHints)
     }
 }

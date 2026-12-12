@@ -55,8 +55,7 @@ extension GetDiagnosticsOperation {
     ///
     /// The operation parses `scope` and `severity`. A name that no table holds,
     /// and a scope with no `file` or no `sha`, give a corrective message, and
-    /// the engine call does not run. A file that is not in the session folder
-    /// gives `INVALID_PATH`.
+    /// the engine call does not run.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
@@ -69,7 +68,7 @@ extension GetDiagnosticsOperation {
             let parse = ToolSupport.parseOptionalChoice(severity, choices: Self.severityChoices, parameter: "severity")
             return try await ToolSupport.outcome(after: parse) { lowestSeverity in
                 try await context.operating.diagnostics(
-                    scope: try Self.confined(reportScope, in: context),
+                    scope: Self.sessionScope(reportScope, in: context),
                     severity: lowestSeverity ?? CodeContextDefaults.diagnosticsSeverity,
                     includeDependents: CodeContextDefaults.diagnosticsIncludeDependents,
                     settleWindow: CodeContextDefaults.diagnosticsSettleWindow,
@@ -88,15 +87,13 @@ extension GetDiagnosticsOperation {
     ///   - scope: The scope of the call.
     ///   - context: The tool context.
     /// - Returns: `scope`, with a file path relative to the session folder.
-    /// - Throws: `CodeContextGraphError.invalidPath` for a file that is not in
-    ///   the session folder.
-    private static func confined(
+    private static func sessionScope(
         _ scope: DiagnosticsScope, in context: CodeContextToolContext
-    ) throws(CodeContextGraphError) -> DiagnosticsScope {
+    ) -> DiagnosticsScope {
         guard case .file(let path) = scope else {
             return scope
         }
-        return .file(try context.sessionPath(of: path))
+        return .file(context.sessionPath(of: path))
     }
 
     /// Parses `scope` and makes the scope of the engine call.

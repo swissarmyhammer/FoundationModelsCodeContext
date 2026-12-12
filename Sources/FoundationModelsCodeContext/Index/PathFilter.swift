@@ -142,30 +142,13 @@ struct PathFilter: Sendable {
     ///
     /// The LSP index worker, the live operations and the diagnostics operation
     /// call this check before `textDocument/didOpen`. The check accepts the
-    /// path only when all of these conditions are true:
-    /// - `RelativePath.isSafeRelativePath(_:)` accepts the path.
-    /// - The filter does not ignore the path or one of its ancestor directories.
-    /// - The real path of the document from `realpath(3)` is below the
-    ///   canonical root. Thus a symbolic link that points out of the root, or a
-    ///   path through such a link, is not accepted.
-    ///
-    /// A document that does not exist has no real path, thus it is not
-    /// accepted.
+    /// path only when the filter does not ignore the path or one of its
+    /// ancestor directories.
     /// - Parameter relativePath: The path of the document relative to the root.
     /// - Returns: `true` when a language server may open the document.
     func acceptsDocument(relativePath: String) -> Bool {
-        guard RelativePath.isSafeRelativePath(relativePath) else {
-            return false
-        }
         let relativeComponents = relativePath.split(separator: "/").map(String.init)
-        guard !isIgnored(relativeComponents: relativeComponents, isDirectory: false) else {
-            return false
-        }
-        let documentURL = relativeComponents.reduce(root.url) { $0.appendingPathComponent($1) }
-        guard let realDocumentURL = WorkspaceRoot.realURL(of: documentURL) else {
-            return false
-        }
-        return RelativePath.components(RelativePath.components(of: realDocumentURL), after: root.canonicalComponents) != nil
+        return !isIgnored(relativeComponents: relativeComponents, isDirectory: false)
     }
 
     /// Whether the filter ignores the path with `relativeComponents`: it
@@ -344,7 +327,6 @@ actor SharedPathFilter {
     /// Whether a language server may open the document at `relativePath`,
     /// with the current filter. See `PathFilter.acceptsDocument(relativePath:)`.
     ///
-    /// The check reads `realpath(3)`, thus it runs off this actor.
     /// - Parameter relativePath: The path of the document relative to the root.
     /// - Returns: `true` when a language server may open the document.
     nonisolated func acceptsDocument(relativePath: String) async -> Bool {

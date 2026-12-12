@@ -10,11 +10,10 @@ import Graphiti
 ///
 /// The endpoint has the session folder scope: one `CodeContext` serves one
 /// folder. A host keeps one endpoint for each folder, and checks the folder
-/// of each call itself. Each direct door (`execute` and `subscribe`) runs
-/// `GraphQLGate.check` with the unknown-caller rule before it runs a
-/// document: a mutation of a caller with no viewer, no `ToolContext` and no
-/// child run gives `UNKNOWN_CALLER`, and the marks decide what an external
-/// viewer can select.
+/// of each call itself. The endpoint runs each document that it is given:
+/// `respond` and `subscribe` of the engine admit a document at
+/// `GraphQLDocumentDoor` before they parse it, and the door refuses the
+/// document that would end the process.
 ///
 /// - `Query.hover(path:line:column:)` gives the hover text at a position, or
 ///   `null` when no layer has data.
@@ -89,7 +88,7 @@ import Graphiti
 ///
 /// Each line and each column starts at 1, as at the tool boundary (see
 /// ARCHITECTURE.md). A path is relative to the folder, or absolute in it. The
-/// errors are the codes of `CodeContextGraphError.codes`: `INVALID_PATH`,
+/// errors are the codes of `CodeContextGraphError.codes`:
 /// `INVALID_POSITION`, `INVALID_PATTERN`, `INVALID_AST_QUERY`,
 /// `INVALID_TARGET`, the `INVALID_CURSOR` and `INVALID_PAGE_SIZE` of a page,
 /// and the `INVALID_QUERY` of a filter.
@@ -142,16 +141,6 @@ public struct CodeContextGraph: GraphQLEndpoint {
     /// that resolver.
     let api: CodeContextGraphAPI
 
-    /// The marks of the root fields: the operation of a tool that does the
-    /// work of each field, with its declared facts, so that the gate of a
-    /// host checks each field by its declared work
-    /// (``derivedFieldMarks()``).
-    public let fieldMarks: GraphQLFieldMarks
-
-    /// The schema that the gate of each direct door checks a document
-    /// against: ``executableSchema``, wrapped one time at the init.
-    let gateSchema: GraphQLGateSchema
-
     /// Makes the endpoint over a `CodeContext`.
     ///
     /// The endpoint reads the change log of the index of the context, thus
@@ -175,8 +164,6 @@ public struct CodeContextGraph: GraphQLEndpoint {
         api = try CodeContextGraphAPI(
             resolver: CodeContextGraphResolver(
                 operating: operating, root: WorkspaceRoot(rootDirectory), changeLog: changeLog))
-        gateSchema = GraphQLGateSchema(schema: api.schema.schema)
-        fieldMarks = Self.derivedFieldMarks()
     }
 
     /// The schema of the endpoint in SDL.
@@ -184,113 +171,44 @@ public struct CodeContextGraph: GraphQLEndpoint {
         api.sdl
     }
 
-    /// The schema that runs the documents of the endpoint. A gate reads it,
-    /// so that a check gets the arguments that the resolver gets: the SDL
-    /// (``schema``) does not hold each default of a schema that is built in
-    /// Swift.
-    public var executableSchema: GraphQLSchema? {
-        api.schema.schema
-    }
-
-    /// Runs one GraphQL document, after the gate (``gateDenial(query:variables:operationName:viewer:)``).
+    /// Runs one GraphQL document.
     ///
     /// - Parameters:
     ///   - query: The GraphQL document.
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document to run, or `nil`.
-    ///   - viewer: The client that makes the call, or `nil` for the agent.
-    ///     The host checks the folder of the call before it reaches the
-    ///     endpoint of that folder.
-    /// - Returns: The GraphQL response as JSON text: the denial of the gate,
-    ///   with no field run, or the response of the document.
+    ///   - viewer: The client that makes the call. The endpoint answers each
+    ///     client the same way, thus it reads none.
+    /// - Returns: The GraphQL response as JSON text.
     /// - Throws: A fault that is not a GraphQL error.
     public func execute(
-        query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
+        query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
     ) async throws -> String {
-        if let denial = await gateDenial(
-            query: query, variables: variables, operationName: operationName, viewer: viewer)
-        {
-            return try denial.responseJSON()
-        }
-        return try await api.respond(
+        try await api.respond(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: CodeContextGraphContext())
     }
 
-    /// Starts one GraphQL subscription, after the gate
-    /// (``gateDenial(query:variables:operationName:viewer:)``).
+    /// Starts one GraphQL subscription.
     ///
     /// `changes(after:)` gives one response for each change after the
     /// cursor. A cursor that the change log cannot resume after gives one
-    /// final response with `RESYNC_REQUIRED`, and the stream then ends. A
-    /// feed changes nothing, so the unknown-caller rule of the gate lets it
-    /// pass; a mutation document sent to this door gets the same denial as
-    /// through ``execute(query:variables:operationName:viewer:)``.
+    /// final response with `RESYNC_REQUIRED`, and the stream then ends.
     ///
     /// - Parameters:
     ///   - query: The subscription document.
     ///   - variables: The values of the variables of the document.
     ///   - operationName: The operation of the document to run, or `nil`.
-    ///   - viewer: The client that makes the call, or `nil` for the agent.
-    /// - Returns: The GraphQL response of each event as JSON text. A denial of
-    ///   the gate gives a stream of one response with the denial, and the
-    ///   stream then ends.
+    ///   - viewer: The client that makes the call. The endpoint answers each
+    ///     client the same way, thus it reads none.
+    /// - Returns: The GraphQL response of each event as JSON text.
     /// - Throws: A fault that is not a GraphQL error.
     public func subscribe(
-        query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
+        query: String, variables: [String: Map], operationName: String?, viewer _: GraphQLViewer?
     ) async throws -> AsyncThrowingStream<String, Error> {
-        if let denial = await gateDenial(
-            query: query, variables: variables, operationName: operationName, viewer: viewer)
-        {
-            let response = try denial.responseJSON()
-            return AsyncThrowingStream { continuation in
-                continuation.yield(response)
-                continuation.finish()
-            }
-        }
-        return try await api.subscribe(
+        try await api.subscribe(
             to: query, variables: variables, operationName: operationName, nameHints: Self.nameHints,
             formattedWith: .sortedKeys, context: CodeContextGraphContext())
-    }
-
-    /// The checks of each field that the gate of a direct door runs. The
-    /// endpoint has none of its own: the deny rules and the hooks are the
-    /// checks of a host, which its own gate runs before it calls the
-    /// endpoint.
-    private static let fieldChecks: [any GraphQLFieldCheck] = []
-
-    /// Runs `GraphQLGate.check` on a call of a direct door, so that a host
-    /// that calls this endpoint directly does not go around the gate of the
-    /// composed endpoint. The gate fails closed for what it cannot resolve:
-    /// a mutation of a call with no viewer, no `ToolContext.current` and no
-    /// child run gives `UNKNOWN_CALLER`, and a document that the gate cannot
-    /// examine gets a denial too: `GRAPHQL_PARSE_FAILED`,
-    /// `GRAPHQL_VALIDATION_FAILED`, `DOCUMENT_TOO_LARGE` or
-    /// `GATE_CANNOT_CHECK`. Before the engine reads a document, the gate
-    /// refuses one that is past a ceiling of size or depth, or in which a
-    /// name selects no one operation or fragment
-    /// (`GraphQLDocumentRefusal`). A denial is final at the door, for each
-    /// code: the door gives it and runs no field.
-    ///
-    /// The gate, not the engine, corrects a wrong name, so it gets the name
-    /// hints of the endpoint (``nameHints``) for the correction.
-    ///
-    /// The call is a child run when its `ToolContext` has a parent session,
-    /// as for the hosts of the child runs.
-    ///
-    /// - Parameters:
-    ///   - query: The document.
-    ///   - variables: The values of the variables of the document.
-    ///   - operationName: The operation of the document to run, or `nil`.
-    ///   - viewer: The client that makes the call, or `nil` for the agent.
-    /// - Returns: The first denial, or `nil` when the call can run.
-    private func gateDenial(
-        query: String, variables: [String: Map], operationName: String?, viewer: GraphQLViewer?
-    ) async -> GraphQLFieldDenial? {
-        await GraphQLGate.check(
-            query: query, variables: variables, operationName: operationName, endpoint: self, schema: gateSchema,
-            viewer: viewer, checks: Self.fieldChecks, isChildRun: ToolContext.current?.parentSessionID != nil,
-            refusesUnknownCaller: true, nameHints: Self.nameHints)
     }
 }
 
@@ -533,7 +451,7 @@ struct CodeContextGraphAPI: API {
                 }
                 .description(
                     "The hover text at a position, or null when no layer has data. "
-                        + "Gives INVALID_PATH or INVALID_POSITION.")
+                        + "Gives INVALID_POSITION.")
                 Field("definition", at: CodeContextGraphResolver.definition) {
                     Argument("path", at: \.path).description(Self.pathDescription)
                     Argument("line", at: \.line).description("The line. The first line is 1.")
@@ -541,15 +459,15 @@ struct CodeContextGraphAPI: API {
                 }
                 .description(
                     "The location of each definition of the symbol at a position, empty when no layer has data. "
-                        + "Gives INVALID_PATH or INVALID_POSITION.")
+                        + "Gives INVALID_POSITION.")
                 Field("symbols", at: CodeContextGraphResolver.symbols) {
                     Argument("path", at: \.path).description(Self.pathDescription)
                 }
-                .description("Each symbol of a file, in source order. Gives INVALID_PATH.")
+                .description("Each symbol of a file, in source order.")
                 Field("file", at: CodeContextGraphResolver.file) {
                     Argument("path", at: \.path).description(Self.pathDescription)
                 }
-                .description("A file of the index, or null when the index does not know the path. Gives INVALID_PATH.")
+                .description("A file of the index, or null when the index does not know the path.")
                 Field(CodeContextGraphSymbolArguments.fieldName, at: CodeContextGraphResolver.symbol) {
                     Argument(CodeContextGraphSymbolArguments.nameArgument, at: \.name).description("The name or the qualified name of the symbol, for example Greeter.greet.")
                     CodeContextGraphPaging.firstArgument(\CodeContextGraphSymbolArguments.first)
@@ -566,7 +484,7 @@ struct CodeContextGraphAPI: API {
                 }
                 .description(
                     "A position of a file of the index, or null when the index does not know the path. "
-                        + "Gives INVALID_PATH or INVALID_POSITION.")
+                        + "Gives INVALID_POSITION.")
             }
             .add(CodeContextGraphEditSchema.types)
             .add(CodeContextGraphSearchSchema.types)

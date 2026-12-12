@@ -32,8 +32,7 @@ a host. A host finds it with `tool as? any GraphQLCatalogGroupProviding`
 (FoundationModelsExtras), and it is `CodeContextGraph.catalogGroup` of the
 `graph` that the host gave. `make` makes no endpoint of its own and has no
 default for `graph`: the host's tunnel, its own group and the group of the tool
-are one endpoint, with one schema, one gate schema, one set of marks and one
-symbol catalog.
+are one endpoint, with one schema and one symbol catalog.
 
 A host that mounts the tool under its noun with Multitool can make the same
 tool with `CodeTool.make(context:)`, as an `OperationDescribing`. That tool
@@ -53,10 +52,6 @@ and each one is a field of the group `code` too. Each other operation of the
 package has the exposure `.graphQL`: it is only a field of the group `code`,
 as the section [The fields of the group `code`](#the-fields-of-the-group-code)
 tells.
-
-The field marks of the endpoint `codeContext` come from the field view of the
-operations, the operations with the exposure `.graphQL` or `.both`, so the
-rule gate reads the op string and the facts of each field.
 
 ## How to call an operation
 
@@ -195,9 +190,7 @@ is the name or an alias of a parameter of its operation:
   them for the two.
 - A path is read in one way on the two surfaces
   (`WorkspaceRoot.sessionPath(of:)`): relative to the session folder, or
-  absolute in it. An empty path, an absolute path outside the folder and a
-  relative path with `..` give `INVALID_PATH`. This holds for each operation
-  that takes a file: the position operations, `list symbol`, `get code_actions`,
+  absolute in it. This holds for each operation that takes a file: the position operations, `list symbol`, `get code_actions`,
   `get diagnostics` with the scope `file`, `query ast`, `find duplicates` and
   `get blastradius`.
 - A count that the model sends (`maxResults`, `first`, `topK`, `maxPerChunk`)

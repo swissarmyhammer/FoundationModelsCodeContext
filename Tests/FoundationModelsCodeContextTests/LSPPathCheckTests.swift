@@ -5,8 +5,7 @@ import Testing
 
 /// Tests for the path check before `textDocument/didOpen`: the LSP index
 /// worker, the live operations and the diagnostics operation use the shared
-/// path filter, thus they do not open a path that the ignore rules ignore or a
-/// path whose real path is not in the workspace root.
+/// path filter, thus they do not open a path that the ignore rules ignore.
 ///
 /// Each test uses `FakeLanguageServerConnection` and examines the calls that
 /// the connection records.
@@ -16,9 +15,6 @@ struct LSPPathCheckTests {
 
     /// The path of a file that `buildOutRule` ignores.
     private static let ignoredPath = "build-out/Generated.swift"
-
-    /// The path of the symbolic link that points out of the root.
-    private static let linkPath = "Linked.swift"
 
     /// The text of each fixture source file.
     private static let swiftSource = "func generated() {}\n"
@@ -131,26 +127,6 @@ struct LSPPathCheckTests {
     }
 
     @Test
-    func theWorkerDoesNotOpenASymbolicLinkThatPointsOutOfTheRoot() async throws {
-        try await withTemporaryWorkspace { root in
-            try await withTemporaryWorkspace { outside in
-                try writeLinkOutOfRoot(Self.swiftSource, at: Self.linkPath, in: root, outside: outside)
-                let store = try Store(rootDirectory: root)
-                try await Self.seedDirty(store: store, filePath: Self.linkPath)
-                let connection = FakeLanguageServerConnection()
-                let session = LspSession(connection: connection, languageID: "swift")
-
-                try await Self.drainSwift(
-                    store: store, root: root, pathFilter: SharedPathFilter(rootDirectory: root), session: session
-                )
-
-                #expect(await connection.openedURIs().isEmpty)
-                #expect(try await store.drainLspDirty().isEmpty)
-            }
-        }
-    }
-
-    @Test
     func theReferencesFallbackDoesNotOpenAnIgnoredFileThatHoldsAReference() async throws {
         try await withTemporaryWorkspace { root in
             try write(Self.buildOutRule, to: ".gitignore", in: root)
@@ -204,28 +180,6 @@ struct LSPPathCheckTests {
         }
     }
 
-    @Test
-    func aLiveOperationDoesNotOpenASymbolicLinkThatPointsOutOfTheRoot() async throws {
-        try await withTemporaryWorkspace { root in
-            try await withTemporaryWorkspace { outside in
-                try writeLinkOutOfRoot(Self.swiftSource, at: Self.linkPath, in: root, outside: outside)
-                let connection = FakeLanguageServerConnection()
-
-                _ = try await LiveOpsCore<FakeLanguageServerConnection>.hover(
-                    store: try Store(rootDirectory: root),
-                    session: LspSession(connection: connection, languageID: "swift"),
-                    rootDirectory: root,
-                    pathFilter: SharedPathFilter(rootDirectory: root),
-                    filePath: Self.linkPath,
-                    line: 0,
-                    character: 5
-                )
-
-                #expect(await connection.openedURIs().isEmpty)
-            }
-        }
-    }
-
     // MARK: - Diagnostics
 
     @Test
@@ -240,26 +194,6 @@ struct LSPPathCheckTests {
 
             #expect(await connection.openedURIs().isEmpty)
             #expect(await connection.pulledURIs().isEmpty)
-        }
-    }
-
-    @Test
-    func diagnosticsDoesNotOpenOrPullASymbolicLinkThatPointsOutOfTheRoot() async throws {
-        try await withTemporaryWorkspace { root in
-            try await withTemporaryWorkspace { outside in
-                try writeLinkOutOfRoot(Self.swiftSource, at: Self.linkPath, in: root, outside: outside)
-                let connection = FakeLanguageServerConnection()
-
-                try await Self.diagnose(
-                    Self.linkPath,
-                    root: root,
-                    pathFilter: SharedPathFilter(rootDirectory: root),
-                    session: LspSession(connection: connection, languageID: "swift")
-                )
-
-                #expect(await connection.openedURIs().isEmpty)
-                #expect(await connection.pulledURIs().isEmpty)
-            }
         }
     }
 

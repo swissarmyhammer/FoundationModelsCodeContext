@@ -76,7 +76,7 @@ struct InferredPositionTests {
             source: fixtureSource,
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
-            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.navigationOperationSet),
             { tool, context in
                 let direct = try TestJSON.toolObject(
                     try await context.definition(filePath: fixtureFile, line: line, character: character)

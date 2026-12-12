@@ -85,15 +85,6 @@ extension CodeContextGraphTests {
         }
     }
 
-    @Test(.timeLimit(.minutes(testTimeLimitMinutes)))
-    func fileGivesInvalidPathForAPathOutsideTheFolder() async throws {
-        try await Self.withGraph { graph, _ in
-            let response = try await Self.run("{ file(path: \"../\(Self.fixtureFile)\") { path } }", on: graph)
-
-            #expect(try Self.codes(of: response) == ["INVALID_PATH"])
-        }
-    }
-
     // MARK: - Symbol
 
     @Test(.timeLimit(.minutes(testTimeLimitMinutes)))

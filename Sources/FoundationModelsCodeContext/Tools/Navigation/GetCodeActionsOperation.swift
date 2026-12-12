@@ -72,7 +72,7 @@ extension GetCodeActionsOperation {
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<CodeActionsResult> {
         try await ToolSupport.outcome {
             try await context.operating.codeActions(
-                filePath: try context.sessionPath(of: file),
+                filePath: context.sessionPath(of: file),
                 startLine: ToolCoordinates.zeroBased(line: startLine),
                 startCharacter: ToolCoordinates.zeroBased(character: startCharacter) ?? 0,
                 endLine: ToolCoordinates.zeroBased(line: endLine),

@@ -86,7 +86,7 @@ struct OneBasedToolSurfaceTests {
     func theSymbolVerbsGiveTheLineOfTheSymbolFromOne() async throws {
         try await Self.expectOutputs(
             [GeneratedContent(properties: ["op": "get symbol", "query": "helper"])],
-            make: ToolTest.fusing(markSet: ToolTest.searchMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.searchOperationSet),
             { output in
                 let helper = try Self.named("helper", in: output["symbols"])
                 #expect(helper["startLine"] as? Int == Self.helperLine)
@@ -95,7 +95,7 @@ struct OneBasedToolSurfaceTests {
         )
         try await Self.expectOutputs(
             [GeneratedContent(properties: ["op": "list symbol", "file": Self.fixtureFile])],
-            make: ToolTest.fusing(markSet: ToolTest.searchMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.searchOperationSet),
             { output in
                 let helper = try Self.named("helper", in: output["symbols"])
                 #expect(helper["startLine"] as? Int == Self.helperLine)
@@ -110,7 +110,7 @@ struct OneBasedToolSurfaceTests {
             source: Self.fixtureSource,
             file: Self.fixtureFile,
             embeddingDimension: Self.embeddingDimension,
-            make: ToolTest.fusing(markSet: ToolTest.searchMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.searchOperationSet),
             { tool, _ in
                 let search = try TestJSON.parsedObject(
                     fromText: try await tool.perform(GeneratedContent(properties: ["op": "search symbols", "query": "helper"]))
@@ -135,7 +135,7 @@ struct OneBasedToolSurfaceTests {
                     "op": "get definition", "file": Self.fixtureFile, "line": Self.callLine, "character": Self.callColumn,
                 ])
             ],
-            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.navigationOperationSet),
             { output in
                 let locations = try #require(output["locations"] as? [NSDictionary], "output: \(output)")
                 #expect(locations.map { $0.value(forKeyPath: "range.start.line") as? Int } == [Self.helperLine])
@@ -150,7 +150,7 @@ struct OneBasedToolSurfaceTests {
     func theCallgraphLocatorCountsFromOne() async throws {
         try await Self.expectOutputs(
             [GeneratedContent(properties: ["op": "get callgraph", "symbol": "\(Self.fixtureFile):\(Self.helperEndLine):5"])],
-            make: ToolTest.fusing(markSet: ToolTest.searchMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.searchOperationSet),
             { output in
                 #expect(output.value(forKeyPath: "root.name") as? String == "helper", "output: \(output)")
             }
@@ -166,7 +166,7 @@ struct OneBasedToolSurfaceTests {
                 ]),
                 GeneratedContent(properties: ["op": "get definition", "file": Self.fixtureFile, "line": Self.helperLine]),
             ],
-            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.navigationOperationSet),
             { output in
                 #expect(output.value(forKeyPath: "position.line") as? Int == Self.helperLine)
                 #expect(output.value(forKeyPath: "position.character") as? Int == Self.helperColumn)
@@ -180,7 +180,7 @@ struct OneBasedToolSurfaceTests {
     func lineZeroIsReadAsLineOneWithANote() async throws {
         try await Self.expectOutputs(
             [GeneratedContent(properties: ["op": "get hover", "file": Self.fixtureFile, "line": 0])],
-            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.navigationOperationSet),
             { output in
                 #expect(output.value(forKeyPath: "position.line") as? Int == 1, "output: \(output)")
                 #expect((output.value(forKeyPath: "position.note") as? String)?.contains("line 1") == true)

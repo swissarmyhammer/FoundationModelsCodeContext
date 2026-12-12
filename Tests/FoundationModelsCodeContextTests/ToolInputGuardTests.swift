@@ -9,7 +9,7 @@ import Testing
 /// tools and in the `codeContext` endpoint, with one rule for both surfaces:
 /// a count below 1 gives `INVALID_PAGE_SIZE` before the count reaches a
 /// `prefix`, and a path is read as the endpoint reads it (relative to the
-/// session folder, or absolute in it, else `INVALID_PATH`).
+/// session folder, or absolute in it).
 struct ToolInputGuardTests {
     // MARK: - Constants
 
@@ -47,12 +47,6 @@ struct ToolInputGuardTests {
     /// The code of a count below 1.
     private static let invalidPageSize = "INVALID_PAGE_SIZE"
 
-    /// The code of a path that is not in the session folder.
-    private static let invalidPath = "INVALID_PATH"
-
-    /// A path that no session folder holds.
-    private static let outsidePath = "/no/such/folder/Greeter.swift"
-
     /// The text of a function that the copies fixture holds three times.
     private static let copiedFunction = """
         func shared(values: [Int]) -> Int {
@@ -83,7 +77,7 @@ struct ToolInputGuardTests {
     ) async throws {
         try await ToolTest.withIndexedTool(
             source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension,
-            make: ToolTest.fusing(markSet: ToolTest.searchMarkSet), body)
+            make: ToolTest.fusing(operationSet: ToolTest.searchOperationSet), body)
     }
 
     /// Indexes the fixture, makes the tool of the navigation operations, and
@@ -93,7 +87,7 @@ struct ToolInputGuardTests {
     ) async throws {
         try await ToolTest.withIndexedTool(
             source: fixtureSource, file: fixtureFile, embeddingDimension: embeddingDimension,
-            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet), body)
+            make: ToolTest.fusing(operationSet: ToolTest.navigationOperationSet), body)
     }
 
     /// Reads the `code` of a coded tool answer.
@@ -276,29 +270,6 @@ struct ToolInputGuardTests {
     }
 
     @Test
-    func queryAstGivesInvalidPathForAPathOutsideTheFolderInTheTool() async throws {
-        try await Self.withSearchTool { tool, _ in
-            let content = GeneratedContent(properties: [
-                "op": "query ast", "language": Self.fixtureLanguage, "astQuery": Self.astQuery,
-                "file": Self.outsidePath,
-            ])
-
-            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
-        }
-    }
-
-    @Test
-    func queryAstGivesInvalidPathForAPathOutsideTheFolderInTheEndpoint() async throws {
-        try await CodeContextGraphTests.withGraph { graph, _ in
-            let response = try await CodeContextGraphTests.run(
-                "{ queryAst(language: \"swift\", query: \"\(Self.astQuery)\", path: \"\(Self.outsidePath)\") { items { path } } }",
-                on: graph)
-
-            #expect(try CodeContextGraphTests.codes(of: response) == [Self.invalidPath])
-        }
-    }
-
-    @Test
     func blastRadiusReadsAnAbsolutePathInTheFolderLikeARelativePath() async throws {
         try await Self.withSearchTool { tool, context in
             let relative = try await tool.perform(
@@ -307,25 +278,6 @@ struct ToolInputGuardTests {
                 GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.absoluteFixturePath(of: context)]]))
 
             #expect(absolute == relative)
-        }
-    }
-
-    @Test
-    func blastRadiusGivesInvalidPathForAPathOutsideTheFolderInTheTool() async throws {
-        try await Self.withSearchTool { tool, _ in
-            let content = GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.outsidePath]])
-
-            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
-        }
-    }
-
-    @Test
-    func blastRadiusGivesInvalidPathForAPathOutsideTheFolderInTheEndpoint() async throws {
-        try await CodeContextGraphTests.withGraph { graph, _ in
-            let response = try await CodeContextGraphTests.run(
-                "{ blastRadius(paths: [\"\(Self.outsidePath)\"]) { files { path } } }", on: graph)
-
-            #expect(try CodeContextGraphTests.codes(of: response) == [Self.invalidPath])
         }
     }
 
@@ -344,15 +296,6 @@ struct ToolInputGuardTests {
     }
 
     @Test
-    func listSymbolGivesInvalidPathForAPathOutsideTheFolder() async throws {
-        try await Self.withSearchTool { tool, _ in
-            let content = GeneratedContent(properties: ["op": "list symbol", "file": Self.outsidePath])
-
-            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
-        }
-    }
-
-    @Test
     func listSymbolReadsAnAbsolutePathInTheFolderLikeARelativePath() async throws {
         try await Self.withSearchTool { tool, context in
             let relative = try await tool.perform(
@@ -361,26 +304,6 @@ struct ToolInputGuardTests {
                 GeneratedContent(properties: ["op": "list symbol", "file": Self.absoluteFixturePath(of: context)]))
 
             #expect(absolute == relative)
-        }
-    }
-
-    @Test
-    func findDuplicatesGivesInvalidPathForAPathOutsideTheFolder() async throws {
-        try await Self.withSearchTool { tool, _ in
-            let content = GeneratedContent(properties: ["op": "find duplicates", "file": Self.outsidePath])
-
-            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
-        }
-    }
-
-    @Test
-    func aPositionOperationGivesInvalidPathForAPathOutsideTheFolder() async throws {
-        try await Self.withNavigationTool { tool, _ in
-            let content = GeneratedContent(properties: [
-                "op": "get hover", "file": Self.outsidePath, "line": Self.helperLine,
-            ])
-
-            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
         }
     }
 
@@ -397,27 +320,6 @@ struct ToolInputGuardTests {
                 ]))
 
             #expect(absolute == relative)
-        }
-    }
-
-    @Test
-    func codeActionsGivesInvalidPathForAPathOutsideTheFolder() async throws {
-        try await Self.withNavigationTool { tool, _ in
-            let content = GeneratedContent(properties: [
-                "op": "get code_actions", "file": Self.outsidePath, "startLine": Self.helperLine, "startCharacter": 1,
-                "endLine": Self.helperLine, "endCharacter": 2,
-            ])
-
-            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
-        }
-    }
-
-    @Test
-    func diagnosticsOfAFileGivesInvalidPathForAPathOutsideTheFolder() async throws {
-        try await Self.withNavigationTool { tool, _ in
-            let content = GeneratedContent(properties: ["op": "get diagnostics", "scope": "file", "file": Self.outsidePath])
-
-            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
         }
     }
 
@@ -441,7 +343,7 @@ struct ToolInputGuardTests {
     @Test
     func theToolGivesEachPairOfCopiesOneTime() async throws {
         try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { _, context, _ in
-            let tool = try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context))
+            let tool = try ToolTest.fusing(operationSet: ToolTest.searchOperationSet)(CodeContextToolContext(operating: context))
             let output = try await tool.perform(GeneratedContent(properties: ["op": "find duplicates"]))
 
             #expect(try Self.pairCount(ofToolAnswer: output) == Self.copiesPairCount)
@@ -451,7 +353,7 @@ struct ToolInputGuardTests {
     @Test
     func theToolAndTheFieldGiveTheSameCountOfPairsForTheSameFirst() async throws {
         try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, context, _ in
-            let tool = try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context))
+            let tool = try ToolTest.fusing(operationSet: ToolTest.searchOperationSet)(CodeContextToolContext(operating: context))
             let spellings = ["first", "maxResults"]
             for spelling in spellings {
                 let output = try await tool.perform(
@@ -466,7 +368,7 @@ struct ToolInputGuardTests {
     @Test
     func theFirstPairsOfTheToolAreTheFirstPairsOfTheField() async throws {
         try await CodeContextGraphTests.withGraph(files: Self.copiesFiles) { graph, context, _ in
-            let tool = try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context))
+            let tool = try ToolTest.fusing(operationSet: ToolTest.searchOperationSet)(CodeContextToolContext(operating: context))
             let output = try await tool.perform(
                 GeneratedContent(properties: ["op": "find duplicates", "first": Self.cappedPairCount]))
             let answer = try #require(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any])

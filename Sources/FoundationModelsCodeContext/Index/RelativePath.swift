@@ -148,12 +148,10 @@ struct WorkspaceRoot: Sendable, Equatable {
     }
 }
 
-/// Shared relative-path computation and validation.
+/// Shared relative-path computation.
 ///
 /// `WorkspaceRoot` uses the component functions to make the row key of a
-/// file. `isSafeRelativePath(_:)` is used by `LSPIndexWorker` and
-/// `LiveOpsCore`, which both need to guard a relative path against traversal
-/// before resolving it against a workspace root.
+/// file.
 enum RelativePath {
     /// Gives the path components that follow a base directory, from path
     /// components that the caller computed before.
@@ -181,26 +179,5 @@ enum RelativePath {
     /// - Returns: The path components of `url.standardizedFileURL`.
     static func components(of url: URL) -> [String] {
         url.standardizedFileURL.pathComponents
-    }
-
-    /// Returns whether `relativePath` is safe to resolve against a
-    /// workspace root with `URL.appendingPathComponent(_:)`.
-    ///
-    /// Rejects an absolute path (leading `/`), a home-relative path
-    /// (leading `~`), and any path containing a `..` component — each of
-    /// which `appendingPathComponent` would otherwise happily resolve
-    /// outside the root. Shared by `LSPIndexWorker` (whose `relativePath`
-    /// comes from `indexed_files.file_path`) and `LiveOpsCore` (whose
-    /// `filePath` ultimately comes from a public op's caller, an
-    /// LSP-index symbol, or a tree-sitter chunk) — neither trusts that
-    /// data any more than other externally-sourced input.
-    /// - Parameter relativePath: The candidate workspace-relative path.
-    /// - Returns: `false` if resolving `relativePath` against a workspace
-    ///   root could escape it; `true` otherwise.
-    static func isSafeRelativePath(_ relativePath: String) -> Bool {
-        guard !relativePath.hasPrefix("/"), !relativePath.hasPrefix("~") else {
-            return false
-        }
-        return !relativePath.split(separator: "/").contains("..")
     }
 }

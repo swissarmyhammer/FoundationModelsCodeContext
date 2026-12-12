@@ -238,8 +238,7 @@ struct CodeContextGraphManagementTests {
     func stopLspStopsEachServer() async throws {
         try await Self.withRustGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { stopLsp { command state pid } }", on: graph,
-                as: CodeContextGraphTests.person)
+                of: "mutation { stopLsp { command state pid } }", on: graph)
 
             let servers = try #require(data["stopLsp"] as? [[String: Any]])
             #expect(servers.map { $0["command"] as? String } == [FakeRustServer.command])
@@ -252,12 +251,12 @@ struct CodeContextGraphManagementTests {
     func startLspStartsEachServerAgainAfterAStop() async throws {
         try await Self.withRustGraph { graph, processState in
             _ = try await CodeContextGraphTests.data(
-                of: "mutation { stopLsp { command } }", on: graph, as: CodeContextGraphTests.person)
+                of: "mutation { stopLsp { command } }", on: graph)
             // A graceful stop makes the fake process exit. The new start gets a new process.
             await processState.setAlive(true)
 
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { startLsp { command state } }", on: graph, as: CodeContextGraphTests.person)
+                of: "mutation { startLsp { command state } }", on: graph)
 
             let servers = try #require(data["startLsp"] as? [[String: Any]])
             #expect(servers.map { $0["state"] as? String } == ["RUNNING"])
@@ -268,8 +267,7 @@ struct CodeContextGraphManagementTests {
     func theServerMutationsGiveAnEmptyListForAFolderWithNoMarker() async throws {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { stopLsp { command } startLsp { command } }", on: graph,
-                as: CodeContextGraphTests.person)
+                of: "mutation { stopLsp { command } startLsp { command } }", on: graph)
 
             #expect((data["stopLsp"] as? [Any])?.isEmpty == true)
             #expect((data["startLsp"] as? [Any])?.isEmpty == true)
@@ -281,7 +279,7 @@ struct CodeContextGraphManagementTests {
         try await CodeContextGraphTests.withGraph { graph, _ in
             let data = try await CodeContextGraphTests.data(
                 of: "mutation { rebuildIndex(input: { layer: TREE_SITTER }) { filesWalked filesParsed isDrained } }",
-                on: graph, as: CodeContextGraphTests.person)
+                on: graph)
 
             let status = try #require(data["rebuildIndex"] as? [String: Any])
             #expect(status["filesWalked"] as? Int == Self.fixtureFileCount)
@@ -298,7 +296,7 @@ struct CodeContextGraphManagementTests {
             let before = try await CodeContextGraphTests.data(of: "{ cursor }", on: graph)["cursor"] as? String
 
             let data = try await CodeContextGraphTests.data(
-                of: "mutation { rebuildIndex(input: {}) { filesEmbedded } }", on: graph, as: CodeContextGraphTests.person)
+                of: "mutation { rebuildIndex(input: {}) { filesEmbedded } }", on: graph)
             let after = try await CodeContextGraphTests.data(of: "{ cursor }", on: graph)["cursor"] as? String
 
             let status = try #require(data["rebuildIndex"] as? [String: Any])

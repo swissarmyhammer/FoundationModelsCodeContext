@@ -21,15 +21,12 @@ enum SourceText {
         case notUTF8
 
         /// The read failed for another reason. The value names the type of
-        /// the error (see `Log.errorType(of:)`), and never holds the
-        /// description of the error, because a description can hold content.
+        /// the error (see `Log.errorType(of:)`).
         case unreadable(errorType: Logger.MetadataValue)
     }
 
     /// Reads the file at `fileURL` as UTF-8 text.
     ///
-    /// The read does not check the path. The caller checks it first, for
-    /// example with `RelativePath.isSafeRelativePath(_:)`.
     /// - Parameter fileURL: The file to read.
     /// - Returns: The text of the file.
     /// - Throws: `ReadFailure` when the read gives no text.

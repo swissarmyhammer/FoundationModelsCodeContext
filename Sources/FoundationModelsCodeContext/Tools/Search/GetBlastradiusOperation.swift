@@ -74,8 +74,7 @@ extension GetBlastradiusOperation {
     /// and the same rule reads them (`CodeContextGraphBlastRadiusTarget`),
     /// each path as the endpoint reads it: no `paths` and no `scope`, both of
     /// them, and a `symbol` for more than one path or a glob, each give a
-    /// corrective message, and the engine call does not run. A path that is
-    /// not in the session folder gives `INVALID_PATH`, and a `maxHops` below 1
+    /// corrective message, and the engine call does not run. A `maxHops` below 1
     /// does not reach the engine as a count: the engine clamps it.
     ///
     /// - Parameter context: The tool context.

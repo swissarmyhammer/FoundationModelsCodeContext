@@ -82,7 +82,7 @@ struct NavigationOperationsTests {
             source: fixtureSource,
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
-            make: ToolTest.fusing(markSet: ToolTest.navigationMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.navigationOperationSet),
             body
         )
     }

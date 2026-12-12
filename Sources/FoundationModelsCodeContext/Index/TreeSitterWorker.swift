@@ -245,34 +245,14 @@ public enum TreeSitterWorker {
     /// Reads `relativePath`'s content from disk and chunks it with its
     /// registered `LanguageModule`.
     ///
-    /// `relativePath` is checked with `RelativePath.isSafeRelativePath(_:)`
-    /// before it is ever resolved against disk: a `..` component, or a
-    /// leading `/` or `~`, is rejected the same way an unresolvable language
-    /// module or an unreadable file is —
-    /// `run(store:rootDirectory:embedder:embeddingBatchSize:tracer:)` marks the file
-    /// tree-sitter-indexed with nothing written, so it isn't retried
-    /// forever. The walker/reconciler that populates
-    /// `indexed_files.file_path` should already only ever write
-    /// workspace-relative paths, but this layer doesn't trust data flowing
-    /// back out of the store any more than `LSPIndexWorker` trusts it.
-    ///
     /// Runs entirely outside any database transaction.
     /// - Parameters:
     ///   - relativePath: The workspace-relative path of the dirty file.
     ///   - rootDirectory: The workspace root that `relativePath` is relative to.
     /// - Returns: `.parsed` with the chunks of the file, `.missing` when no
-    ///   file is at the path, or `.skipped` when the path is not safe, no
-    ///   language module parses the file, or the file cannot be read as
-    ///   UTF-8 text.
+    ///   file is at the path, or `.skipped` when no language module parses
+    ///   the file, or the file cannot be read as UTF-8 text.
     private static func readAndChunk(relativePath: String, rootDirectory: URL) -> ReadOutcome {
-        guard RelativePath.isSafeRelativePath(relativePath) else {
-            Log.index.warning(
-                "the tree-sitter index worker rejects a relative path that is not safe and marks the file indexed",
-                metadata: [CodeContextTracing.MetadataKey.filePath: .string(relativePath)]
-            )
-            return .skipped
-        }
-
         let fileExtension = Languages.normalizedFileExtension(ofPath: relativePath)
         guard let module = Languages.module(forFileExtension: fileExtension) else {
             Log.index.warning(

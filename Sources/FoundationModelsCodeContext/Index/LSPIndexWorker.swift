@@ -367,19 +367,9 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
     /// then persists everything atomically and marks the file
     /// `lsp_indexed = 1`.
     ///
-    /// `relativePath` is checked with `RelativePath.isSafeRelativePath(_:)` before it is
-    /// ever resolved against disk: a `..` component, or a leading `/` or
-    /// `~`, is rejected and the file is marked indexed with nothing
-    /// written, the same "unreadable, nothing to retry" outcome as below.
-    /// The walker/reconciler that populates `indexed_files.file_path`
-    /// should already only ever write workspace-relative paths, but this
-    /// layer doesn't trust data flowing back out of the store any more
-    /// than it trusts other store-sourced input elsewhere in this file.
-    ///
-    /// Then the shared path filter examines the path (see
+    /// The shared path filter examines the path (see
     /// `PathFilter.acceptsDocument(relativePath:)`). A path that the ignore
-    /// rules ignore, or a path whose real path is not in the root, is not
-    /// opened. The worker marks the file indexed with nothing written, thus
+    /// rules ignore is not opened. The worker marks the file indexed with nothing written, thus
     /// the dirty-file query does not select the row again. This is not an
     /// error: the watcher and the reconcile remove the row later. The worker
     /// reads the filter one time for each file, and gives the same filter to
@@ -419,15 +409,6 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
         session: LspSession<Connection>,
         store: Store
     ) async -> Bool {
-        guard RelativePath.isSafeRelativePath(relativePath) else {
-            return await skipFile(
-                relativePath: relativePath,
-                store: store,
-                level: .warning,
-                message: "the LSP index worker rejects a relative path that is not safe and marks the file indexed"
-            )
-        }
-
         let filter = await pathFilter.filter
         guard let document = LanguageServerDocument(relativePath: relativePath, rootDirectory: rootDirectory, pathFilter: filter) else {
             return await skipFile(
@@ -635,9 +616,8 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
     /// `lsp_indexed = 1`, logging (rather than propagating) any storage
     /// failure.
     ///
-    /// `processFile` has three permanent-skip paths: an unsafe/traversal
-    /// relative path (per `RelativePath.isSafeRelativePath(_:)`), a path that
-    /// the path filter does not accept, and an unreadable file. For each one
+    /// `processFile` has two permanent-skip paths: a path that the path filter
+    /// does not accept, and an unreadable file. For each one
     /// there is nothing left to retry, also when the mark itself fails. The
     /// mark is necessary: a row that stays dirty comes back in each later
     /// batch. Not `private`: the continuous loop also uses it for a file whose

@@ -186,10 +186,10 @@ struct CodeContextToolsTests {
     /// No parameter alias of an operation of the package, those of the
     /// `code` tool and those that only the marks of the endpoint read, names
     /// another parameter of its operation.
-    @Test(arguments: CodeContextGraph.markOperationSets.flatMap(\.operations).map(\.opString))
+    @Test(arguments: ToolTest.allOperations.map(\.opString))
     func theParameterAliasesOfTheOperationAreSafe(opString: String) throws {
         let operation = try #require(
-            CodeContextGraph.markOperationSets.flatMap(\.operations).first { operation in
+            ToolTest.allOperations.first { operation in
                 operation.opString == opString
             })
 

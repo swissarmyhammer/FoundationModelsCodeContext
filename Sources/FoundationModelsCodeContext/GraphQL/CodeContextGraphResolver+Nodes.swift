@@ -14,12 +14,11 @@ extension CodeContextGraphResolver {
     ///
     /// - Parameter arguments: The file.
     /// - Returns: The file, or `nil` when the index does not know the path.
-    /// - Throws: `CodeContextGraphError.invalidPath` for a path that is not
-    ///   valid, and the error of the operation.
+    /// - Throws: The error of the operation.
     func file(
         context _: CodeContextGraphContext, arguments: CodeContextGraphFileArguments
     ) async throws -> CodeContextGraphFile? {
-        let path = try relativePath(of: arguments.path)
+        let path = relativePath(of: arguments.path)
         guard try await operating.isIndexed(file: path) else {
             return nil
         }

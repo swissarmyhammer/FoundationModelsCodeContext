@@ -28,7 +28,7 @@ extension ListSymbolOperation {
     /// - Throws: An error that the model cannot correct.
     func execute(in context: CodeContextToolContext) async throws -> ToolOutcome<ListSymbolsResult> {
         try await ToolSupport.outcome {
-            try await context.operating.listSymbols(file: try context.sessionPath(of: file))
+            try await context.operating.listSymbols(file: context.sessionPath(of: file))
         }
     }
 }

@@ -97,7 +97,7 @@ struct SearchOperationsTests {
             file: fixtureFile,
             embeddingDimension: embeddingDimension,
             selection: selection,
-            make: ToolTest.fusing(markSet: ToolTest.searchMarkSet),
+            make: ToolTest.fusing(operationSet: ToolTest.searchOperationSet),
             body
         )
     }
@@ -253,7 +253,7 @@ struct SearchOperationsTests {
             }
 
             try await ToolTest.withStartedContext(rootDirectory: root, embeddingDimension: embeddingDimension) { context in
-                try await body(try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context)), context)
+                try await body(try ToolTest.fusing(operationSet: ToolTest.searchOperationSet)(CodeContextToolContext(operating: context)), context)
             }
         }
     }

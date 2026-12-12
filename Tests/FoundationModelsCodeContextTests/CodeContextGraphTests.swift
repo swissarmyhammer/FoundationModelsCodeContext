@@ -272,21 +272,22 @@ struct CodeContextGraphTests {
 
     // MARK: - Refusals
 
+    /// The depth of the selection sets of a document that the engine cannot
+    /// run without ending the process: more than the 30 that
+    /// `GraphQLDocumentDoor` admits.
+    private static let crashingSelectionDepth = 40
+
+    /// The endpoint runs each document at `GraphQLDocumentDoor`, which refuses
+    /// a document that would end the process, before it parses the document.
     @Test
-    func aPathOutsideTheFolderGivesInvalidPath() async throws {
+    func aDocumentThatIsTooDeepIsRefusedAtTheDocumentDoor() async throws {
+        let document = String(repeating: "{ a ", count: Self.crashingSelectionDepth)
+            + String(repeating: "}", count: Self.crashingSelectionDepth)
+
         try await Self.withGraph { graph, _ in
-            let response = try await Self.run("{ symbols(path: \"../\(Self.fixtureFile)\") { name } }", on: graph)
+            let response = try await Self.run(document, on: graph)
 
-            #expect(try Self.codes(of: response) == ["INVALID_PATH"])
-        }
-    }
-
-    @Test
-    func anAbsolutePathOutsideTheFolderGivesInvalidPath() async throws {
-        try await Self.withGraph { graph, _ in
-            let response = try await Self.run("{ symbols(path: \"/etc/hosts\") { name } }", on: graph)
-
-            #expect(try Self.codes(of: response) == ["INVALID_PATH"])
+            #expect(try Self.codes(of: response) == ["DOCUMENT_TOO_LARGE"])
         }
     }
 
@@ -556,49 +557,15 @@ struct CodeContextGraphTests {
         return try GitFixture.commitAll(in: root, message: fixtureCommitMessage)
     }
 
-    /// The viewer of a person: the caller of a test of a mutation. A mutation
-    /// of a call with no viewer, no `ToolContext` and no child run gives
-    /// `UNKNOWN_CALLER`.
-    static let person = GraphQLViewer(clientId: "graph-test-device")
-
     /// Runs one document.
     ///
     /// - Parameters:
     ///   - query: The document.
     ///   - graph: The endpoint.
-    ///   - viewer: The viewer of the call. The default is `nil`: a query
-    ///     needs no known caller.
     /// - Returns: The JSON text of the response.
     /// - Throws: A fault of the endpoint.
-    static func run(_ query: String, on graph: CodeContextGraph, as viewer: GraphQLViewer? = nil) async throws -> String {
-        try await graph.execute(query: query, variables: [:], operationName: nil, viewer: viewer)
-    }
-
-    /// Runs one document in the `ToolContext` of a model run, with no viewer:
-    /// the gate of the endpoint reads the origin of the call from `context`.
-    ///
-    /// - Parameters:
-    ///   - query: The document.
-    ///   - graph: The endpoint.
-    ///   - context: The context of the run that sends the document.
-    /// - Returns: The JSON text of the response.
-    /// - Throws: A fault of the endpoint.
-    static func run(_ query: String, on graph: CodeContextGraph, in context: ToolContext) async throws -> String {
-        try await ToolContext.$current.withValue(context) {
-            try await run(query, on: graph)
-        }
-    }
-
-    /// Runs one document as a root model run sends it: in the context of
-    /// ``RunContexts/modelRun()``, with no viewer.
-    ///
-    /// - Parameters:
-    ///   - query: The document.
-    ///   - graph: The endpoint.
-    /// - Returns: The JSON text of the response.
-    /// - Throws: A fault of the endpoint.
-    static func runAsModelRun(_ query: String, on graph: CodeContextGraph) async throws -> String {
-        try await run(query, on: graph, in: RunContexts.modelRun())
+    static func run(_ query: String, on graph: CodeContextGraph) async throws -> String {
+        try await graph.execute(query: query, variables: [:], operationName: nil, viewer: nil)
     }
 
     /// Runs one document and reads the `data` object of its response.
@@ -606,15 +573,11 @@ struct CodeContextGraphTests {
     /// - Parameters:
     ///   - query: The document.
     ///   - graph: The endpoint.
-    ///   - viewer: The viewer of the call. The default is `nil`: a query
-    ///     needs no known caller.
     /// - Returns: The `data` object.
     /// - Throws: A fault of the endpoint, or a failure of `#require` when the
     ///   response has no `data` object.
-    static func data(
-        of query: String, on graph: CodeContextGraph, as viewer: GraphQLViewer? = nil
-    ) async throws -> [String: Any] {
-        try #require(try object(await run(query, on: graph, as: viewer))["data"] as? [String: Any])
+    static func data(of query: String, on graph: CodeContextGraph) async throws -> [String: Any] {
+        try #require(try object(await run(query, on: graph))["data"] as? [String: Any])
     }
 
     /// Reads the JSON text of one response as a JSON object.

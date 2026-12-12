@@ -660,9 +660,8 @@ struct CodeContextGraphResolver: Sendable {
     /// Resolves `Query.cursor`.
     ///
     /// - Returns: The cursor of the newest change of the index.
-    /// - Throws: The error of the cursor of the change log.
-    func cursor(context _: CodeContextGraphContext, arguments _: NoArguments) async throws -> String {
-        try await changeLog.cursor(for: .trusted)
+    func cursor(context _: CodeContextGraphContext, arguments _: NoArguments) async -> String {
+        await changeLog.cursor
     }
 
     /// Resolves the source stream of `Subscription.changes`.
@@ -674,7 +673,7 @@ struct CodeContextGraphResolver: Sendable {
     func changes(
         context _: CodeContextGraphContext, arguments: CodeContextGraphChangesArguments
     ) async -> IndexChangeLog.Changes {
-        await changeLog.changes(after: arguments.after, for: .trusted)
+        await changeLog.changes(after: arguments.after)
     }
 
     /// Resolves `Query.hover`.
@@ -706,8 +705,7 @@ struct CodeContextGraphResolver: Sendable {
     ///
     /// - Parameter arguments: The file.
     /// - Returns: Each symbol of the file, in source order.
-    /// - Throws: `CodeContextGraphError.invalidPath` for a path that is not
-    ///   valid, and the error of the operation.
+    /// - Throws: The error of the operation.
     func symbols(
         context _: CodeContextGraphContext, arguments: CodeContextGraphFileArguments
     ) async throws -> [CodeContextGraphSymbol] {
@@ -720,12 +718,11 @@ struct CodeContextGraphResolver: Sendable {
     /// - Parameter arguments: The arguments of the call.
     /// - Returns: The relative path, the 0-based line and the 0-based column.
     /// - Throws: `CodeContextGraphError.invalidPosition` for a line or a
-    ///   column less than 1, and `CodeContextGraphError.invalidPath` for a
-    ///   path that is not valid.
+    ///   column less than 1.
     func enginePosition(of arguments: CodeContextGraphPositionArguments) throws -> CodeContextGraphPosition {
         try Self.checkPosition(line: arguments.line, column: arguments.column)
         return CodeContextGraphPosition(
-            path: try relativePath(of: arguments.path),
+            path: relativePath(of: arguments.path),
             line: ToolCoordinates.zeroBased(line: arguments.line),
             character: ToolCoordinates.zeroBased(column: arguments.column))
     }
@@ -749,11 +746,8 @@ struct CodeContextGraphResolver: Sendable {
     /// - Parameter path: The path that the call sent: relative to the session
     ///   folder, or absolute in it.
     /// - Returns: The path relative to the session folder.
-    /// - Throws: `CodeContextGraphError.invalidPath` for an empty path, an
-    ///   absolute path that is not in the folder, and a relative path that can
-    ///   leave the folder.
-    func relativePath(of path: String) throws -> String {
-        try root.sessionPath(of: path)
+    func relativePath(of path: String) -> String {
+        root.sessionPath(of: path)
     }
 }
 
@@ -764,15 +758,13 @@ extension WorkspaceRoot {
     ///
     /// - Parameter path: The path that the call sent: relative to the session
     ///   folder, or absolute in it.
-    /// - Returns: The path relative to the session folder.
-    /// - Throws: `CodeContextGraphError.invalidPath` for an empty path, an
-    ///   absolute path that is not in the folder, and a relative path that can
-    ///   leave the folder.
-    func sessionPath(of path: String) throws(CodeContextGraphError) -> String {
-        let relative = path.hasPrefix("/") ? relativePath(of: URL(fileURLWithPath: path)) : path
-        guard let relative, !relative.isEmpty, RelativePath.isSafeRelativePath(relative) else {
-            throw CodeContextGraphError.invalidPath(path)
+    /// - Returns: The path relative to the session folder. A path that is
+    ///   already relative, or an absolute path outside the folder, comes back
+    ///   as it was sent.
+    func sessionPath(of path: String) -> String {
+        guard path.hasPrefix("/") else {
+            return path
         }
-        return relative
+        return relativePath(of: URL(fileURLWithPath: path)) ?? path
     }
 }

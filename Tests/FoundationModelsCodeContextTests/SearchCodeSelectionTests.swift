@@ -202,7 +202,7 @@ struct SearchCodeSelectionTests {
     }
 
     @Test
-    func anIdThatIsNotACandidateWritesARecordWithNoContent() async throws {
+    func anIdThatIsNotACandidateWritesARecord() async throws {
         try await withTemporaryWorkspace { root in
             let corpus = try await Self.makeCorpus(store: Store(rootDirectory: root))
             _ = CapturedLogRecords.handler
@@ -210,7 +210,7 @@ struct SearchCodeSelectionTests {
             _ = try await Self.run(corpus: corpus, model: FakeLanguageModel(selecting: [Self.unknownID]))
 
             let records = CapturedLogRecords.entries(holding: SelectionDiagnostics.unknownSelectedIDMessage)
-            #expect(!records.isEmpty && CapturedLogRecords.entries(holding: Self.unknownID).isEmpty)
+            #expect(!records.isEmpty)
         }
     }
 }
