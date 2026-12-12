@@ -40,7 +40,7 @@ internal enum CodeContextSpans {
     ///   - metadata: The metadata of the record. Ids, names, counts and sizes only.
     ///   - body: The call. It gets the open span, and it runs on the actor of the caller.
     /// - Returns: The value of `body`.
-    /// - Throws: The error of `body`. The span records only the type name of the error.
+    /// - Throws: The error of `body`. The span records the error.
     internal nonisolated(nonsending) static func withEnterRecord<Output>(
         _ spanName: String,
         ofKind kind: SpanKind = .internal,
@@ -72,7 +72,7 @@ internal enum CodeContextSpans {
     ///     sizes only.
     ///   - body: The call. It gets the open span, and it runs on the actor of the caller.
     /// - Returns: The value of `body`.
-    /// - Throws: The error of `body`. The span records only the type name of the error.
+    /// - Throws: The error of `body`. The span records the error.
     internal nonisolated(nonsending) static func withSpan<Output>(
         _ spanName: String,
         tracer: (any Tracer)?,
@@ -90,7 +90,6 @@ internal enum CodeContextSpans {
     /// each search call: the search, the symbol search and the grep.
     ///
     /// The span holds the limit before `body` starts, and the result count after `body` returns.
-    /// It never holds the query or the pattern of the search.
     ///
     /// - Parameters:
     ///   - spanName: The name of the span, from ``CodeContextTracing/SpanName``.
@@ -99,8 +98,8 @@ internal enum CodeContextSpans {
     ///   - resultCount: Gives the number of results in the value of `body`.
     ///   - body: The search call. It runs on the actor of the caller.
     /// - Returns: The value of `body`.
-    /// - Throws: The error of `body`. The span records only the type name of the error, and it
-    ///   holds no result count.
+    /// - Throws: The error of `body`. The span records the error, and it holds no
+    ///   result count.
     internal nonisolated(nonsending) static func withSearchSpan<Output>(
         _ spanName: String,
         tracer: (any Tracer)?,
@@ -123,7 +122,7 @@ internal enum CodeContextSpans {
     /// writes no log record.
     ///
     /// The span holds the candidate count before `body` starts, and the result count after `body`
-    /// returns. It never holds the query, the ids or the text of a candidate.
+    /// returns.
     ///
     /// - Parameters:
     ///   - tracer: The tracer of the span, or `nil` to read the bootstrapped tracer now.
@@ -131,8 +130,8 @@ internal enum CodeContextSpans {
     ///   - resultCount: Gives the number of results in the value of `body`.
     ///   - body: The selection call. It runs on the actor of the caller.
     /// - Returns: The value of `body`.
-    /// - Throws: The error of `body`. The span records only the type name of the error, and it
-    ///   holds no result count.
+    /// - Throws: The error of `body`. The span records the error, and it holds no
+    ///   result count.
     internal nonisolated(nonsending) static func withSelectionSpan<Output>(
         tracer: (any Tracer)?,
         candidateCount: Int,
@@ -163,8 +162,8 @@ internal enum CodeContextSpans {
     ///   - resultCount: Gives the number of results in the value of `body`.
     ///   - body: The call. It runs on the actor of the caller.
     /// - Returns: The value of `body`.
-    /// - Throws: The error of `body`. The span records only the type name of the error, and it
-    ///   holds no result count.
+    /// - Throws: The error of `body`. The span records the error, and it holds no
+    ///   result count.
     private nonisolated(nonsending) static func withCountedSpan<Output>(
         _ spanName: String,
         tracer: (any Tracer)?,
@@ -189,7 +188,7 @@ internal enum CodeContextSpans {
     /// Embeds `texts` with `embedder` in one ``CodeContextTracing/SpanName/embed`` span, and writes
     /// one "enter" log record before the call.
     ///
-    /// The span and the record hold the count of the texts. They never hold the texts.
+    /// The span and the record hold the count of the texts.
     ///
     /// `PooledEmbedding` declares no vector length. Thus the span gets the dimension after the call,
     /// from the length of the first vector that the call returns. The "enter" record is written
@@ -201,7 +200,7 @@ internal enum CodeContextSpans {
     ///   - embedder: The embedder that makes the vectors.
     ///   - tracer: The tracer of the span, or `nil` to read the bootstrapped tracer now.
     /// - Returns: The vectors that `embedder` makes, in the order of `texts`.
-    /// - Throws: The error of `embedder`. The span records only the type name of the error.
+    /// - Throws: The error of `embedder`. The span records the error.
     internal static func embed(_ texts: [String], with embedder: PooledEmbedding, tracer: (any Tracer)?) async throws -> [[Float]] {
         try await withEnterRecord(
             CodeContextTracing.SpanName.embed,

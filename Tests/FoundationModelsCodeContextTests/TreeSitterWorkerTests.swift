@@ -112,8 +112,6 @@ struct TreeSitterWorkerTests {
         }
     }
 
-    // MARK: - Path-traversal rejection
-
     @Test
     func runMarksFileIndexedEvenWhenItHasNoChunkableNodes() async throws {
         try await withTemporaryWorkspace { root in

@@ -28,7 +28,8 @@ internal struct CodeContextToolContext: Sendable {
     ///
     /// - Parameter path: The path that the call sent: relative to the session
     ///   folder, or absolute in it.
-    /// - Returns: The path relative to the session folder.
+    /// - Returns: The path relative to the session folder when the path is
+    ///   absolute in it; each other path comes back as it was sent.
     func sessionPath(of path: String) -> String {
         root.sessionPath(of: path)
     }

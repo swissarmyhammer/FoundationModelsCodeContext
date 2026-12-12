@@ -717,8 +717,8 @@ actor LspSession<Connection: LanguageServerConnection> {
     /// and one record for each symbol hides the other log records. Thus only
     /// the first failure of each request is logged. The record has a fixed
     /// message. Its metadata holds the name of the server, the request, the
-    /// file path, and the names and codes of `Log.errorDetail(of:)` for
-    /// `error`: its type name, its case name and, for a server error, the
+    /// file path, and the metadata of `Log.errorDetail(of:)` for
+    /// `error`: its type name, its message, its case name and, for a server error, the
     /// JSON-RPC error code.
     /// - Parameters:
     ///   - request: The request that failed.

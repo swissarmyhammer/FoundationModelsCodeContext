@@ -21,8 +21,6 @@ internal actor MeasuredEmbedder {
 
     /// The text that ``vectorLength(tracer:)`` embeds when the embedder has returned no vector
     /// yet.
-    ///
-    /// The text is short, and it holds no content of the user.
     internal static let probeText = "vector length probe"
 
     /// The embedder that makes the vectors.

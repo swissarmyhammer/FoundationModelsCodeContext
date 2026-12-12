@@ -957,7 +957,7 @@ enum LiveOpsCore<Connection: LanguageServerConnection> {
     /// file can't be read or `range` falls outside it.
     ///
     /// The read goes through `LanguageServerDocument.readText(relativePath:rootDirectory:)`,
-    /// which rejects a path-traversal `filePath` before it touches the disk.
+    /// which reads the file under `rootDirectory`.
     private static func readSourceRange(rootDirectory: URL, filePath: String, range: LSPRange) -> String? {
         guard let contents = LanguageServerDocument.readText(relativePath: filePath, rootDirectory: rootDirectory) else {
             return nil

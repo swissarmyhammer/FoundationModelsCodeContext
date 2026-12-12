@@ -29,8 +29,7 @@ enum JSONRPCFraming {
 /// stream is out of step. The decoder does not read the next bytes as a header, and the caller
 /// must close the connection.
 ///
-/// The cases hold no associated text, thus a log record can hold the case name. The bytes of the
-/// header never go into a log record.
+/// The cases hold no associated text, thus a log record can hold the case name.
 enum JSONRPCFrameError: Error, Equatable {
     /// The header is not valid UTF-8.
     case headerNotUTF8

@@ -330,7 +330,7 @@ internal enum ToolSupport {
     /// The model gives the line and the column from 1; `ToolCoordinates`
     /// converts them to the 0-based position that `call` receives. The model
     /// gives the file as the endpoint reads it (`CodeContextToolContext.sessionPath(of:)`),
-    /// and `call` receives the path relative to the session folder.
+    /// and `call` receives the path as `sessionPath(of:)` gives it.
     ///
     /// - Parameters:
     ///   - context: The tool context.

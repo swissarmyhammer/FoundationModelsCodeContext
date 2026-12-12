@@ -86,8 +86,7 @@ internal enum CodeSelection {
     /// caught. It is the error of the search.
     ///
     /// The step runs in one `CodeContextTracing.SpanName.select` span, a child of the search span
-    /// that is open in the caller. The span holds the candidate count and the result count. It
-    /// never holds the query or the text of a candidate.
+    /// that is open in the caller. The span holds the candidate count and the result count.
     ///
     /// - Parameters:
     ///   - candidates: The retrieval candidates, in retrieval order, with unique ids.
@@ -183,9 +182,7 @@ internal enum SelectionDiagnostics {
 
     /// Writes one record for `diagnostic`.
     ///
-    /// The record has a fixed message and no metadata. The id of an unknown candidate is output of
-    /// the model, so it is not a safe value. The record never holds the query or the text of a
-    /// chunk.
+    /// The record has a fixed message and no metadata.
     ///
     /// - Parameter diagnostic: The diagnostic of the selection tier.
     static func write(_ diagnostic: RankDiagnostic) {

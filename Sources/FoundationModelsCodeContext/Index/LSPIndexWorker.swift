@@ -659,8 +659,8 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
     /// the read. The worker marks it indexed like the path filter case; the
     /// tree-sitter pass, the watcher and the reconcile remove its row. A file
     /// that is not UTF-8 text is a fact of the workspace, thus its record has
-    /// the info level. Each other read failure is a warning, with the type
-    /// name of the error.
+    /// the info level. Each other read failure is a warning, with the metadata
+    /// of the error.
     /// - Parameters:
     ///   - relativePath: The file's workspace-relative path.
     ///   - failure: Why the read gave no text.
@@ -682,13 +682,13 @@ enum LSPIndexWorker<Connection: LanguageServerConnection> {
                 level: .info,
                 message: "the LSP index worker skips a file that is not UTF-8 text and marks the file indexed"
             )
-        case .unreadable(let errorType):
+        case .unreadable(let detail):
             return await skipFile(
                 relativePath: relativePath,
                 store: store,
                 level: .warning,
                 message: "the LSP index worker cannot read a file and marks the file indexed",
-                metadata: [CodeContextTracing.MetadataKey.errorType: errorType]
+                metadata: detail
             )
         }
     }

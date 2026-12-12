@@ -16,10 +16,10 @@ import Logging
 ///
 /// ## Errors in a log record
 ///
-/// A record has a fixed message, and its metadata holds names, identifiers, counts, sizes and
-/// error type names, under the keys of `CodeContextTracing.MetadataKey`. Do not use the `error:`
-/// parameter of a log call: use ``errorType(of:)`` or ``errorDetail(of:)``, which give the
-/// structured names of an error.
+/// A record has a fixed message, and its metadata holds names, identifiers, counts, sizes and the
+/// error, under the keys of `CodeContextTracing.MetadataKey`. Do not use the `error:` parameter
+/// of a log call: use ``errorDetail(of:)``, which gives the type, the case, the codes and the
+/// message of an error as structured metadata, as a span records the same error.
 public enum Log {
     /// The lifecycle of a language server: start, exit, start again,
     /// handshake and install.
@@ -27,9 +27,8 @@ public enum Log {
 
     /// The JSON-RPC wire messages, at `.trace`.
     ///
-    /// A record of this logger holds only the server name, the method name,
-    /// the request id, the direction and the byte size of one message. It
-    /// never holds the payload, at no log level.
+    /// A record of this logger holds the server name, the method name,
+    /// the request id, the direction and the byte size of one message.
     public static var lspWire: Logger { Logger(label: CodeContextTracing.LoggerLabel.lspWire) }
 
     /// The index: the walk, the reconcile step and the chunk counts.
@@ -62,20 +61,23 @@ public enum Log {
     /// Gives the metadata values that name an error.
     ///
     /// The metadata always holds the type name under
-    /// `CodeContextTracing.MetadataKey.errorType`. For a `CodeContextError` it
+    /// `CodeContextTracing.MetadataKey.errorType` and the message of the error
+    /// under `CodeContextTracing.MetadataKey.errorMessage`. For a `CodeContextError` it
     /// also holds the case name under `CodeContextTracing.MetadataKey.errorCase`,
     /// and for a SQLite failure the SQLite extended result code under
     /// `CodeContextTracing.MetadataKey.databaseStatusCode`. For a `WireError` it
     /// also holds the case name under `CodeContextTracing.MetadataKey.errorCase`,
     /// and for a server error the JSON-RPC error code under
-    /// `CodeContextTracing.MetadataKey.lspErrorCode`. It holds no
-    /// error message of the server.
+    /// `CodeContextTracing.MetadataKey.lspErrorCode`.
     ///
-    /// - Parameter error: The error to name.
-    /// - Returns: The type name, and the case name, the SQLite result code and
+    /// - Parameter error: The error to record.
+    /// - Returns: The type name, the message, and the case name, the SQLite result code and
     ///   the JSON-RPC error code when the error has them.
     internal static func errorDetail(of error: any Error) -> Logger.Metadata {
-        let metadata: Logger.Metadata = [CodeContextTracing.MetadataKey.errorType: errorType(of: error)]
+        let metadata: Logger.Metadata = [
+            CodeContextTracing.MetadataKey.errorType: errorType(of: error),
+            CodeContextTracing.MetadataKey.errorMessage: .string(error.localizedDescription),
+        ]
         switch error {
         case let error as CodeContextError:
             return metadata.merging(caseDetail(of: error)) { existing, _ in existing }
@@ -99,7 +101,7 @@ public enum Log {
     }
 
     /// Gives the case name of a `WireError`, and the JSON-RPC error code of a
-    /// server error. It never gives the error message of the server.
+    /// server error.
     /// - Parameter error: The error to name.
     /// - Returns: The case name, and the JSON-RPC error code when the error has one.
     private static func caseDetail(of error: WireError) -> Logger.Metadata {
@@ -122,8 +124,7 @@ public enum Log {
     ///
     /// - Parameters:
     ///   - server: The command name of the language server.
-    ///   - error: The error of the failure. The metadata holds only the names and the codes of
-    ///     ``errorDetail(of:)``, never its description.
+    ///   - error: The error of the failure, recorded as ``errorDetail(of:)`` records it.
     /// - Returns: The server name under `CodeContextTracing.MetadataKey.lspServer`, and the
     ///   metadata of ``errorDetail(of:)``.
     internal static func serverFailureMetadata(server: String, error: any Error) -> Logger.Metadata {

@@ -108,10 +108,10 @@ struct InstallFailureRecord: Sendable {
         }
     }
 
-    /// Logs a read or write failure of the record at warning, with the type of the error only.
+    /// Logs a read or write failure of the record at warning, with the metadata of the error.
     /// - Parameters:
     ///   - message: The fixed message of the record.
-    ///   - error: The failure. The record holds its type name, never its description.
+    ///   - error: The failure. The record holds the metadata of `Log.errorDetail(of:)`.
     private static func logFailure(_ message: Logger.Message, error: any Error) {
         Log.lsp.warning(message, metadata: Log.errorDetail(of: error))
     }

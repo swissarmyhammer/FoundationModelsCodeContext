@@ -102,7 +102,7 @@ A field and its operation take the same parameters (rule 1 of the catalog contra
 
 The endpoint has no trust check and no field gate: a valid call has full access to each query and each mutation, and each caller gets the same answers. A document goes to the engine through `GraphQLDocumentDoor` (FoundationModelsExtras), which `respond` and `subscribe` of the engine call before they parse it, and which refuses a document that would end the process. The endpoint has no limit of its own on a document.
 
-A path that a call sends is read as a place in the session folder (`WorkspaceRoot.sessionPath(of:)`): an absolute path in the folder becomes the path relative to it, and each other path is used as it is. No code checks that a path stays in the folder; the language servers, the index and the tool run in the process of the host, with the access of the host.
+A path that a call sends is read as a place in the session folder (`WorkspaceRoot.sessionPath(of:)`): an absolute path in the folder becomes the path relative to it, and each other path is used as it is. No code checks that a path stays in the folder; the language servers, the index and the tool run in the process of the host, with the access of the host. `DiagnosticsScope.rowKey` and `PathFilter.isIgnored` still drop a path outside the root, as the mechanics of a row key and of the scope of the index, not as a guard.
 
 ## The install of a missing language server
 

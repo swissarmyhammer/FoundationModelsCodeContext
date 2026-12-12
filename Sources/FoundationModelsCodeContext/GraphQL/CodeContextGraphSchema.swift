@@ -745,7 +745,8 @@ struct CodeContextGraphResolver: Sendable {
     ///
     /// - Parameter path: The path that the call sent: relative to the session
     ///   folder, or absolute in it.
-    /// - Returns: The path relative to the session folder.
+    /// - Returns: The path relative to the session folder when the path is
+    ///   absolute in it; each other path comes back as it was sent.
     func relativePath(of path: String) -> String {
         root.sessionPath(of: path)
     }
@@ -758,9 +759,9 @@ extension WorkspaceRoot {
     ///
     /// - Parameter path: The path that the call sent: relative to the session
     ///   folder, or absolute in it.
-    /// - Returns: The path relative to the session folder. A path that is
-    ///   already relative, or an absolute path outside the folder, comes back
-    ///   as it was sent.
+    /// - Returns: The path relative to the session folder when the path is
+    ///   absolute in it. A path that is already relative, or an absolute path
+    ///   outside the folder, comes back as it was sent.
     func sessionPath(of path: String) -> String {
         guard path.hasPrefix("/") else {
             return path

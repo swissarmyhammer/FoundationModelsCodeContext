@@ -79,14 +79,14 @@ internal enum ToolCoordinates {
     }
 
     /// Converts a `<file>:<line>:<column>` locator with 1-based numbers to the
-    /// same locator with 0-based numbers, and its file to the path relative
-    /// to the session folder, as the endpoint reads each path
-    /// (`WorkspaceRoot.sessionPath(of:)`).
+    /// same locator with 0-based numbers, and its file as the endpoint reads each
+    /// path (`WorkspaceRoot.sessionPath(of:)`): an absolute path in the session
+    /// folder becomes relative to it, and each other path stays as it was sent.
     ///
     /// - Parameters:
     ///   - locator: A locator, or a symbol name.
     ///   - root: The session folder, which reads the path of the locator.
-    /// - Returns: The locator with 0-based numbers and a relative file, or
+    /// - Returns: The locator with 0-based numbers and the file as read, or
     ///   `locator` unchanged when it is a symbol name.
     static func zeroBased(locator: String, in root: WorkspaceRoot) -> String {
         guard let parsed = SymbolLocator.parse(identifier: locator) else {

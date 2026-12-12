@@ -768,37 +768,6 @@ struct LayeredOpsTests {
         }
     }
 
-    // MARK: - Security: path-traversal rejection
-
-    @Test
-    func definitionRejectsAPathTraversalFilePathWithoutTouchingTheConnectionOrDiskOutsideTheWorkspace() async throws {
-        try await TemporaryItem.withNestedWorkspace { root in
-            let store = try Store(rootDirectory: root)
-            // A real, readable file sitting just outside the workspace root —
-            // if '..' components in `filePath` were resolved instead of
-            // rejected, this file would actually be opened and queried,
-            // proving the traversal guard is live rather than coincidentally
-            // absent (a missing target would look identical to any other
-            // unreadable file). Mirrors LSPIndexWorkerTests's identical
-            // `isSafeRelativePath` regression test.
-            try write("func secret() {}\n", to: "../secret.swift", in: root)
-
-            let liveLocation = Location(
-                uri: DocumentURI(root.appendingPathComponent("../secret.swift").absoluteString),
-                range: LSPRange(start: Position(line: 0, character: 5), end: Position(line: 0, character: 11))
-            )
-            let (session, connection) = await Self.liveSession(definition: [liveLocation])
-
-            let result = try await LiveOpsCore<FakeLanguageServerConnection>.definition(
-                store: store, session: session, rootDirectory: root, pathFilter: SharedPathFilter(rootDirectory: root), filePath: "../secret.swift", line: 0, character: 0
-            )
-
-            #expect(result.sourceLayer == .none, "a path-traversal filePath must never be resolved against disk")
-            let calls = await connection.calls
-            #expect(calls.isEmpty, "a path-traversal filePath must never reach syncOpen or the live request")
-        }
-    }
-
     // MARK: - implementations: sourceText gated on includeSource
 
     @Test

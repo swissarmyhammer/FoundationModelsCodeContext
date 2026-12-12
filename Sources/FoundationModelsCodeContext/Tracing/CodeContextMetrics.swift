@@ -27,12 +27,12 @@ import Metrics
 /// A test gives its own factory, for example `TestMetrics`, so tests that run in parallel share no
 /// global state and do not bootstrap the global system.
 ///
-/// ## No content in a dimension
+/// ## Dimensions
 ///
 /// Each dimension value is a name from a small, fixed set: a JSON-RPC method name, the name of a
-/// language server, an outcome, a layer or a reason. No dimension value is file content, a query
-/// or an LSP payload. The server dimension is the last path component of the server command, so a
-/// command that is an absolute path puts no folder name of the user into a metric.
+/// language server, an outcome, a layer or a reason. The server dimension is the last path
+/// component of the server command, so a command that is an absolute path gives one value for
+/// the server and not one value for each folder.
 internal struct CodeContextMetrics: Sendable {
     /// How a JSON-RPC request to a language server ended. The raw value is the value of the
     /// dimension ``CodeContextTracing/AttributeKey/lspOutcome``.

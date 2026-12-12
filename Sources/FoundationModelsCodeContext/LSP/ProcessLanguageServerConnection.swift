@@ -284,7 +284,7 @@ final class PendingRequestTable: @unchecked Sendable {
 /// `serverNotifications`, and drains stderr into an in-memory tail buffer. The stderr
 /// text stays only in that buffer: the log gets only the server name and the byte count of
 /// each chunk, at `.debug` in `Log.lsp`. The wire messages go to `Log.lspWire` at `.trace`
-/// with only their method name, request id, direction and byte size, never the payload.
+/// with their method name, request id, direction and byte size.
 /// Every request races against an injectable `Clock`-driven timeout
 /// (30 seconds by default), so a server that never answers fails the caller
 /// rather than hanging it forever. A timeout writes one `.warning` record to `Log.lspWire` with
@@ -816,7 +816,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
     ///
     /// A request can wait for a long time, thus it also writes one "enter" log record before it
     /// is sent. The span and the record hold the server name, the method name and the request
-    /// id. The span also holds the request and response sizes and the outcome. They never hold
+    /// id. The span also holds the request and response sizes and the outcome. They do not hold
     /// the payload. A failed request records its error on the span. The trace context does not go into the wire message.
     /// - Parameters:
     ///   - method: The JSON-RPC method name.
@@ -940,8 +940,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
     /// The record tells where a lost response went: a server that does not run, a reader loop
     /// that stopped or never started, or a loop that read no frame since the request. It holds
     /// the server name, the pid, the method name, the request id, whether the server runs, and
-    /// the phase and the byte and frame counts of the reader loop. It never holds a payload or
-    /// the standard error text of the server.
+    /// the phase and the byte and frame counts of the reader loop..
     /// - Parameters:
     ///   - id: The JSON-RPC id of the request that timed out.
     ///   - method: The JSON-RPC method name of the request.
@@ -1224,8 +1223,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
 
     /// Writes the one `.error` record to `Log.lspWire` for a bad frame header.
     ///
-    /// The record holds the server name, the direction, the error type and the error case. It
-    /// never holds a byte of the header or of the payload.
+    /// The record holds the server name, the direction, the error type and the error case.
     /// - Parameters:
     ///   - error: The framing error of the decoder.
     ///   - serverName: The command name of the language server.
@@ -1308,8 +1306,8 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
         logRequestEvent(message, serverName: serverName, id: .number(id))
     }
 
-    /// Writes one `.debug` record to `Log.lspWire` about one request. The record holds only the
-    /// server name and the request id, never a payload.
+    /// Writes one `.debug` record to `Log.lspWire` about one request. The record holds the
+    /// server name and the request id.
     /// - Parameters:
     ///   - message: What occurred.
     ///   - serverName: The command name of the language server.
@@ -1347,8 +1345,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
                 metadata: [
                     CodeContextTracing.MetadataKey.lspServer: .string(serverName),
                     CodeContextTracing.MetadataKey.lspMethod: .string(method),
-                    CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error),
-                ]
+                ].merging(Log.errorDetail(of: error)) { existing, _ in existing }
             )
         }
     }
@@ -1459,8 +1456,8 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
 
     /// Writes one `.trace` record to `Log.lspWire` for one wire message.
     ///
-    /// The record holds only the server name, the direction, the byte size and, when the
-    /// message has them, the method name and the request id. It never holds the payload.
+    /// The record holds the server name, the direction, the byte size and, when the
+    /// message has them, the method name and the request id.
     /// - Parameters:
     ///   - direction: Whether the message goes to the server or comes from it.
     ///   - serverName: The command name of the language server.

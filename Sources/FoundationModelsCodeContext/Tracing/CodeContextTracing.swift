@@ -178,6 +178,9 @@ public enum CodeContextTracing {
         /// `FoundationModelsCodeContext.CodeContextError`.
         public static let errorType = "error.type"
 
+        /// The message of an error: its `localizedDescription`.
+        public static let errorMessage = "error.message"
+
         /// The case name of a `CodeContextError`, for example `storage`.
         public static let errorCase = "error.case"
 
@@ -228,7 +231,7 @@ public enum CodeContextTracing {
         public static let installOutput = "lsp.install.output"
 
         /// The time, in ISO 8601, from which an installer command that failed before may run
-        /// again, for example `2026-10-19T15:20:43Z`. It is a time, never a path of the record.
+        /// again, for example `2026-10-19T15:20:43Z`.
         public static let installRetryTime = "lsp.install.retry_time"
 
         /// The number of entries of the `PATH` of this process that the binary lookup searches.
@@ -271,9 +274,8 @@ public enum CodeContextTracing {
         /// handshake.
         public static let lsp = modulePrefix + "lsp"
 
-        /// The JSON-RPC wire messages. A record of this logger holds only the
-        /// method name, the request id, the direction and the byte size, never
-        /// the payload.
+        /// The JSON-RPC wire messages. A record of this logger holds the
+        /// method name, the request id, the direction and the byte size.
         public static let lspWire = modulePrefix + "lsp-wire"
 
         /// The index: the walk, the reconcile step and the chunk counts.

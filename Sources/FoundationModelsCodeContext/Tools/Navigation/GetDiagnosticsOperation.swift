@@ -86,7 +86,7 @@ extension GetDiagnosticsOperation {
     /// - Parameters:
     ///   - scope: The scope of the call.
     ///   - context: The tool context.
-    /// - Returns: `scope`, with a file path relative to the session folder.
+    /// - Returns: `scope`, with each file path read as `sessionPath(of:)` reads it.
     private static func sessionScope(
         _ scope: DiagnosticsScope, in context: CodeContextToolContext
     ) -> DiagnosticsScope {

@@ -357,7 +357,7 @@ public enum SearchCode {
         } catch {
             Log.search.warning(
                 "the embedder failed for the query; the search uses no similarity signal",
-                metadata: [CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error)]
+                metadata: Log.errorDetail(of: error)
             )
             return nil
         }

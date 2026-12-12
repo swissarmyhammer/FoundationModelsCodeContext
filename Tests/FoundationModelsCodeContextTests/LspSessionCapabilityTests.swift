@@ -174,7 +174,7 @@ struct LspSessionCapabilityTests {
     // MARK: - Failure log
 
     @Test
-    func aFailureLogRecordNamesTheServerTheRequestTheErrorTypeTheCaseTheCodeAndTheFile() async throws {
+    func aFailureLogRecordNamesTheServerTheRequestTheErrorTypeTheMessageTheCaseTheCodeAndTheFile() async throws {
         let logHandler = InMemoryLogHandler()
         let session = LspSession.makePylsp(over: FakeLanguageServerConnection(), logHandler: logHandler)
 
@@ -188,6 +188,7 @@ struct LspSessionCapabilityTests {
                 CodeContextTracing.MetadataKey.lspServer: "pylsp",
                 CodeContextTracing.MetadataKey.lspRequest: "prepareCallHierarchy",
                 CodeContextTracing.MetadataKey.errorType: .string(String(reflecting: WireError.self)),
+                CodeContextTracing.MetadataKey.errorMessage: .string(Self.methodNotFound.localizedDescription),
                 CodeContextTracing.MetadataKey.errorCase: "serverError",
                 CodeContextTracing.MetadataKey.lspErrorCode: "-32601",
                 CodeContextTracing.MetadataKey.filePath: "django/utils/tree.py",
@@ -195,15 +196,14 @@ struct LspSessionCapabilityTests {
     }
 
     @Test
-    func aFailureLogRecordHoldsNoServerErrorMessage() async {
+    func aFailureLogRecordHoldsTheServerErrorMessage() async {
         let logHandler = InMemoryLogHandler()
         let session = LspSession.makePylsp(over: FakeLanguageServerConnection(), logHandler: logHandler)
 
         await session.logFailure(of: .prepareCallHierarchy, filePath: "tree.py", error: Self.methodNotFound)
 
         let texts = logHandler.entries.flatMap { [$0.message.description] + $0.metadata.values.map(\.description) }
-        #expect(!texts.isEmpty)
-        #expect(!texts.contains { $0.contains("Method Not Found") })
+        #expect(texts.contains { $0.contains("Method Not Found") })
     }
 
     @Test

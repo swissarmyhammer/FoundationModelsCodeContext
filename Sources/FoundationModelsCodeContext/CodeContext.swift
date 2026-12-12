@@ -822,7 +822,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// See `SymbolOps.searchSymbol(store:query:kind:maxResults:)`.
     ///
     /// The call runs in one `CodeContextTracing.SpanName.searchSymbol` span, which holds the limit
-    /// and the result count. It never holds the query.
+    /// and the result count.
     public func searchSymbol(query: String, kind: SymbolMetaType? = nil, maxResults: Int = CodeContextDefaults.maxQueryResults) async throws -> [SearchSymbolMatch] {
         try await CodeContextSpans.withSearchSpan(
             CodeContextTracing.SpanName.searchSymbol,
@@ -919,7 +919,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
     /// See `GrepCode.run(store:pattern:languages:filePattern:maxResults:)`.
     ///
     /// The call runs in one `CodeContextTracing.SpanName.grepCode` span, which holds the limit and
-    /// the match count. It never holds the pattern.
+    /// the match count.
     public func grepCode(
         pattern: String,
         languages: [String] = CodeContextDefaults.grepLanguages,
@@ -1228,7 +1228,7 @@ public actor CodeContext<Connection: LanguageServerConnection> {
         } catch {
             Log.index.error(
                 "the first index pass failed",
-                metadata: [CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error)]
+                metadata: Log.errorDetail(of: error)
             )
         }
         await publishServersStatus()

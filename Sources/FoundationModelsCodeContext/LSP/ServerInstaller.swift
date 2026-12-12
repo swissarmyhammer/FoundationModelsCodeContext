@@ -545,7 +545,7 @@ actor ServerInstaller {
     /// Runs one installer command to completion, logging start/success/failure via `Log.lsp`.
     ///
     /// A log record holds the server command, the installer tool name, the exit code, the tail
-    /// of the installer output, and the type name of an error.
+    /// of the installer output, and the metadata of an error.
     /// - Parameters:
     ///   - runner: The process-running seam to invoke.
     ///   - installer: The installer to run.
@@ -573,7 +573,7 @@ actor ServerInstaller {
         } catch {
             Log.lsp.error(
                 "the installer of the language server did not complete",
-                metadata: metadata.merging([CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error)]) { _, failure in failure }
+                metadata: metadata.merging(Log.errorDetail(of: error)) { _, failure in failure }
             )
             return .failed(exitCode: nil)
         }

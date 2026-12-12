@@ -599,7 +599,7 @@ public actor Watcher {
     ///
     /// The flush runs in one `CodeContextTracing.SpanName.watcherBatch`
     /// span, which holds the count of paths in the batch (1 for a compare of
-    /// the whole workspace). It never holds a path. The flush is short, thus
+    /// the whole workspace). The flush is short, thus
     /// it writes no "enter" log record.
     ///
     /// Work whose write fails goes back in the pending work (see
@@ -831,10 +831,9 @@ public actor Watcher {
     /// Gives the log metadata of a watcher record about a failure for one file.
     /// - Parameters:
     ///   - relativePath: The path of the file, relative to the root directory.
-    ///   - error: The error of the failure. The metadata holds only the names
-    ///     and the code of `Log.errorDetail(of:)`, never the description.
-    /// - Returns: The file path, the error type name, and the error case name
-    ///   and the SQLite result code when the error has them.
+    ///   - error: The error of the failure. The metadata is the
+    ///     metadata of `Log.errorDetail(of:)`.
+    /// - Returns: The file path and the metadata of `Log.errorDetail(of:)`.
     private static func failureMetadata(relativePath: String, error: any Error) -> Logger.Metadata {
         var metadata = Log.errorDetail(of: error)
         metadata[CodeContextTracing.MetadataKey.filePath] = .string(relativePath)

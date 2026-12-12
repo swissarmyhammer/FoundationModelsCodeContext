@@ -280,7 +280,7 @@ public enum TreeSitterWorker {
     /// A file that is gone is not an error, thus its record has the debug
     /// level. A file that is not UTF-8 text is a fact of the workspace, thus
     /// its record has the info level. Each other read failure is a warning,
-    /// with the type name of the error.
+    /// with the metadata of the error.
     /// - Parameters:
     ///   - failure: Why the read gave no text.
     ///   - relativePath: The workspace-relative path of the file.
@@ -300,8 +300,8 @@ public enum TreeSitterWorker {
                 metadata: metadata
             )
             return .skipped
-        case .unreadable(let errorType):
-            metadata[CodeContextTracing.MetadataKey.errorType] = errorType
+        case .unreadable(let detail):
+            metadata.merge(detail) { existing, _ in existing }
             Log.index.warning("the tree-sitter index worker cannot read the file", metadata: metadata)
             return .skipped
         }
@@ -511,7 +511,7 @@ public enum TreeSitterWorker {
             try Task.checkCancellation()
             Log.embedding.warning(
                 "the embedder gave no vector length; the pass skips the embedding step",
-                metadata: [CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error)]
+                metadata: Log.errorDetail(of: error)
             )
             return nil
         }
@@ -624,8 +624,7 @@ public enum TreeSitterWorker {
                     "the embedder failed; the index skips the file",
                     metadata: [
                         CodeContextTracing.MetadataKey.filePath: .string(filePath),
-                        CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error),
-                    ]
+                    ].merging(Log.errorDetail(of: error)) { existing, _ in existing }
                 )
             }
             return nil

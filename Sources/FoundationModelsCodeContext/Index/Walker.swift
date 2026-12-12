@@ -329,8 +329,8 @@ enum Walker {
         /// - Parameters:
         ///   - relativeComponents: The path components of the entry relative to
         ///     the root.
-        ///   - error: The error of the examination. The log holds only its type
-        ///     and case names, never its description.
+        ///   - error: The error of the examination. The log holds the
+        ///     metadata of `Log.errorDetail(of:)`.
         private mutating func skip(_ relativeComponents: [String], error: any Error) {
             let relativePath = relativeComponents.joined(separator: "/")
             unexaminedPaths.append(relativePath)
@@ -341,8 +341,8 @@ enum Walker {
     /// Logs an entry that the walk skips because it cannot examine it.
     /// - Parameters:
     ///   - relativePath: The path of the entry, relative to the root.
-    ///   - error: The error of the examination. The log holds only its type
-    ///     and case names, never its description.
+    ///   - error: The error of the examination. The log holds the
+    ///     metadata of `Log.errorDetail(of:)`.
     private static func logSkippedEntry(relativePath: String, error: any Error) {
         var metadata = Log.errorDetail(of: error)
         metadata[CodeContextTracing.MetadataKey.filePath] = .string(relativePath)

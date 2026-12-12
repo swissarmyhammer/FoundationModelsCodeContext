@@ -63,8 +63,7 @@ extension LSPIndexWorker {
             message,
             metadata: [
                 CodeContextTracing.MetadataKey.filePath: .string(filePath),
-                CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error),
-            ]
+            ].merging(Log.errorDetail(of: error)) { existing, _ in existing }
         )
     }
 
@@ -79,8 +78,7 @@ extension LSPIndexWorker {
             "the LSP index task stops before the index of a file is complete; the file stays dirty for the next pass",
             metadata: [
                 CodeContextTracing.MetadataKey.filePath: .string(filePath),
-                CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error),
-            ]
+            ].merging(Log.errorDetail(of: error)) { existing, _ in existing }
         )
     }
 }

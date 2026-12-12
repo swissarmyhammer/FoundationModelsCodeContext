@@ -4,7 +4,7 @@ import Testing
 
 /// Smoke tests proving the package scaffold itself is wired correctly:
 /// the target compiles, each logger of `Log` has its label from the
-/// vocabulary, the error metadata of `Log` names an error without its text,
+/// vocabulary, the error metadata of `Log` records an error with its message,
 /// and every `CodeContextError` case constructs.
 struct ScaffoldTests {
     /// Each logger of `Log`, with the label that the vocabulary gives it.
@@ -42,6 +42,7 @@ struct ScaffoldTests {
             metadata.mapValues(\.description) == [
                 CodeContextTracing.MetadataKey.lspServer: Self.metadataServerName,
                 CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error).description,
+                CodeContextTracing.MetadataKey.errorMessage: error.localizedDescription,
                 CodeContextTracing.MetadataKey.errorCase: "notRunning",
             ]
         )
@@ -50,16 +51,17 @@ struct ScaffoldTests {
     /// The JSON-RPC code of the server error in the error detail tests.
     private static let serverErrorCode = -32603
 
-    /// The server message of the error detail tests. The detail must not hold it.
+    /// The server message of the error detail tests. The detail holds it.
     private static let serverErrorMessage = "Could not find a valid TypeScript installation"
 
     @Test
-    func theErrorDetailOfAServerErrorHoldsItsCaseAndItsCodeButNotItsMessage() {
+    func theErrorDetailOfAServerErrorHoldsItsCaseItsCodeAndItsMessage() {
         let error = WireError.serverError(code: Self.serverErrorCode, message: Self.serverErrorMessage)
         let metadata = Log.errorDetail(of: error)
         #expect(
             metadata.mapValues(\.description) == [
                 CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error).description,
+                CodeContextTracing.MetadataKey.errorMessage: error.localizedDescription,
                 CodeContextTracing.MetadataKey.errorCase: "serverError",
                 CodeContextTracing.MetadataKey.lspErrorCode: "\(Self.serverErrorCode)",
             ]
@@ -67,24 +69,26 @@ struct ScaffoldTests {
     }
 
     @Test
-    func theErrorDetailOfAnIdMismatchHoldsItsCase() {
+    func theErrorDetailOfAnIdMismatchHoldsItsCaseAndItsMessage() {
         let error = WireError.idMismatch(expected: 1, actual: 2)
         let metadata = Log.errorDetail(of: error)
         #expect(
             metadata.mapValues(\.description) == [
                 CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error).description,
+                CodeContextTracing.MetadataKey.errorMessage: error.localizedDescription,
                 CodeContextTracing.MetadataKey.errorCase: "idMismatch",
             ]
         )
     }
 
     @Test
-    func theErrorDetailOfAMissingResultHoldsItsCase() {
+    func theErrorDetailOfAMissingResultHoldsItsCaseAndItsMessage() {
         let error = WireError.missingResult
         let metadata = Log.errorDetail(of: error)
         #expect(
             metadata.mapValues(\.description) == [
                 CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error).description,
+                CodeContextTracing.MetadataKey.errorMessage: error.localizedDescription,
                 CodeContextTracing.MetadataKey.errorCase: "missingResult",
             ]
         )

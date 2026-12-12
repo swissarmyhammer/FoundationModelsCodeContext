@@ -20,9 +20,9 @@ enum SourceText {
         /// The file holds bytes that are not UTF-8 text.
         case notUTF8
 
-        /// The read failed for another reason. The value names the type of
-        /// the error (see `Log.errorType(of:)`).
-        case unreadable(errorType: Logger.MetadataValue)
+        /// The read failed for another reason. The value is the log metadata
+        /// of the error (see `Log.errorDetail(of:)`).
+        case unreadable(detail: Logger.Metadata)
     }
 
     /// Reads the file at `fileURL` as UTF-8 text.
@@ -46,10 +46,10 @@ enum SourceText {
     /// Gives the failure that a read error of `Data(contentsOf:)` stands for.
     /// - Parameter error: The error of the read.
     /// - Returns: `.missing` when no file is at the path, else `.unreadable`
-    ///   with the type name of `error`.
+    ///   with the log metadata of `error`.
     private static func failure(of error: any Error) -> ReadFailure {
         guard isMissingFile(error) else {
-            return .unreadable(errorType: Log.errorType(of: error))
+            return .unreadable(detail: Log.errorDetail(of: error))
         }
         return .missing
     }

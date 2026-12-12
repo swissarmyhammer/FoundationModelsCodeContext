@@ -67,6 +67,7 @@ struct CodeContextTracingTests {
         CodeContextTracing.MetadataKey.bytes,
         CodeContextTracing.MetadataKey.filePath,
         CodeContextTracing.MetadataKey.errorType,
+        CodeContextTracing.MetadataKey.errorMessage,
         CodeContextTracing.MetadataKey.language,
         CodeContextTracing.MetadataKey.lspRequest,
         CodeContextTracing.MetadataKey.lspErrorCode,

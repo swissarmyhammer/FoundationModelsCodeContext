@@ -604,9 +604,9 @@ actor LSPDaemon<Connection: LanguageServerConnection> {
 
     /// Increments the consecutive-failure counter and transitions to `.failed`.
     ///
-    /// The full `reason` goes only into `.failed(reason:attempts:)`, for the caller. The log
-    /// record holds only the server name, the attempt number, the request that failed and the
-    /// names and codes of `Log.errorDetail(of:)` for `error`.
+    /// The `reason` goes into `.failed(reason:attempts:)`, for the caller. The log
+    /// record holds the server name, the attempt number, the request that failed and the
+    /// metadata of `Log.errorDetail(of:)` for `error`.
     /// - Parameters:
     ///   - reason: A human-readable description of what failed.
     ///   - error: The error that caused the failure, or `nil` when no error caused it (for
