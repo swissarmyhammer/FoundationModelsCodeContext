@@ -20,8 +20,8 @@ comments:
     - NEEDED beyond the card: the group `code` now states noun symbols and declaredExtraFields for `search code` and `detect projects`, because the Extras group check and toolGuidance now read the contract instead of marks. DOCUMENT_TOO_LARGE handling had no code of its own here; api.respond/subscribe call GraphQLDocumentDoor, covered by a new test (depth 40 gives DOCUMENT_TOO_LARGE).
     - next: /review
   timestamp: 2026-12-12T13:58:06.804660+00:00
-position_column: doing
-position_ordinal: '8180'
+position_column: done
+position_ordinal: ffc680
 title: Remove the per-field gate and defenses against the tool's own caller
 ---
 Coordinator (swissarmyhammer-4e) 2026-12-12, user's words: tools run IN PROCESS; no protection from rogue network calls; find and eliminate 'fake security' code. A rule sees a whole `sah` GraphQL call as ONE session lifecycle event; REMOVED in every package: the per-field gate, field marks, CodeContextGraph.executableSchema as far as it feeds the gate, DOCUMENT_TOO_LARGE handling, any refusal of an unknown caller.
