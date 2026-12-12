@@ -130,7 +130,19 @@ internal enum ParameterGuide {
     /// The description of `paths` in `get blastradius`: the `paths` of the
     /// `blastRadius` query of the `codeContext` endpoint.
     static let blastRadiusPaths =
-        "The files that change: paths relative to the workspace root, or absolute in it, or globs. Give `paths` or `scope`."
+        "The files that change, as a list, or one string: paths relative to the workspace root, or absolute in it, or globs. Give `paths` or `scope`."
+
+    /// The description of `languages` in `grep code`: the `languages` of the
+    /// `grep` field of the `codeContext` endpoint, which takes one value as a
+    /// list of one.
+    static let grepLanguages =
+        "The file extensions of the languages to search, as a list, or one string, with no dot, for example swift. If you give no extension, the operation searches all the languages."
+
+    /// The description of `only` in `get code_actions`: the `only` of the
+    /// `codeActions` query of the `codeContext` endpoint, which takes one
+    /// value as a list of one.
+    static let codeActionKinds =
+        "The kinds of code action to keep, as a list, or one string, for example quickfix or refactor. If you give no kind, the operation gives all the kinds."
 
     /// The description of `file` in `query ast`: the `path` of the `queryAst`
     /// query of the `codeContext` endpoint.

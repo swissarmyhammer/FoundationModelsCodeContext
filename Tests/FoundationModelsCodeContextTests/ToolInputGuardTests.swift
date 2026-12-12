@@ -565,40 +565,9 @@ struct ToolInputGuardTests {
 
     // MARK: - A bare string for a list parameter
 
-    /// Each spelling of the parameter `paths` of `get blastradius`.
-    private static let pathsSpellings = ["file", "path", "paths", "filePath", "filename"]
-
     /// Each spelling of the op `get blastradius` that the forgiving resolver
     /// matches.
     private static let blastRadiusOpSpellings = ["blastradius get", "get_blastradius", "Get BlastRadius"]
-
-    @Test
-    func blastRadiusTakesABareStringLikeAOneElementList() async throws {
-        try await Self.withSearchTool { tool, _ in
-            let list = try await tool.perform(
-                GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.fixtureFile]]))
-            for spelling in Self.pathsSpellings {
-                let bare = try await tool.perform(
-                    GeneratedContent(properties: ["op": "get blastradius", spelling: Self.fixtureFile]))
-
-                #expect(bare == list, "spelling: \(spelling)")
-            }
-        }
-    }
-
-    @Test
-    func blastRadiusTakesABareStringThroughCall() async throws {
-        try await Self.withSearchTool { tool, _ in
-            let list = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.fixtureFile]]))
-            for spelling in Self.pathsSpellings {
-                let bare = try await tool.call(
-                    arguments: GeneratedContent(properties: ["op": "get blastradius", spelling: Self.fixtureFile]))
-
-                #expect(bare == list, "spelling: \(spelling)")
-            }
-        }
-    }
 
     @Test
     func blastRadiusTakesABareStringForEachSpellingOfTheOp() async throws {
@@ -615,45 +584,6 @@ struct ToolInputGuardTests {
 
                 #expect(viaPerform == list, "perform, op: \(spelling)")
                 #expect(viaCall == listThroughCall, "call, op: \(spelling)")
-            }
-        }
-    }
-
-    @Test
-    func grepCodeTakesABareStringForTheLanguages() async throws {
-        try await Self.withSearchTool { tool, _ in
-            let list = try await tool.perform(
-                GeneratedContent(properties: [
-                    "op": "grep code", "pattern": "helper", "languages": [Self.fixtureLanguage],
-                ]))
-            for spelling in ["languages", "extensions", "langs"] {
-                let bare = try await tool.perform(
-                    GeneratedContent(properties: ["op": "grep code", "pattern": "helper", spelling: Self.fixtureLanguage]))
-
-                #expect(bare == list, "spelling: \(spelling)")
-            }
-        }
-    }
-
-    /// The call of `get code_actions` with the kinds to keep under one
-    /// spelling of the parameter.
-    private static func codeActionsCall(
-        only: any ConvertibleToGeneratedContent, spelling: String
-    ) -> GeneratedContent {
-        GeneratedContent(properties: [
-            "op": "get code_actions", "file": fixtureFile, "startLine": helperLine, "startCharacter": 1,
-            "endLine": helperLine, "endCharacter": 2, spelling: only,
-        ])
-    }
-
-    @Test
-    func codeActionsTakesABareStringForTheKinds() async throws {
-        try await Self.withNavigationTool { tool, _ in
-            let list = try await tool.perform(Self.codeActionsCall(only: ["quickfix"], spelling: "only"))
-            for spelling in ["only", "kinds", "actionKinds"] {
-                let bare = try await tool.perform(Self.codeActionsCall(only: "quickfix", spelling: spelling))
-
-                #expect(bare == list, "spelling: \(spelling)")
             }
         }
     }

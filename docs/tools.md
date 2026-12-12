@@ -187,7 +187,7 @@ is the name or an alias of a parameter of its operation:
 
 - `file` has the alias `path`, and `character` has the alias `column`, as the
   place arguments of the endpoint are named.
-- `get blastradius` takes `paths`, a list (the aliases `file`, `path`,
+- `get blastradius` takes `paths`, a list or one string (the aliases `file`, `path`,
   `filePath` and `filename`), `symbol`, `scope` and `maxHops`. `scope` is
   `working`, or a commit or a `<from>..<to>` range (the aliases `sha`, `ref`,
   `commit`, `revision` and `range` name the same parameter). `paths` and

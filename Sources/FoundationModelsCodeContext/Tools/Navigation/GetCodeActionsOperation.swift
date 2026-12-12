@@ -49,10 +49,7 @@ internal struct GetCodeActionsOperation {
     var endCharacter: Int
 
     /// The kinds of code action to keep, or `nil` for all the kinds.
-    @Guide(
-        description:
-            "The kinds of code action to keep, for example quickfix or refactor. If you give no kind, the operation gives all the kinds."
-    )
+    @Guide(description: ParameterGuide.codeActionKinds)
     @OperationParam(aliases: ["kinds", "actionKinds"])
     var only: [String]?
 }

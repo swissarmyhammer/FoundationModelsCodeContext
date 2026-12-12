@@ -23,10 +23,7 @@ internal struct GrepCodeOperation {
     var pattern: String
 
     /// The languages to search, or `nil` for all the languages.
-    @Guide(
-        description:
-            "The file extensions of the languages to search, with no dot, for example swift. If you give no extension, the operation searches all the languages."
-    )
+    @Guide(description: ParameterGuide.grepLanguages)
     @OperationParam(aliases: ["extensions", "langs"])
     var languages: [String]?
 
