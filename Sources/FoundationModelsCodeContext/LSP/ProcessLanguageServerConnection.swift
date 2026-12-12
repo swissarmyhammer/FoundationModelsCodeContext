@@ -940,7 +940,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
     /// The record tells where a lost response went: a server that does not run, a reader loop
     /// that stopped or never started, or a loop that read no frame since the request. It holds
     /// the server name, the pid, the method name, the request id, whether the server runs, and
-    /// the phase and the byte and frame counts of the reader loop..
+    /// the phase and the byte and frame counts of the reader loop.
     /// - Parameters:
     ///   - id: The JSON-RPC id of the request that timed out.
     ///   - method: The JSON-RPC method name of the request.
@@ -1223,7 +1223,7 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
 
     /// Writes the one `.error` record to `Log.lspWire` for a bad frame header.
     ///
-    /// The record holds the server name, the direction, the error type and the error case.
+    /// The record holds the server name, the direction, and the error type, case and message.
     /// - Parameters:
     ///   - error: The framing error of the decoder.
     ///   - serverName: The command name of the language server.
@@ -1233,9 +1233,8 @@ public actor ProcessLanguageServerConnection: LanguageServerConnection {
             metadata: [
                 CodeContextTracing.MetadataKey.lspServer: .string(serverName),
                 CodeContextTracing.MetadataKey.lspDirection: .string(WireDirection.fromServer.rawValue),
-                CodeContextTracing.MetadataKey.errorType: Log.errorType(of: error),
                 CodeContextTracing.MetadataKey.errorCase: .string(String(describing: error)),
-            ]
+            ].merging(Log.errorDetail(of: error)) { existing, _ in existing }
         )
     }
 
