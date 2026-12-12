@@ -45,6 +45,7 @@ extension CodeContextGraphResolver {
     func searchSymbols(
         context _: CodeContextGraphContext, arguments: CodeContextGraphSearchSymbolsArguments
     ) async throws -> Page<CodeContextGraphSymbol> {
+        try CodeContextGraphPaging.requireCount(arguments.maxResults)
         let query = try SearchQuery(parsing: arguments.query, timeZone: .current)
         let filter = try arguments.filterWithKind.map { text in try SearchQuery(parsing: text, timeZone: .current) }
         let operating = operating

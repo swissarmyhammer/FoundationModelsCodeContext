@@ -143,7 +143,7 @@ internal enum ParameterGuide {
 
     /// The description of `symbol` in `get callgraph` and `get blastradius`.
     static let graphSymbol =
-        "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. For `get blastradius`: the name of a symbol inside the one path of `paths`."
+        "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers, whose file is a path relative to the workspace root, or absolute in it. For `get blastradius`: the name of a symbol inside the one path of `paths`."
 }
 
 /// The result of `ToolSupport.parseChoice(_:choices:parameter:)`.

@@ -34,7 +34,7 @@ internal struct GrepCodeOperation {
     /// The glob that a file path must match, or `nil` for all the files.
     @Guide(
         description:
-            "A POSIX glob that the path of a file must match, for example `*.swift`. If you give no glob, the operation searches all the files."
+            "A POSIX glob that the path of a file must match, for example `*.swift`, relative to the workspace root, or absolute in it. If you give no glob, the operation searches all the files."
     )
     @OperationParam(aliases: ["glob", "include"])
     var filePattern: String?
@@ -47,7 +47,10 @@ internal struct GrepCodeOperation {
 
 extension GrepCodeOperation {
     /// Calls `grepCode(pattern:languages:filePattern:maxResults:)`. A
-    /// `maxResults` below 1 gives `INVALID_PAGE_SIZE` before the engine call.
+    /// `maxResults` below 1 gives `INVALID_PAGE_SIZE` before the engine call,
+    /// and a glob is read as the endpoint reads each path
+    /// (`CodeContextToolContext.sessionPath(of:)`): a glob that is not in the
+    /// session folder gives `INVALID_PATH`.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
@@ -58,7 +61,7 @@ extension GrepCodeOperation {
             return try await context.operating.grepCode(
                 pattern: pattern,
                 languages: languages ?? CodeContextDefaults.grepLanguages,
-                filePattern: filePattern,
+                filePattern: try filePattern.map { glob in try context.sessionPath(of: glob) },
                 maxResults: maxResults ?? CodeContextDefaults.maxQueryResults
             )
         }

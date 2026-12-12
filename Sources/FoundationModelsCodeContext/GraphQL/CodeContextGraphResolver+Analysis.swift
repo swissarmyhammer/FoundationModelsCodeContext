@@ -85,16 +85,19 @@ extension CodeContextGraphResolver {
     /// - Parameter arguments: The pattern, the filters and the page.
     /// - Returns: One page of the matches, with the count of each match.
     /// - Throws: `CodeContextGraphError.invalidPattern` for a pattern that
-    ///   does not compile, `PageError` for a size below 1 or a text that is
-    ///   not a cursor of the list, and the error of the operation.
+    ///   does not compile, `CodeContextGraphError.invalidPath` for a glob that
+    ///   is not a path in the session folder, `PageError` for a size below 1
+    ///   or a text that is not a cursor of the list, and the error of the
+    ///   operation.
     func grep(
         context _: CodeContextGraphContext, arguments: CodeContextGraphGrepArguments
     ) async throws -> Page<CodeContextGraphGrepMatch> {
+        let glob = try arguments.glob.map { glob in try root.sessionPath(of: glob) }
         let result: GrepCodeResult
         do {
             result = try await operating.grepCode(
                 pattern: arguments.pattern, languages: arguments.languages ?? CodeContextDefaults.grepLanguages,
-                filePattern: arguments.glob, maxResults: Self.allMatches)
+                filePattern: glob, maxResults: Self.allMatches)
         } catch CodeContextError.pattern {
             throw CodeContextGraphError.invalidPattern(arguments.pattern)
         }

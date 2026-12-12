@@ -79,16 +79,25 @@ internal enum ToolCoordinates {
     }
 
     /// Converts a `<file>:<line>:<column>` locator with 1-based numbers to the
-    /// same locator with 0-based numbers.
+    /// same locator with 0-based numbers, and its file to the path relative
+    /// to the session folder, as the endpoint reads each path
+    /// (`WorkspaceRoot.sessionPath(of:)`).
     ///
-    /// - Parameter locator: A locator, or a symbol name.
-    /// - Returns: The locator with 0-based numbers, or `locator` unchanged when
-    ///   it is a symbol name.
-    static func zeroBased(locator: String) -> String {
+    /// - Parameters:
+    ///   - locator: A locator, or a symbol name.
+    ///   - root: The session folder, which reads the path of the locator.
+    /// - Returns: The locator with 0-based numbers and a relative file, or
+    ///   `locator` unchanged when it is a symbol name.
+    /// - Throws: `CodeContextGraphError.invalidPath` when the file of the
+    ///   locator is not a path in the session folder.
+    static func zeroBased(
+        locator: String, in root: WorkspaceRoot
+    ) throws(CodeContextGraphError) -> String {
         guard let parsed = SymbolLocator.parse(identifier: locator) else {
             return locator
         }
-        return "\(parsed.filePath):\(zeroBased(line: parsed.line)):\(zeroBased(character: parsed.column) ?? 0)"
+        let path = try root.sessionPath(of: parsed.filePath)
+        return "\(path):\(zeroBased(line: parsed.line)):\(zeroBased(character: parsed.column) ?? 0)"
     }
 
     /// The note for a line that is not a 1-based line.

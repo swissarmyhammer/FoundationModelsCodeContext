@@ -38,6 +38,9 @@ struct ToolInputGuardTests {
     /// The line of `helper()` in the fixture.
     private static let helperLine = 7
 
+    /// The 1-based column of `helper` on its line in the fixture.
+    private static let helperColumn = 6
+
     /// The language of the fixture.
     private static let fixtureLanguage = "swift"
 
@@ -255,6 +258,16 @@ struct ToolInputGuardTests {
         }
     }
 
+    @Test(arguments: ToolInputGuardTests.countsBelowOne)
+    func theEndpointGivesInvalidPageSizeForAMaximumBelowOne(count: Int) async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let response = try await CodeContextGraphTests.run(
+                "{ searchSymbols(query: \"greet\", maxResults: \(count)) { items { name } } }", on: graph)
+
+            #expect(try CodeContextGraphTests.codes(of: response) == [Self.invalidPageSize])
+        }
+    }
+
     // MARK: - A path in the tools and in the endpoint
 
     @Test
@@ -418,6 +431,154 @@ struct ToolInputGuardTests {
             let content = GeneratedContent(properties: ["op": "get diagnostics", "scope": "file", "file": Self.outsidePath])
 
             try await Self.expectCode(Self.invalidPath, of: content, on: tool)
+        }
+    }
+
+    // MARK: - A path inside another parameter
+
+    /// The locator of `helper` in the fixture, with a file as given.
+    private static func helperLocator(file: String) -> String {
+        "\(file):\(helperLine):\(helperColumn)"
+    }
+
+    @Test
+    func callgraphReadsAnAbsolutePathOfTheLocatorLikeARelativePath() async throws {
+        try await Self.withSearchTool { tool, context in
+            let relative = try await tool.perform(
+                GeneratedContent(properties: [
+                    "op": "get callgraph", "symbol": Self.helperLocator(file: Self.fixtureFile),
+                ]))
+            let absolute = try await tool.perform(
+                GeneratedContent(properties: [
+                    "op": "get callgraph", "symbol": Self.helperLocator(file: Self.absoluteFixturePath(of: context)),
+                ]))
+
+            #expect(relative.contains("\"name\":\"helper\""), "output: \(relative)")
+            #expect(absolute == relative)
+        }
+    }
+
+    @Test
+    func callgraphGivesInvalidPathForALocatorOutsideTheFolder() async throws {
+        try await Self.withSearchTool { tool, _ in
+            let content = GeneratedContent(properties: [
+                "op": "get callgraph", "symbol": Self.helperLocator(file: Self.outsidePath),
+            ])
+
+            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
+        }
+    }
+
+    @Test
+    func grepCodeReadsAnAbsoluteGlobInTheFolderLikeARelativeGlob() async throws {
+        try await Self.withSearchTool { tool, context in
+            let relative = try await tool.perform(
+                GeneratedContent(properties: ["op": "grep code", "pattern": "helper", "glob": "*.swift"]))
+            let absolute = try await tool.perform(
+                GeneratedContent(properties: [
+                    "op": "grep code", "pattern": "helper",
+                    "glob": context.rootDirectory.appendingPathComponent("*.swift").path,
+                ]))
+
+            #expect(relative.contains(Self.fixtureFile), "output: \(relative)")
+            #expect(absolute == relative)
+        }
+    }
+
+    @Test
+    func grepCodeGivesInvalidPathForAGlobOutsideTheFolderInTheTool() async throws {
+        try await Self.withSearchTool { tool, _ in
+            let content = GeneratedContent(properties: [
+                "op": "grep code", "pattern": "helper", "glob": "/no/such/folder/*.swift",
+            ])
+
+            try await Self.expectCode(Self.invalidPath, of: content, on: tool)
+        }
+    }
+
+    @Test
+    func grepGivesInvalidPathForAGlobOutsideTheFolderInTheEndpoint() async throws {
+        try await CodeContextGraphTests.withGraph { graph, _ in
+            let response = try await CodeContextGraphTests.run(
+                "{ grep(pattern: \"helper\", glob: \"/no/such/folder/*.swift\") { items { path } } }", on: graph)
+
+            #expect(try CodeContextGraphTests.codes(of: response) == [Self.invalidPath])
+        }
+    }
+
+    @Test
+    func grepReadsAnAbsoluteGlobInTheFolderLikeARelativeGlobInTheEndpoint() async throws {
+        try await CodeContextGraphTests.withGraph { graph, context in
+            let absolute = context.rootDirectory.appendingPathComponent("*.swift").path
+            let relative = try await CodeContextGraphTests.data(
+                of: "{ grep(pattern: \"helper\", glob: \"*.swift\") { items { path line } } }", on: graph)
+            let answered = try await CodeContextGraphTests.data(
+                of: "{ grep(pattern: \"helper\", glob: \"\(absolute)\") { items { path line } } }", on: graph)
+
+            #expect(NSDictionary(dictionary: answered).isEqual(to: relative))
+        }
+    }
+
+    @Test
+    func findDuplicatesReadsAnAbsolutePathInTheFolderLikeARelativePath() async throws {
+        try await Self.withSearchTool { tool, context in
+            let relative = try await tool.perform(
+                GeneratedContent(properties: ["op": "find duplicates", "file": Self.fixtureFile]))
+            let absolute = try await tool.perform(
+                GeneratedContent(properties: ["op": "find duplicates", "file": Self.absoluteFixturePath(of: context)]))
+
+            #expect(absolute == relative)
+        }
+    }
+
+    /// The call of `get code_actions` over the first characters of `helper`.
+    private static func codeActionsCall(file: String) -> GeneratedContent {
+        GeneratedContent(properties: [
+            "op": "get code_actions", "file": file, "startLine": helperLine, "startCharacter": 1,
+            "endLine": helperLine, "endCharacter": 2,
+        ])
+    }
+
+    @Test
+    func codeActionsReadsAnAbsolutePathInTheFolderLikeARelativePath() async throws {
+        try await Self.withNavigationTool { tool, context in
+            let relative = try await tool.perform(Self.codeActionsCall(file: Self.fixtureFile))
+            let absolute = try await tool.perform(Self.codeActionsCall(file: Self.absoluteFixturePath(of: context)))
+
+            #expect(absolute == relative)
+        }
+    }
+
+    @Test
+    func diagnosticsOfAFileReadsAnAbsolutePathInTheFolderLikeARelativePath() async throws {
+        try await Self.withNavigationTool { tool, context in
+            let relative = try await tool.perform(
+                GeneratedContent(properties: ["op": "get diagnostics", "scope": "file", "file": Self.fixtureFile]))
+            let absolute = try await tool.perform(
+                GeneratedContent(properties: [
+                    "op": "get diagnostics", "scope": "file", "file": Self.absoluteFixturePath(of: context),
+                ]))
+
+            #expect(absolute == relative)
+        }
+    }
+
+    // MARK: - A bare string for the paths of get blastradius
+
+    @Test
+    func blastRadiusTakesABareStringLikeAOneElementList() async throws {
+        try await CodeContextGraphTests.withGraph { graph, context in
+            let fused = try ToolTest.fusing(markSet: ToolTest.searchMarkSet)(CodeContextToolContext(operating: context))
+            let tool = CodeContextGroupTool(operationTool: fused, graph: graph)
+            let list = try await tool.perform(
+                GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.fixtureFile]]))
+            let spellings = ["file", "path", "paths", "filePath", "filename"]
+            for spelling in spellings {
+                let bare = try await tool.perform(
+                    GeneratedContent(properties: ["op": "get blastradius", spelling: Self.fixtureFile]))
+
+                #expect(bare == list, "spelling: \(spelling)")
+            }
         }
     }
 

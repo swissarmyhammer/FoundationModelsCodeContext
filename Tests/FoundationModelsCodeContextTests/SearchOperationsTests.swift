@@ -39,7 +39,7 @@ struct SearchOperationsTests {
 
     /// The shared description of the `symbol` parameter.
     private static let symbolDescription =
-        "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers. "
+        "For `get callgraph`: a symbol name, or a `<file>:<line>:<column>` locator with 1-based numbers, whose file is a path relative to the workspace root, or absolute in it. "
         + "For `get blastradius`: the name of a symbol inside the one path of `paths`."
 
     /// The shared description of the `file` parameter.

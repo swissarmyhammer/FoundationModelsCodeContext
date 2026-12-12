@@ -73,6 +73,32 @@ comments:
     - note for review: workspace_symbol cap behaviour is tested on `SearchWorkspaceSymbolOperation.capped` with synthetic symbols, because no fake server answers workspace/symbol in the tool fixture.
     - next: /review (no commit made, tree uncommitted)
   timestamp: 2026-12-12T13:16:32.972483+00:00
+- actor: claude-code
+  id: 01m9n6yg9n52826tgayjy87tgs
+  text: |-
+    ### finish iteration 2 — findings
+    - implement: changed
+    - test: green — swift test 1490 passed, 129 suites
+    - commit: 5dbb86b
+    - review (reading): findings — 5 below
+
+    ## Review Findings (2026-12-12, reading review of 5dbb86b)
+    - [x] `get callgraph` locator path skips the shared path rule: GetCallgraphOperation.execute (47-56) and ToolCoordinates.zeroBased(locator:) (86-91) pass `parsed.filePath` unchanged. Parse with SymbolLocator.parse, run filePath through context.sessionPath(of:), let INVALID_PATH come back. Tests in ToolInputGuardTests: absolute in-folder locator equals relative; outside-root gives INVALID_PATH. Check every other op that takes a path inside another parameter (locators, globs) for the same cause.
+    - [x] Endpoint `searchSymbols(maxResults:)` has no `requireCount` (CodeContextGraphResolver+Search.swift ~44-62): call CodeContextGraphPaging.requireCount first; endpoint test over counts below 1 gives INVALID_PAGE_SIZE. Audit every endpoint field with a count for the same cause.
+    - [x] No test sends a bare string to `get blastradius` (`file`/`path`) — SearchOperationsTests were rewritten to lists. Add tests: `"file": "<fixture>"` and `"path": "<fixture>"` equal `"paths": [fixture]`; if decoding fails, accept a single string as a one-element list.
+    - [x] `get blastradius` @Operation description and execute doc comment still describe the old single `file`; reword to `paths` (one or more paths or globs; `symbol` only with exactly one non-glob path), matching ParameterGuide.blastRadiusPaths; check docs/tools.md.
+    - [x] Add absolute-in-folder-equals-relative tests for find duplicates (`file`), get code_actions (`file`) and get diagnostics (scope `file`) in ToolInputGuardTests.
+  timestamp: 2026-12-12T13:26:45.813532+00:00
+- actor: claude-code
+  id: 01m9n7jvw0k4egdj9zc5fy1trv
+  text: |-
+    ### implement — changed
+    - evidence: swift test fresh: 1501 tests, 129 suites, 0 failures; only the allowed mlx-swift_Cmlx "missing creator" warning. All 5 findings of the newest Review Findings comment ticked.
+    - cause removed across operations: (1) path inside another param: `ToolCoordinates.zeroBased(locator:in:)` now reads the locator file with `WorkspaceRoot.sessionPath(of:)` (get callgraph); the `grep code` glob (`filePattern`) and the endpoint `grep(glob:)` read through the same rule (INVALID_PATH). Other glob/path holders (blastradius paths, diagnostics scope file, query ast, find duplicates, code_actions, position ops, list symbol) already used the rule. (2) endpoint counts: `searchSymbols(maxResults:)` calls `requireCount` first; audited topK, maxPerChunk, first (paging) all checked; depth/maxHops are clamped by the engine, minChunkBytes is a floor, not a cap. (3) bare string for blastradius `paths` (and file/path/filePath/filename): upstream `@Operation` cannot take a custom type, so `GetBlastradiusOperation.wrappingBarePaths(in:)` wraps a text into a one-element list, applied in `CodeContextGroupTool.call`/`perform` (only for op get blastradius). (4) descriptions/docs reworded to `paths`; docs/tools.md and ARCHITECTURE.md updated; guides for the callgraph locator and the grep glob say relative or absolute.
+    - tests (ToolInputGuardTests): callgraph absolute==relative and outside INVALID_PATH; grep glob tool and endpoint absolute==relative and outside INVALID_PATH; endpoint searchSymbols maxResults -1/0; bare string for each paths spelling == list; absolute==relative for find duplicates, get code_actions, get diagnostics scope file. RED seen for callgraph, grep and bare-string tests before the code; endpoint searchSymbols test already passed before (the page size check inside the search caught it), the explicit requireCount is now first.
+    - note: schema/golden unchanged (endpoint descriptions not touched). Tree uncommitted.
+    - next: /review
+  timestamp: 2026-12-12T13:37:53.024760+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW

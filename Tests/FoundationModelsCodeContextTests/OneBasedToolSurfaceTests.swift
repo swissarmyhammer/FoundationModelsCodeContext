@@ -189,16 +189,17 @@ struct OneBasedToolSurfaceTests {
     }
 
     @Test
-    func theCoordinatesConvertAtTheBoundary() {
+    func theCoordinatesConvertAtTheBoundary() throws {
+        let root = WorkspaceRoot(URL(fileURLWithPath: "/workspace"))
         #expect(ToolCoordinates.zeroBased(line: 1) == 0)
         #expect(ToolCoordinates.zeroBased(line: 7) == 6)
         #expect(ToolCoordinates.zeroBased(line: 0) == 0)
         #expect(ToolCoordinates.zeroBased(character: nil) == nil)
         #expect(ToolCoordinates.zeroBased(character: 0) == nil)
         #expect(ToolCoordinates.zeroBased(character: 1) == 0)
-        #expect(ToolCoordinates.zeroBased(locator: "a/b.py:4:5") == "a/b.py:3:4")
-        #expect(ToolCoordinates.zeroBased(locator: "a/b.py:0:0") == "a/b.py:0:0")
-        #expect(ToolCoordinates.zeroBased(locator: "helper") == "helper")
+        #expect(try ToolCoordinates.zeroBased(locator: "a/b.py:4:5", in: root) == "a/b.py:3:4")
+        #expect(try ToolCoordinates.zeroBased(locator: "a/b.py:0:0", in: root) == "a/b.py:0:0")
+        #expect(try ToolCoordinates.zeroBased(locator: "helper", in: root) == "helper")
     }
 
     @Test

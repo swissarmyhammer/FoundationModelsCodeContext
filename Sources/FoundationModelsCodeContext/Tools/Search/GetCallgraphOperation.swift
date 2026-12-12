@@ -40,7 +40,9 @@ extension GetCallgraphOperation {
     /// Calls `callGraph(of:direction:maxDepth:)`.
     ///
     /// The model gives a locator from 1; `ToolCoordinates` converts it to the
-    /// 0-based locator of the engine.
+    /// 0-based locator of the engine, and reads its file as the endpoint reads
+    /// each path: a file that is not in the session folder gives
+    /// `INVALID_PATH`.
     ///
     /// - Parameter context: The tool context.
     /// - Returns: The engine result, or a corrective message.
@@ -49,7 +51,7 @@ extension GetCallgraphOperation {
         let parse = ToolSupport.parseOptionalChoice(direction, choices: Self.directionChoices, parameter: "direction")
         return try await ToolSupport.outcome(after: parse) { walkDirection in
             try await context.operating.callGraph(
-                of: ToolCoordinates.zeroBased(locator: symbol),
+                of: ToolCoordinates.zeroBased(locator: symbol, in: context.root),
                 direction: walkDirection ?? CodeContextDefaults.callGraphDirection,
                 maxDepth: maxDepth ?? CodeContextDefaults.callGraphMaxDepth
             )

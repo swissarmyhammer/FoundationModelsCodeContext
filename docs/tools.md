@@ -199,11 +199,19 @@ is the name or an alias of a parameter of its operation:
   relative path with `..` give `INVALID_PATH`. This holds for each operation
   that takes a file: the position operations, `list symbol`, `get code_actions`,
   `get diagnostics` with the scope `file`, `query ast`, `find duplicates` and
-  `get blastradius`.
+  `get blastradius`. The same holds for a path inside another parameter: the
+  file of a `get callgraph` locator (`<file>:<line>:<column>`) and the glob of
+  `grep code` (`glob` of the field `grep`), also each glob of `paths` and of
+  the scope `file`.
+- A bare text for `paths` of `get blastradius` is a list of one path
+  (`GetBlastradiusOperation.wrappingBarePaths(in:)`, applied by the group
+  tool), as a GraphQL list argument takes one value.
 - A count that the model sends (`maxResults`, `first`, `topK`, `maxPerChunk`)
   must be 1 or more, else the answer is `INVALID_PAGE_SIZE`, before the count
   reaches the engine. The check is `CodeContextGraphPaging.requireCount(_:)`,
-  and the endpoint makes the same check.
+  and the endpoint makes the same check for each count that is a size or a
+  cap: `first`, `maxResults` of `searchSymbols`, `topK` and `maxPerChunk`.
+  `depth` and `maxHops` are not caps of a list: the engine clamps them.
 - `first` and `maxResults` of `find duplicates` count pairs of near copies,
   each pair one time (`FindDuplicatesOperation.pairs(of:)`), as `first` of the
   field `findDuplicates` does. The tool groups the kept pairs by their source

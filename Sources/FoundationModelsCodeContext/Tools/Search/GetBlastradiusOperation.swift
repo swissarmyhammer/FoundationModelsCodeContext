@@ -4,8 +4,9 @@ import Operations
 /// The `get blastradius` operation, a field of the group `code`.
 ///
 /// It finds the symbols and the files that a change can affect. The change is
-/// one file or one symbol of that file, the files of a glob, each file that
-/// the working tree changes, or the files that a commit changes. The
+/// one or more paths or globs (one symbol of the file only for exactly one
+/// path that is not a glob), each file that the working tree changes, or the
+/// files that a commit changes. The
 /// `blastRadius` query of the `codeContext` endpoint takes the same
 /// parameters and runs the same call.
 @Generable
@@ -13,7 +14,7 @@ import Operations
     verb: "get",
     noun: "blastradius",
     description:
-        "Find the symbols and the files that a change can affect. Give the files that change (`file`: one file, or one symbol of that file, or a glob), or a scope: `working` (each file that the working tree changes), or a commit or a `<from>..<to>` range.",
+        "Find the symbols and the files that a change can affect. Give the files that change (`paths`: one or more paths or globs; `symbol` only with exactly one path that is not a glob), or a scope: `working` (each file that the working tree changes), or a commit or a `<from>..<to>` range.",
     isReadOnly: true,
     exposure: .graphQL
 )
@@ -66,9 +67,9 @@ extension GetBlastradiusOperation {
         }
     }
 
-    /// Calls `blastRadius(file:symbol:maxHops:)` for one file,
-    /// `blastRadius(paths:maxHops:)` for a glob, or
-    /// `blastRadius(scope:maxHops:)` for the working tree or a commit.
+    /// Calls `blastRadius(file:symbol:maxHops:)` for exactly one path that is
+    /// not a glob, `blastRadius(paths:maxHops:)` for several paths or a glob,
+    /// or `blastRadius(scope:maxHops:)` for the working tree or a commit.
     ///
     /// `paths` and `scope` are the `paths` and the `scope` of the endpoint,
     /// and the same rule reads them (`CodeContextGraphBlastRadiusTarget`),
@@ -107,5 +108,54 @@ extension GetBlastradiusOperation {
             return .corrective(problem.message)
         }
         return .coded(error)
+    }
+}
+
+extension GetBlastradiusOperation {
+    /// Each spelling of the parameter `paths`, as `normalizedSpelling(_:)`
+    /// reads it: the name and the aliases of the parameter.
+    private static let pathsSpellings: Set<String> = ["paths", "file", "path", "filepath", "filename"]
+
+    /// Gives a payload in which a bare text for `paths` is a list of one
+    /// path. The parameter is a list, and a model that has one path often
+    /// sends it as a text, so the decoding of the operation would refuse it.
+    ///
+    /// - Parameter arguments: The payload of a call.
+    /// - Returns: For a call of `get blastradius`, the payload that the
+    ///   operation decodes: each spelling of `paths` that holds a text holds
+    ///   a list of that text. Any other payload stays as it is.
+    static func wrappingBarePaths(in arguments: GeneratedContent) -> GeneratedContent {
+        let payload = ParameterReader.payload(of: arguments)
+        guard case .structure(let properties, let orderedKeys) = payload.kind, namesThisOperation(properties) else {
+            return arguments
+        }
+        let pairs = orderedKeys.compactMap { key in properties[key].map { value in (key, wrapped(value, forKey: key)) } }
+        return GeneratedContent(properties: pairs, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Whether the `op` of a payload names this operation, in the order of
+    /// the verb and the noun or the reverse, as the resolver forgives it.
+    private static func namesThisOperation(_ properties: [String: GeneratedContent]) -> Bool {
+        let named = properties.first { key, _ in normalizedSpelling(key) == "op" }
+        guard let name = try? named?.value.value(String.self) else {
+            return false
+        }
+        let spelling = normalizedSpelling(name)
+        return [verb + noun, noun + verb].contains(spelling)
+    }
+
+    /// Gives the value of one field, as a list when the field spells `paths`
+    /// and holds a text.
+    private static func wrapped(_ value: GeneratedContent, forKey key: String) -> GeneratedContent {
+        guard pathsSpellings.contains(normalizedSpelling(key)), case .string = value.kind else {
+            return value
+        }
+        return GeneratedContent(elements: [value])
+    }
+
+    /// The key as the resolver compares it: lowercase letters and digits
+    /// only.
+    private static func normalizedSpelling(_ key: String) -> String {
+        String(key.lowercased().filter { character in character.isLetter || character.isNumber })
     }
 }
