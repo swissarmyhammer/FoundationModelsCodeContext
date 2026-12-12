@@ -8,7 +8,8 @@ import Operations
 /// has one value often sends it bare. An operation whose parameter is a list
 /// of texts decodes the text or the list itself (`strings(in:forProperty:)`),
 /// not the tool that hosts it, thus each `OperationTool` that hosts the
-/// operation, through `call(arguments:)` or `perform(_:)`, takes both shapes.
+/// operation takes both shapes through `perform(_:)`. (`call(arguments:)`
+/// refuses these operations as GraphQL only, whatever the payload.)
 ///
 /// `@Generable` synthesizes a decoding that reads a list only as a list, so
 /// the operations that have such a parameter conform to `Generable` by hand,

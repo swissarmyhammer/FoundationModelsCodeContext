@@ -8,9 +8,11 @@ import Testing
 /// Tests the parameters that are lists on the `codeContext` endpoint (`paths`
 /// of `get blastradius`, `languages` of `grep code`, `only` of
 /// `get code_actions`): each takes a list, or one text as a list of one, in
-/// each tool that hosts its operation, through `call(arguments:)` and
-/// `perform(_:)`, and a value of another type gives the corrective of a
-/// payload that does not decode.
+/// each tool that hosts its operation, through `perform(_:)`, and a value of
+/// another type gives the corrective of a payload that does not decode.
+/// `call(arguments:)` refuses each of these operations as GraphQL only,
+/// whatever the payload, thus the decoding is covered through `perform(_:)`
+/// and through the direct `init(_:)` of the operations.
 struct ToolListParameterTests {
     // MARK: - Constants
 
@@ -211,24 +213,7 @@ struct ToolListParameterTests {
         }
     }
 
-    // MARK: - A text or a list, through call
-
-    @Test(arguments: ListOperation.allCases)
-    func callGivesTheSameAnswerForATextAndAListAndEachWrongType(operation: ListOperation) async throws {
-        try await Self.withTool(of: operation) { tool in
-            let list = try await tool.call(
-                arguments: operation.payload(spelling: operation.parameter, value: [operation.text].generatedContent))
-            var values = [operation.text.generatedContent] + Self.wrongTypes.map(\.value)
-            values.append(GeneratedContent(kind: .null))
-            for spelling in operation.spellings {
-                for value in values {
-                    let answer = try await tool.call(arguments: operation.payload(spelling: spelling, value: value))
-
-                    #expect(answer == list, "spelling: \(spelling), value: \(value.jsonString)")
-                }
-            }
-        }
-    }
+    // MARK: - The refusal of call
 
     @Test(arguments: ListOperation.allCases)
     func callRefusesTheOperationAsGraphQLOnly(operation: ListOperation) async throws {

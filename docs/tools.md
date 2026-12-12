@@ -207,7 +207,9 @@ is the name or an alias of a parameter of its operation:
   takes one value: `paths` of `get blastradius`, `languages` of `grep code` and
   `only` of `get code_actions`. The operation decodes it
   (`ToolListParameter.strings(in:forProperty:)`), thus each `OperationTool`
-  that hosts the operation takes both shapes, through `call` and `perform`.
+  that hosts the operation takes both shapes through `perform`. `call`
+  refuses these operations as GraphQL only, whatever the payload, so the
+  decoding is covered through `perform` and the direct `init(_:)`.
 - A count that the model sends (`maxResults`, `first`, `topK`, `maxPerChunk`)
   must be 1 or more, else the answer is `INVALID_PAGE_SIZE`, before the count
   reaches the engine. The check is `CodeContextGraphPaging.requireCount(_:)`,

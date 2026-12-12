@@ -574,16 +574,11 @@ struct ToolInputGuardTests {
         try await Self.withSearchTool { tool, _ in
             let list = try await tool.perform(
                 GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.fixtureFile]]))
-            let listThroughCall = try await tool.call(
-                arguments: GeneratedContent(properties: ["op": "get blastradius", "paths": [Self.fixtureFile]]))
             for spelling in Self.blastRadiusOpSpellings {
                 let viaPerform = try await tool.perform(
                     GeneratedContent(properties: ["op": spelling, "file": Self.fixtureFile]))
-                let viaCall = try await tool.call(
-                    arguments: GeneratedContent(properties: ["op": spelling, "file": Self.fixtureFile]))
 
                 #expect(viaPerform == list, "perform, op: \(spelling)")
-                #expect(viaCall == listThroughCall, "call, op: \(spelling)")
             }
         }
     }
