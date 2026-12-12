@@ -123,6 +123,10 @@ comments:
     - docs: docs/tools.md and ARCHITECTURE.md reworded (blastradius wording was already `paths`). ARCHITECTURE.md updated for ToolListParameter. Schema/golden unchanged. Tree uncommitted.
     - next: /review
   timestamp: 2026-12-12T13:54:21.477519+00:00
+- actor: wballard
+  id: 01m9n9p91vfd93ajarrym96cy6
+  text: '### finish — done. Reading reviews (mcp__sah__review not used, per coordinator note 95) rounds 1-6; round 6 PASS on 65eee25 (rule 1 parity, 25 exposures, one code tool, tests green: 1525 passed, 130 suites). Earlier ledger: 5dbb86b, 8af8db4, 7ee735b, 9332cfd.'
+  timestamp: 2026-12-12T14:14:41.979200+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW
@@ -134,8 +138,8 @@ depends_on:
 - 01M9ASBRWPB0NNE5HZRYYE7MRT
 - 01M9ASBVNXHZ2ADE5Q39YPD2YH
 - 01M9ASBZDE9Q1D2B1ZZJJ4QJDH
-position_column: doing
-position_ordinal: '80'
+position_column: done
+position_ordinal: ffc580
 title: The tool surface of 2026-12-08
 ---
 HOLD: do not start until the coordinator releases the move (after Extras and Multitool finish 'The unified namespace' in Extras `docs/SHARED-SURFACES.md`). Change no surface code and record no schema goldens before that.
