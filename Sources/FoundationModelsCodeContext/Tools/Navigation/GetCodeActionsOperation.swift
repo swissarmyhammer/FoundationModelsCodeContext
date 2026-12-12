@@ -9,7 +9,6 @@ import Operations
 /// The operation does not take diagnostics, because a `Diagnostic` is not a
 /// supported parameter type. It gives an empty list of diagnostics to the
 /// engine.
-@Generable
 @Operation(
     verb: "get",
     noun: "code_actions",
@@ -81,5 +80,36 @@ extension GetCodeActionsOperation {
                 only: only
             )
         }
+    }
+}
+
+extension GetCodeActionsOperation: Generable {
+    /// The schema of the operation, from its parameter metadata.
+    static var generationSchema: GenerationSchema {
+        ToolListParameter.schema(of: Self.self)
+    }
+
+    /// The payload that decodes to this operation.
+    var generatedContent: GeneratedContent {
+        ToolListParameter.content(of: [
+            ("file", file), ("startLine", startLine), ("startCharacter", startCharacter),
+            ("endLine", endLine), ("endCharacter", endCharacter), ("only", only),
+        ])
+    }
+
+    /// Decodes the operation. `only` is a text or a list of texts, as a
+    /// GraphQL list argument takes one value, so each tool that hosts the
+    /// operation takes a bare text.
+    ///
+    /// - Parameter content: The payload of the call.
+    /// - Throws: An error when a parameter has a value of the wrong type.
+    init(_ content: GeneratedContent) throws {
+        self.init(
+            file: try content.value(String.self, forProperty: "file"),
+            startLine: try content.value(Int.self, forProperty: "startLine"),
+            startCharacter: try content.value(Int.self, forProperty: "startCharacter"),
+            endLine: try content.value(Int.self, forProperty: "endLine"),
+            endCharacter: try content.value(Int.self, forProperty: "endCharacter"),
+            only: try ToolListParameter.strings(in: content, forProperty: "only"))
     }
 }

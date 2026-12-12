@@ -9,7 +9,6 @@ import Operations
 /// files that a commit changes. The
 /// `blastRadius` query of the `codeContext` endpoint takes the same
 /// parameters and runs the same call.
-@Generable
 @Operation(
     verb: "get",
     noun: "blastradius",
@@ -111,51 +110,30 @@ extension GetBlastradiusOperation {
     }
 }
 
-extension GetBlastradiusOperation {
-    /// Each spelling of the parameter `paths`, as `normalizedSpelling(_:)`
-    /// reads it: the name and the aliases of the parameter.
-    private static let pathsSpellings: Set<String> = ["paths", "file", "path", "filepath", "filename"]
+extension GetBlastradiusOperation: Generable {
+    /// The schema of the operation, from its parameter metadata.
+    static var generationSchema: GenerationSchema {
+        ToolListParameter.schema(of: Self.self)
+    }
 
-    /// Gives a payload in which a bare text for `paths` is a list of one
-    /// path. The parameter is a list, and a model that has one path often
-    /// sends it as a text, so the decoding of the operation would refuse it.
+    /// The payload that decodes to this operation.
+    var generatedContent: GeneratedContent {
+        ToolListParameter.content(of: [
+            ("paths", paths), ("symbol", symbol), ("scope", scope), ("maxHops", maxHops),
+        ])
+    }
+
+    /// Decodes the operation. `paths` is a text or a list of texts, as a
+    /// GraphQL list argument takes one value, so each tool that hosts the
+    /// operation takes a bare text.
     ///
-    /// - Parameter arguments: The payload of a call.
-    /// - Returns: For a call of `get blastradius`, the payload that the
-    ///   operation decodes: each spelling of `paths` that holds a text holds
-    ///   a list of that text. Any other payload stays as it is.
-    static func wrappingBarePaths(in arguments: GeneratedContent) -> GeneratedContent {
-        let payload = ParameterReader.payload(of: arguments)
-        guard case .structure(let properties, let orderedKeys) = payload.kind, namesThisOperation(properties) else {
-            return arguments
-        }
-        let pairs = orderedKeys.compactMap { key in properties[key].map { value in (key, wrapped(value, forKey: key)) } }
-        return GeneratedContent(properties: pairs, uniquingKeysWith: { first, _ in first })
-    }
-
-    /// Whether the `op` of a payload names this operation, in the order of
-    /// the verb and the noun or the reverse, as the resolver forgives it.
-    private static func namesThisOperation(_ properties: [String: GeneratedContent]) -> Bool {
-        let named = properties.first { key, _ in normalizedSpelling(key) == "op" }
-        guard let name = try? named?.value.value(String.self) else {
-            return false
-        }
-        let spelling = normalizedSpelling(name)
-        return [verb + noun, noun + verb].contains(spelling)
-    }
-
-    /// Gives the value of one field, as a list when the field spells `paths`
-    /// and holds a text.
-    private static func wrapped(_ value: GeneratedContent, forKey key: String) -> GeneratedContent {
-        guard pathsSpellings.contains(normalizedSpelling(key)), case .string = value.kind else {
-            return value
-        }
-        return GeneratedContent(elements: [value])
-    }
-
-    /// The key as the resolver compares it: lowercase letters and digits
-    /// only.
-    private static func normalizedSpelling(_ key: String) -> String {
-        String(key.lowercased().filter { character in character.isLetter || character.isNumber })
+    /// - Parameter content: The payload of the call.
+    /// - Throws: An error when a parameter has a value of the wrong type.
+    init(_ content: GeneratedContent) throws {
+        self.init(
+            paths: try ToolListParameter.strings(in: content, forProperty: "paths"),
+            symbol: try content.value(String?.self, forProperty: "symbol"),
+            scope: try content.value(String?.self, forProperty: "scope"),
+            maxHops: try content.value(Int?.self, forProperty: "maxHops"))
     }
 }

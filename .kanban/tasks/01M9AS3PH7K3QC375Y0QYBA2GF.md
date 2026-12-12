@@ -99,6 +99,30 @@ comments:
     - note: schema/golden unchanged (endpoint descriptions not touched). Tree uncommitted.
     - next: /review
   timestamp: 2026-12-12T13:37:53.024760+00:00
+- actor: claude-code
+  id: 01m9n8345bybs3t7q33r54cjr5
+  text: |-
+    ### finish iteration 3 — findings
+    - implement: changed
+    - test: green — swift test 1501 passed, 129 suites
+    - commit: 8af8db4
+    - review (reading): findings — 2 below (findings 1,2,4-code,5 of the previous round hold)
+
+    ## Review Findings (2026-12-12, reading review of 8af8db4)
+    - [x] The bare-string fix for `get blastradius` runs only inside CodeContextGroupTool (readingPaths(in:), call, perform), which never hosts that op in production (CodeTool holds only search code / search symbols / detect projects; get blastradius is `.graphQL`). A plain OperationTool over CodeContextGraph.markOperationSets (what ToolTest.fusing and withSearchTool build) still refuses a bare string. Move the fix into GetBlastradiusOperation so every OperationTool that hosts it takes a string or a list for `paths` and aliases (file, path, filePath, filename) — a decoding hook or a `paths` type that decodes String or [String] — and remove readingPaths from CodeContextGroupTool. Test through the plain withSearchTool tool with each spelling.
+    - [x] GetBlastradiusOperation.namesThisOperation(_:) / normalizedSpelling(_:) re-implement the resolver's op matching (misses verbAliases/nounAliases, singular/plural, forgiving spellings). Delete them (the type-level fix makes them unnecessary); if any pre-decode step remains, use operationTool.operationDescriptor(for:)?.opString. Add tests through call(arguments:) as well as perform, with spellings "blastradius get", "get_blastradius", "Get BlastRadius".
+    - [x] Check docs/tools.md and ARCHITECTURE.md for leftover `file`/`file_path` wording for blastradius (reviewer could not read them).
+  timestamp: 2026-12-12T13:46:45.803741+00:00
+- actor: claude-code
+  id: 01m9n8h155ghce4pzn8j54datw
+  text: |-
+    ### implement — changed
+    - evidence: swift test fresh: 1505 tests, 129 suites, 0 failures; only the allowed mlx-swift_Cmlx "missing creator" warning. All 3 findings of the newest Review Findings comment ticked.
+    - cause removed: a list parameter of texts decoded only as a list. The upstream `@Operation` macro rejects a custom parameter type, and the `@Generable` init cannot be overridden, so the three operations that hold a `[String]` parameter (the list on the endpoint) drop `@Generable` and conform to `Generable` by hand, with new `ToolListParameter` (`strings(in:forProperty:)` reads a text as a list of one; `schema(of:)` builds the schema from `parameterMetadata`; `content(of:)`). Operations: get blastradius `paths` (aliases file, path, filePath, filename), grep code `languages` (extensions, langs), get code_actions `only` (kinds, actionKinds). Every OperationTool that hosts them takes both shapes through call and perform. Removed: `GetBlastradiusOperation.wrappingBarePaths`, `namesThisOperation`, `normalizedSpelling`, `pathsSpellings`, and `readingPaths` of CodeContextGroupTool (no pre-decode step, no duplicate op matching). Audit: the only `[String]?` parameters of any operation were these three; each also is a list on the endpoint.
+    - tests (ToolInputGuardTests, plain withSearchTool/withNavigationTool tools): bare string == list for each paths spelling via perform and via call; op spellings "blastradius get", "get_blastradius", "Get BlastRadius" via perform and call; grep code languages and code_actions only bare vs list. RED seen first (4 tests failed with the decoding error), GREEN after.
+    - docs: docs/tools.md and ARCHITECTURE.md reworded (blastradius wording was already `paths`). ARCHITECTURE.md updated for ToolListParameter. Schema/golden unchanged. Tree uncommitted.
+    - next: /review
+  timestamp: 2026-12-12T13:54:21.477519+00:00
 depends_on:
 - 01M9ASA54CX26MDW8NXV652405
 - 01M9ASAZ17JSFK7QJRVNPS30RW

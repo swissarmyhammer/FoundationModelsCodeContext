@@ -63,24 +63,13 @@ struct CodeContextGroupTool: OperationDescribing, BackgroundTool, GraphQLCatalog
         [graph.catalogGroup]
     }
 
-    /// Gives the payload that the tool beneath decodes: for `get blastradius`,
-    /// a bare text for `paths` is a list of one path
-    /// (`GetBlastradiusOperation.wrappingBarePaths(in:)`). A call of another
-    /// operation stays as it is.
-    ///
-    /// - Parameter arguments: The payload with the `op` key.
-    /// - Returns: The payload for the tool beneath.
-    private func readingPaths(in arguments: GeneratedContent) -> GeneratedContent {
-        GetBlastradiusOperation.wrappingBarePaths(in: arguments)
-    }
-
     /// Runs one model call on the tool beneath.
     ///
     /// - Parameter arguments: The payload with the `op` key.
     /// - Returns: The JSON text of the result, or a corrective message.
     /// - Throws: What the tool beneath throws.
     func call(arguments: GeneratedContent) async throws -> String {
-        try await operationTool.call(arguments: readingPaths(in: arguments))
+        try await operationTool.call(arguments: arguments)
     }
 
     /// Runs one operation of the tool beneath for a host.
@@ -89,7 +78,7 @@ struct CodeContextGroupTool: OperationDescribing, BackgroundTool, GraphQLCatalog
     /// - Returns: The JSON text of the result.
     /// - Throws: What the tool beneath throws.
     func perform(_ arguments: GeneratedContent) async throws -> String {
-        try await operationTool.perform(readingPaths(in: arguments))
+        try await operationTool.perform(arguments)
     }
 
     /// The descriptor of the operation that a call of the tool beneath runs,

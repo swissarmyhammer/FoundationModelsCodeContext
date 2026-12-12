@@ -9,7 +9,6 @@ import Operations
 /// on one line each give their own answer. The search does not wait for an
 /// index pass. The `unindexedFiles` field of the answer tells when the index is
 /// partial.
-@Generable
 @Operation(
     verb: "grep",
     noun: "code",
@@ -65,5 +64,33 @@ extension GrepCodeOperation {
                 maxResults: maxResults ?? CodeContextDefaults.maxQueryResults
             )
         }
+    }
+}
+
+extension GrepCodeOperation: Generable {
+    /// The schema of the operation, from its parameter metadata.
+    static var generationSchema: GenerationSchema {
+        ToolListParameter.schema(of: Self.self)
+    }
+
+    /// The payload that decodes to this operation.
+    var generatedContent: GeneratedContent {
+        ToolListParameter.content(of: [
+            ("pattern", pattern), ("languages", languages), ("filePattern", filePattern), ("maxResults", maxResults),
+        ])
+    }
+
+    /// Decodes the operation. `languages` is a text or a list of texts, as a
+    /// GraphQL list argument takes one value, so each tool that hosts the
+    /// operation takes a bare text.
+    ///
+    /// - Parameter content: The payload of the call.
+    /// - Throws: An error when a parameter has a value of the wrong type.
+    init(_ content: GeneratedContent) throws {
+        self.init(
+            pattern: try content.value(String.self, forProperty: "pattern"),
+            languages: try ToolListParameter.strings(in: content, forProperty: "languages"),
+            filePattern: try content.value(String?.self, forProperty: "filePattern"),
+            maxResults: try content.value(Int?.self, forProperty: "maxResults"))
     }
 }

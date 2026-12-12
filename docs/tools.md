@@ -203,9 +203,11 @@ is the name or an alias of a parameter of its operation:
   file of a `get callgraph` locator (`<file>:<line>:<column>`) and the glob of
   `grep code` (`glob` of the field `grep`), also each glob of `paths` and of
   the scope `file`.
-- A bare text for `paths` of `get blastradius` is a list of one path
-  (`GetBlastradiusOperation.wrappingBarePaths(in:)`, applied by the group
-  tool), as a GraphQL list argument takes one value.
+- A bare text for a list parameter is a list of one, as a GraphQL list argument
+  takes one value: `paths` of `get blastradius`, `languages` of `grep code` and
+  `only` of `get code_actions`. The operation decodes it
+  (`ToolListParameter.strings(in:forProperty:)`), thus each `OperationTool`
+  that hosts the operation takes both shapes, through `call` and `perform`.
 - A count that the model sends (`maxResults`, `first`, `topK`, `maxPerChunk`)
   must be 1 or more, else the answer is `INVALID_PAGE_SIZE`, before the count
   reaches the engine. The check is `CodeContextGraphPaging.requireCount(_:)`,
